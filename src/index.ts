@@ -22,7 +22,7 @@ import type { PostCategory, PostComment, StoredPost } from './lobby.ts'
 export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
-export { Ranking } from './ranking-do.ts'
+export { Ranking } from './rankma-index.ts'
 import { seasonById } from './ranking.ts'
 
 type WorkerEnv = Env & {
