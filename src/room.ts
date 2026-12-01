@@ -1,2552 +1,1923 @@
-import { DurableObject } from 'cloudflare:workers'
-import {
-    EMPTY_ROOM_TTL_MS,
-    MAX_ROOM_LIFESPAN_MS,
-    RESERVED_ROOM_TTL_MS,
-    SCORING_MODES,
-    TOURNAMENT_HOST_HANDLE,
-} from './config.ts'
-import {
-    closeRoomForm,
-    defaultCustomRoomTitle,
-    isOpenType,
-    isUltimateEdition,
-    normalizeCustomSongsMode,
-    normalizeRoundMode,
-    parseSettings,
-    roomFormsForType,
-    resolvePreselectedEdition,
-    serializeSettings,
-    type RoomSettings,
-} from './forms.ts'
-import {
-    compareResults,
-    fmtDetail,
-    fmtScore,
-    isPlayerX,
-    roundPoints,
-    songKeyOf,
-    totals,
-    unresolvedXUsersForSong,
-    type RoundKind,
-    type RoundRecord,
-} from './scoring.ts'
-import {
-    getAvailableEditions,
-    getLiveEdition,
-    getEditionData,
-    getUltimateEditionData,
-    getSavedUltimatePicks,
-    saveUltimatePicks,
-    pickRankedLevel,
-    type EditionData,
-    type RankedTier,
-    type SheetChart,
-    type UltimatePicks,
-} from './sheets.ts'
-import type {
-    Env,
-    GameplayResult,
-    JoinSession,
-    RoomStatus,
-    Sil,
-    UserStatus,
-} from './types.ts'
 
-type RoomUser = {
-    authentication: string
-    signature: string
+import type { CustomSongsMode, RankedVocalType } from './forms.ts'
+import type { Env, LevelItem } from './types.ts'
+
+const CUSTOM_SHEET_ID = '1Fpp_sJbGjuKxUAcWhZOM1YqHJJrUHTWE56lO4dthhak'
+const INDEX_SHEET_ID = '1mBDbWoTsZlg-tgdnX7DBCSX1bx6EdEFIaKW6Gb4SkC8'
+const INDEX_SHEET_TAB = 'index'
+const METADATA_TAB = 'METADATA_RAW'
+const RANKING_CONSTANTS_TAB = 'CHART_METADATA_RAW'
+
+const R2_LEVEL_LIST_KEY = 'server/level-list/index.json'
+const R2_PLAYLISTS_KEY = 'server/playlists/index.json'
+const R2_CONSTANTS_KEY = 'server/constants/index.json'
+const rankedTierKey = (tier: RankedTier) =>
+    `ranked-match/${tier.toUpperCase()}/pool.json`
+
+const R2_RANKED_CUSTOM_KEY = 'ranked-match/CUSTOM/pool.json'
+const DAY_MS = 24 * 60 * 60 * 1000
+const SHEET_FETCH_TIMEOUT_MS = 90000
+
+export const DEFAULT_LEVEL: LevelItem = {
+    name: 'default',
+    version: 1,
+    title: 'Default Level',
+    artists: 'XX!',
+    author: 'XX!',
+    rating: 25,
+    engine: 'pjsekai',
+    cover: { hash: '', url: '' },
+    bgm: { hash: '', url: '' },
+    data: { hash: '', url: '' },
+    tags: [],
 }
 
-type Member = {
+type Row = {
     id: string
-    name: string
-    handle: string
-    roomUser: RoomUser
-}
-
-type Reservation = {
-    key: string
-    hostId: string
-    hostName: string
-    hostHandle: string
-}
-
-type LevelInfo = {
-    title: string
-    firstTag: string
-    rating: number | null
-    constant: number | null
-    noteCount: number | null
+    input: string
+    serverId: string
+    privacy: string
+    ranked: string
+    playLevel: string
     difficulty: string
-    coverUrl?: string | null
+    constant: string
 }
 
-type RoomState = {
+export type RankedCustomChart = SheetChart & {
+    playLevel: number
+    isAppend: boolean
+}
+
+export type SheetChart = {
+    id: string
+    url: string
+    address: string
     name: string
-    createdAt: number
+    playLevel?: number
+    constant?: number
+    constantSource?: '39s' | 'custom' | 'rating'
+    difficulty?: string
+    noteCount?: number
+    musicVocalIds?: number[]
+    sekaiVocalVersion?: number
+}
+
+export type EditionData = {
     edition: string
-    editionOptions: string[]
+    groupStage: SheetChart[]
+    final: SheetChart[]
     divisions: Record<string, string>
-    poolCharts: SheetChart[]
-    reserved: Reservation | null
-    configured: boolean
-    hostId: string
-    hostName: string
-    settings: RoomSettings
-    hostHandle: string
-    status: RoomStatus
-    level: Sil | null
-    levelInfo: LevelInfo | null
-    levelOptions: { name: string; value: number }[]
-    suggestions: { userId: string; level: Sil }[]
-    members: Member[]
     ultimateParticipants: string[]
-    ultimateRoundIndex: number
-    ultimatePicksSaved: boolean
-    statuses: Record<string, UserStatus>
-    round: { state: string; seed: number; kind: RoundKind; label: string } | null
-    results: Record<string, GameplayResult>
-    resultsByRound: Record<number, Record<string, GameplayResult>>
-    history: RoundRecord[]
 }
 
-const fresh = (): RoomState => ({
-    name: '',
-    createdAt: 0,
-    edition: '',
-    editionOptions: [],
-    divisions: {},
-    poolCharts: [],
-    reserved: null,
-    configured: false,
-    hostId: '',
-    hostName: '',
-    hostHandle: '',
-    settings: {
-        type: 'tournament',
-        edition: '',
-        scoring: 'pp',
-        roundMode: 'tournament',
-        group: '',
-        title: '',
-        visibility: 'locked',
-        random: false,
-        tier: 'master',
-        customSongs: 'off',
-        vocalType: 'sekai',
-    },
-    status: 'selecting',
-    level: null,
-    levelInfo: null,
-    levelOptions: [],
-    suggestions: [],
-    members: [],
-    ultimateParticipants: [],
-    ultimateRoundIndex: 0,
-    ultimatePicksSaved: false,
-    statuses: {},
-    round: null,
-    results: {},
-    resultsByRound: {},
-    history: [],
-})
+export type UltimateSeason =
+    'winter' | 'spring' | 'summer' | 'fall'
 
-const ROUND_SLOT_ID_RE = /^(?:G[1-6]|F[1-4])$/i
+export type UltimatePicks =
+    Record<UltimateSeason, SheetChart>
 
-const isUltimateTournament = (settings: RoomSettings, edition = ''): boolean =>
-    settings.type === 'tournament' &&
-    isUltimateEdition(edition || settings.edition)
-
-const isGroupTournament = (settings: RoomSettings, edition = ''): boolean =>
-    settings.type === 'tournament' &&
-    !isUltimateTournament(settings, edition) &&
-    Boolean((settings.group ?? '').trim())
-
-const getRoomTitle = (settings: RoomSettings, edition = '', hostName = '') => {
-    const selectedEdition = (edition || settings.edition || getLiveEdition()).trim().toUpperCase()
-    const year = selectedEdition.match(/\d{4}/)?.[0] ?? String(new Date().getFullYear())
-
-    if (settings.type === 'rankedRoom') {
-        return String(settings.tier || 'master').toUpperCase()
-    }
-
-    if (settings.type === 'tournament') {
-        if (isUltimateEdition(selectedEdition)) {
-            return `XX! Ultimate Championship ${year}`
-        }
-
-        const cleanGroup = (settings.group ?? '').trim()
-        if (cleanGroup) {
-            return `XX! Championship ${selectedEdition} • Group ${cleanGroup}`
-        }
-
-        return `XX! Championship ${selectedEdition} • Final`
-    }
-
-    if (settings.type === 'casualRoom') {
-        return settings.title || defaultCustomRoomTitle(hostName)
-    }
-
-    return 'XX! Championship'
+export type UltimateEditionData = {
+    edition: string
+    seasons: Record<UltimateSeason, SheetChart[]>
+    contestWinner: SheetChart | null
+    ultimate: SheetChart | null
+    participants: string[]
 }
 
-function buildRoundLabel(
-    level: Sil | null | undefined,
-    kind: RoundKind,
-    priorHistory: RoundRecord[],
-    isOpen: boolean,
-    ultimateRounds: SheetChart[] = [],
-): string {
-    if (isOpen) {
-        return `Round ${priorHistory.length + 1}`
-    }
+export type PlaylistData = {
+    name: string
+    charts: SheetChart[]
+}
 
-    if (kind === 'warmup') {
-        const warmupCount = priorHistory.filter((r) => (r.roundKind ?? 'tournament') === 'warmup').length + 1
-        return `Warmup ${warmupCount}`
-    }
+type StoredSnapshot<T> = {
+    updatedAt: number
+    data: T
+}
 
-    if (kind === 'freeplay') {
-        const freeplayCount = priorHistory.filter((r) => (r.roundKind ?? 'tournament') === 'freeplay').length + 1
-        return `Freeplay ${freeplayCount}`
-    }
+export const stripTrailingSlash = (value: string) =>
+    value.trim().replace(/\/+$/, '')
 
-    const ultimateIndex = ultimateRounds.findIndex((chart) => sameLevel(level, chart))
+function parseCSV(input: string): string[][] {
+    const rows: string[][] = []
+    let row: string[] = []
+    let value = ''
+    let quoted = false
 
-    if (ultimateIndex >= 0) {
-        const chartId = ultimateRounds[ultimateIndex]!.id.toUpperCase()
+    for (let i = 0; i < input.length; i++) {
+        const char = input[i]!
 
-        const name = chartId.startsWith('WINTER-')
-            ? 'Winter'
-            : chartId.startsWith('SPRING-')
-                ? 'Spring'
-                : chartId.startsWith('SUMMER-')
-                    ? 'Summer'
-                    : chartId.startsWith('FALL-')
-                        ? 'Fall'
-                        : chartId === 'F1'
-                            ? 'Contest Winner'
-                            : 'XX! Ultimate'
-
-        const base = `Round ${ultimateIndex + 1} · ${name}`
-
-        if (kind === 'tournament') return base
-
-        const rewindCount = priorHistory.filter(
-            (record) => (record.roundKind ?? 'tournament') === 'rewind' && sameLevel(record.level, level),
-        ).length + 1
-
-        return rewindCount === 1 ? `${base} • Rewind` : `${base} • Rewind ${rewindCount}`
-    }
-
-    const targetKey = songKeyOf(level)
-    const tournamentRounds = priorHistory.filter((r) => (r.roundKind ?? 'tournament') === 'tournament')
-
-    if (kind === 'tournament') {
-        return `Round ${tournamentRounds.length + 1}`
-    }
-
-    let baseRoundIndex = -1
-    for (let i = 0; i < priorHistory.length; i++) {
-        const rec = priorHistory[i]!
-        if ((rec.roundKind ?? 'tournament') === 'tournament' && songKeyOf(rec.level) === targetKey) {
-            baseRoundIndex = priorHistory.slice(0, i + 1).filter(
-                (r) => (r.roundKind ?? 'tournament') === 'tournament',
-            ).length
-            break
+        if (quoted) {
+            if (char === '"' && input[i + 1] === '"') {
+                value += '"'
+                i++
+            } else if (char === '"') {
+                quoted = false
+            } else {
+                value += char
+            }
+        } else if (char === '"') {
+            quoted = true
+        } else if (char === ',') {
+            row.push(value)
+            value = ''
+        } else if (char === '\n') {
+            row.push(value.replace(/\r$/, ''))
+            if (row.some(cell => cell.trim())) rows.push(row)
+            row = []
+            value = ''
+        } else {
+            value += char
         }
     }
 
-    const baseLabel = baseRoundIndex > 0 ? `Round ${baseRoundIndex}` : `Round ${Math.max(1, tournamentRounds.length)}`
-    const priorRewindCount = priorHistory.filter(
-        (r) => (r.roundKind ?? 'tournament') === 'rewind' && songKeyOf(r.level) === targetKey,
-    ).length
-    const rewindIndex = priorRewindCount + 1
+    row.push(value.replace(/\r$/, ''))
+    if (row.some(cell => cell.trim())) rows.push(row)
 
-    return rewindIndex === 1
-        ? `${baseLabel} • Rewind`
-        : `${baseLabel} • Rewind ${rewindIndex}`
+    return rows
 }
 
-function sanitizeWireResult(result: GameplayResult): GameplayResult {
-    const wireGrade: GameplayResult['grade'] =
-        result.grade === 'allPerfect' ||
-        result.grade === 'fullCombo' ||
-        result.grade === 'pass' ||
-        result.grade === 'fail'
-            ? result.grade
-            : 'fail'
+async function fetchSheet(
+    id: string,
+    tab: string,
+): Promise<string[][]> {
+    const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}&t=${Date.now()}`
 
-    return {
-        grade: wireGrade,
-        ...(result.disqualified ? { disqualified: true } : {}),
-        arcadeScore: Number(result.arcadeScore) || 0,
-        accuracyScore: Number(result.accuracyScore) || 0,
-        combo: Number(result.combo) || 0,
-        perfect: Number(result.perfect) || 0,
-        great: Number(result.great) || 0,
-        good: Number(result.good) || 0,
-        miss: Number(result.miss) || 0,
-        totalCount: Number(result.totalCount) || 0,
-    }
-}
-
-function chartsForTournament(edition: EditionData, group: string): SheetChart[] {
-    return group.trim() ? edition.groupStage : edition.final
-}
-
-function suggestionsFromCharts(
-    charts: SheetChart[],
-    userId: string,
-) {
-    return charts.map((chart) => ({
-        userId,
-        level: {
-            address: chart.address,
-            name: chart.name,
-        },
-    }))
-}
-
-function randomChart(charts: SheetChart[]): SheetChart {
-    if (!charts.length) throw new Error('Ultimate seasonal pool is empty.')
-    return charts[Math.floor(Math.random() * charts.length)]!
-}
-
-function sameLevel(
-    a: Sil | null | undefined,
-    b: { address?: string; name?: string } | null | undefined,
-): boolean {
-    if (!a || !b || !a.address || !a.name || !b.address || !b.name) return false
-    return (
-        a.address.replace(/\/+$/, '').toLowerCase() === b.address.replace(/\/+$/, '').toLowerCase() &&
-        a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
-    )
-}
-
-const localize = (value: any): string => {
-    if (typeof value === 'string') return value
-
-    if (value && typeof value === 'object') {
-        if (typeof value.en === 'string') return value.en
-
-        const first = Object.values(value).find((v) => typeof v === 'string')
-        return typeof first === 'string' ? first : ''
-    }
-
-    return ''
-}
-
-function descriptionText(value: any): string {
-    if (typeof value === 'string') return value
-
-    if (Array.isArray(value)) {
-        return value.map(descriptionText).join('\n')
-    }
-
-    if (value && typeof value === 'object') {
-        if (typeof value.en === 'string') return value.en
-
-        return Object.values(value)
-            .filter((v) => typeof v === 'string')
-            .join('\n')
-    }
-
-    return ''
-}
-
-function extractDescriptionNumber(
-    description: string,
-    label: string,
-): number | null {
-    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const match = description.match(
-        new RegExp(`${escaped}\\s*(?:•|:)\\s*(\\d+(?:\\.\\d+)?)`, 'i'),
-    )
-
-    if (!match) return null
-    const value = Number(match[1])
-    return Number.isFinite(value) ? value : null
-}
-
-function extractDifficulty(description: string): string {
-    const match = description.match(
-        /(?:^|\n)\s*Difficulty\s*(?:•|:)\s*(EASY|NORMAL|HARD|EXPERT|MASTER|APPEND)\b/i,
-    )
-    return match?.[1]?.toUpperCase() ?? ''
-}
-
-function extractComboCount(description: string): number | null {
-    const match = description.match(
-        /(?:^|\n)\s*(?:#COMBO\s*:\s*#SEPARATOR_COLON\s*:\s*|#COMBO\s*:\s*|Combo\s*(?:•|:)\s*)([\d,]+)/i,
-    )
-    if (!match) return null
-
-    const value = Number(match[1].replace(/,/g, ''))
-    return Number.isSafeInteger(value) && value > 0 ? value : null
-}
-
-async function fetchLevelInfo(
-    level: Sil,
-    sheetConstant?: number | null,
-): Promise<LevelInfo | null> {
     try {
-        const base = new URL(level.address)
+        console.log(`[Sheets] Requesting spreadsheet ${id}, tab "${tab}".`)
+
+        const response = await fetch(url, {
+            headers: {
+                Accept: 'text/csv,text/plain,*/*',
+                'Cache-Control': 'no-cache',
+            },
+            signal: AbortSignal.timeout(SHEET_FETCH_TIMEOUT_MS),
+            cache: 'no-store',
+        })
+
+        if (!response.ok) {
+            throw new Error(
+                `Google Sheets HTTP ${response.status} for tab "${tab}".`,
+            )
+        }
+
+        const content =
+            (await response.text()).replace(/^\uFEFF/, '')
+
+        const trimmed = content.trimStart()
 
         if (
-            (base.protocol !== 'https:' && base.protocol !== 'http:') ||
-            base.username ||
-            base.password
+            !trimmed ||
+            trimmed.startsWith('<!DOCTYPE') ||
+            trimmed.startsWith('<html') ||
+            trimmed.startsWith('google.visualization')
         ) {
+            throw new Error(
+                `Google Sheets did not return CSV for tab "${tab}".`,
+            )
+        }
+
+        const parsed = parseCSV(content)
+
+        if (!parsed.length) {
+            throw new Error(`The "${tab}" tab is empty.`)
+        }
+
+        return parsed
+    } catch (error) {
+        console.error(
+            `[Sheets] Failed to read spreadsheet ${id}, tab "${tab}".`,
+            error,
+        )
+
+        throw error instanceof Error
+            ? error
+            : new Error(`Could not read Google Sheet tab "${tab}".`)
+    }
+}
+
+function normalizeId(value: unknown): string {
+    return String(value ?? '')
+        .replace(/^\uFEFF/, '')
+        .replace(/[\u200B-\u200D\u2060]/g, '')
+        .trim()
+        .replace(/^'/, '')
+        .trim()
+}
+
+function normalizeEditionLabel(value: unknown): string {
+    return normalizeId(value)
+        .replace(/\s+/g, ' ')
+        .toUpperCase()
+}
+
+function chartFromUrl(
+    id: string,
+    rawInput: string,
+): SheetChart | null {
+    const raw = stripTrailingSlash(rawInput)
+
+    if (!raw || raw === '-') return null
+
+    try {
+        let candidate = raw
+
+        if (candidate.startsWith('sonolus://')) {
+            candidate = candidate.replace(/^sonolus:\/\//i, 'https://')
+        } else if (!/^https?:\/\//i.test(candidate)) {
+            candidate = `https://${candidate}`
+        }
+
+        const url = new URL(candidate)
+
+        if (
+            url.protocol !== 'https:' &&
+            url.protocol !== 'http:'
+        ) return null
+
+        const match = url.pathname.match(/\/levels\/([^/]+)\/?$/i)
+
+        if (!match) return null
+
+        const name = decodeURIComponent(match[1]!)
+
+        if (!name) return null
+
+        return {
+            id,
+            url: raw,
+            address: stripTrailingSlash(url.origin),
+            name,
+        }
+    } catch (error) {
+        console.warn('[Sheets] Invalid level URL:', id, raw, error)
+        return null
+    }
+}
+
+function compareIdDescending(
+    a: SheetChart,
+    b: SheetChart,
+): number {
+    return b.id.localeCompare(a.id, undefined, {
+        numeric: true,
+        sensitivity: 'base',
+    })
+}
+
+function findConstantColumn(headers: string[]): number {
+    const exact = headers.indexOf('constant')
+
+    if (exact >= 0) return exact
+
+    return headers.findIndex(h =>
+        ['constant', 'const', 'song constant', 'chart constant', 'cc']
+            .includes(h),
+    )
+}
+
+function parseConstantValue(raw: string): number | null {
+    const cleaned = normalizeId(raw).replace(',', '.')
+
+    if (!cleaned) return null
+
+    const num = Number(cleaned)
+
+    if (!Number.isFinite(num) || num <= 0) return null
+
+    return Math.round(num * 10) / 10
+}
+
+function parseCustomRows(values: string[][]): Row[] {
+    const headerIndex = values.findIndex(row => {
+        const headers = row.map(
+            cell => normalizeId(cell).toLowerCase(),
+        )
+
+        return (
+            headers.includes('id') &&
+            headers.includes('input') &&
+            headers.includes('serverid') &&
+            headers.includes('privacy')
+        )
+    })
+
+    if (headerIndex < 0) {
+        throw new Error(
+            'The custom tab must contain id, input, serverId and privacy headers.',
+        )
+    }
+
+    const headers = values[headerIndex]!.map(
+        cell => normalizeId(cell).toLowerCase(),
+    )
+
+    const col = (name: string) => headers.indexOf(name)
+
+    const idIndex = col('id')
+    const inputIndex = col('input')
+    const serverIdIndex = col('serverid')
+    const privacyIndex = col('privacy')
+    const rankedIndex = col('ranked')
+    const playLevelIndex = col('playlevel')
+    const difficultyIndex = col('difficulty')
+    const constantIndex = findConstantColumn(headers)
+
+    return values
+        .slice(headerIndex + 1)
+        .map(cells => ({
+            id: normalizeId(cells[idIndex]),
+            input: stripTrailingSlash(normalizeId(cells[inputIndex])),
+            serverId: normalizeId(cells[serverIdIndex]),
+            privacy: normalizeId(cells[privacyIndex]),
+            ranked: rankedIndex >= 0
+                ? normalizeId(cells[rankedIndex]) : '',
+            playLevel: playLevelIndex >= 0
+                ? normalizeId(cells[playLevelIndex]) : '',
+            difficulty: difficultyIndex >= 0
+                ? normalizeId(cells[difficultyIndex]) : '',
+            constant: constantIndex >= 0
+                ? normalizeId(cells[constantIndex]) : '',
+        }))
+        .filter(row => row.id && row.input)
+}
+
+async function customRows(): Promise<Row[]> {
+    return parseCustomRows(
+        await fetchSheet(CUSTOM_SHEET_ID, 'custom'),
+    )
+}
+
+function isCustomLevelId(id: string): boolean {
+    const normalized = normalizeId(id).toUpperCase()
+
+    return normalized.startsWith('60') ||
+        normalized.startsWith('X')
+}
+
+function isPublicLevel(
+    row: Pick<Row, 'privacy' | 'serverId'>,
+): boolean {
+    const privacy = normalizeId(row.privacy).toLowerCase()
+    const serverId = normalizeId(row.serverId)
+
+    return privacy !== 'unlisted' &&
+        serverId !== '-'
+}
+
+export const CUSTOM_LEVEL_PAGE_SIZE = 10
+
+async function readBucketJson<T>(
+    env: Env | undefined,
+    key: string,
+    maxAgeMs = DAY_MS,
+): Promise<T | null> {
+    const bucket = env?.SONOLUS_ASSETS_BUCKET
+
+    if (!bucket) return null
+
+    try {
+        const obj = await bucket.get(key)
+
+        if (!obj) return null
+
+        const parsed =
+            (await obj.json()) as StoredSnapshot<T>
+
+        if (
+            !parsed ||
+            typeof parsed.updatedAt !== 'number' ||
+            !('data' in parsed)
+        ) return null
+
+        if (Date.now() - parsed.updatedAt > maxAgeMs) {
             return null
         }
 
-        const encodedName = encodeURIComponent(level.name)
-        const root = base.toString().replace(/\/+$/, '')
-
-        const paths = root.endsWith('/sonolus')
-            ? [
-                `${root}/levels/${encodedName}`,
-                `${root}/sonolus/levels/${encodedName}`,
-            ]
-            : [
-                `${root}/sonolus/levels/${encodedName}`,
-                `${root}/levels/${encodedName}`,
-            ]
-
-        for (const path of paths) {
-            try {
-                const response = await fetch(path, {
-                    headers: {
-                        Accept: 'application/json',
-                        'Cache-Control': 'no-cache',
-                    },
-                    cache: 'no-store',
-                    signal: AbortSignal.timeout(8000),
-                })
-
-                if (!response.ok) continue
-
-                const data: any = await response.json()
-                const item = data.item ?? data
-                if (!item || typeof item !== 'object') continue
-
-                const description = descriptionText(data.description ?? item.description)
-
-                const difficultyTags = Array.isArray(item.tags)
-                    ? item.tags
-                        .map((tag: any) => localize(tag?.title).trim())
-                        .filter((tag: string) =>
-                            /^(EASY|NORMAL|HARD|EXPERT|MASTER|APPEND)\b/i.test(tag),
-                        )
-                    : []
-
-                const taggedDifficulty = difficultyTags[0] ?? ''
-                const difficulty =
-                    extractDifficulty(description) ||
-                    taggedDifficulty.toUpperCase().match(
-                        /EASY|NORMAL|HARD|EXPERT|MASTER|APPEND/,
-                    )?.[0] ||
-                    ''
-
-                const firstTag = difficulty || taggedDifficulty
-                const noteCount = extractComboCount(description)
-
-                const rawRating = item.rating
-                const parsedRating = typeof rawRating === 'number'
-                    ? rawRating
-                    : typeof rawRating === 'string'
-                        ? Number(rawRating)
-                        : NaN
-
-                const rating = Number.isFinite(parsedRating) && parsedRating > 0
-                    ? Math.round(parsedRating * 10) / 10
-                    : null
-
-                const descriptionConstant = extractDescriptionNumber(description, 'Constant')
-                const constant = sheetConstant ?? descriptionConstant ?? rating
-
-                const rawCoverUrl = typeof item?.cover?.url === 'string' && item.cover.url
-                    ? (item.cover.url.startsWith('/')
-                        ? `${root.replace(/\/sonolus$/, '')}${item.cover.url}`
-                        : item.cover.url)
-                    : null
-
-                return {
-                    title: localize(item.title) || level.name,
-                    firstTag: difficulty || firstTag,
-                    rating,
-                    constant,
-                    noteCount,
-                    difficulty,
-                    coverUrl: rawCoverUrl,
-                }
-            } catch (error) {
-                console.warn('Could not fetch level metadata:', path, error)
-            }
-        }
+        return parsed.data
     } catch (error) {
-        console.warn('Invalid level address:', level.address, error)
+        console.warn(`[R2] Failed reading ${key}:`, error)
+        return null
+    }
+}
+
+async function writeBucketJson<T>(
+    env: Env | undefined,
+    key: string,
+    data: T,
+): Promise<void> {
+    const bucket = env?.SONOLUS_ASSETS_BUCKET
+
+    if (!bucket) {
+        throw new Error('SONOLUS_ASSETS_BUCKET R2 binding is missing.')
     }
 
-    return null
+    const payload: StoredSnapshot<T> = {
+        updatedAt: Date.now(),
+        data,
+    }
+
+    await bucket.put(key, JSON.stringify(payload), {
+        httpMetadata: {
+            contentType: 'application/json',
+        },
+    })
 }
 
-type Ev = Record<string, unknown>
-type Cmd = Record<string, any>
-
-const isSil = (x: any): x is Sil =>
-    !!x &&
-    typeof x.address === 'string' &&
-    typeof x.name === 'string'
-
-const isNum = (x: unknown): x is number =>
-    typeof x === 'number' &&
-    Number.isFinite(x) &&
-    x >= 0
-
-const isResult = (r: any): r is GameplayResult =>
-    !!r &&
-    ['allPerfect', 'fullCombo', 'pass', 'fail', 'X'].includes(r.grade) &&
-    [
-        r.arcadeScore,
-        r.accuracyScore,
-        r.combo,
-        r.perfect,
-        r.great,
-        r.good,
-        r.miss,
-        r.totalCount,
-    ].every(isNum)
-
-function isRoomStatus(value: unknown): value is RoomStatus {
-    return ['selecting', 'preparing', 'playing'].includes(String(value))
+function buildCustomLevels(rows: Row[]): SheetChart[] {
+    return rows
+        .filter(row =>
+            isCustomLevelId(row.id) &&
+            isPublicLevel(row),
+        )
+        .map(row => chartFromUrl(row.id, row.input))
+        .filter((chart): chart is SheetChart => chart !== null)
+        .sort(compareIdDescending)
 }
 
-function isUserStatus(value: unknown): value is UserStatus {
-    return ['waiting', 'ready', 'skipped', 'playing'].includes(String(value))
+function buildConstantsMap(
+    rows: Row[],
+): Record<string, number> {
+    const map: Record<string, number> = {}
+
+    for (const row of rows) {
+        const cleanInput = stripTrailingSlash(row.input)
+        const val = parseConstantValue(row.constant)
+
+        if (cleanInput && val !== null) {
+            map[cleanInput] = val
+        }
+    }
+
+    return map
 }
 
-function cleanDivisions(value: unknown): Record<string, string> {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+export async function getConstantForAddress(
+    address: string,
+    env?: Env,
+): Promise<number | null> {
+    const cleanAddr = stripTrailingSlash(address)
+
+    if (!cleanAddr) return null
+
+    const cached =
+        await readBucketJson<Record<string, number>>(
+            env,
+            R2_CONSTANTS_KEY,
+        )
+
+    if (
+        cached &&
+        typeof cached[cleanAddr] === 'number'
+    ) return cached[cleanAddr]!
+
+    const rows = await customRows()
+    const map = buildConstantsMap(rows)
+
+    await writeBucketJson(
+        env,
+        R2_CONSTANTS_KEY,
+        map,
+    ).catch(() => {})
+
+    return map[cleanAddr] ?? null
+}
+
+export async function getCustomLevels(
+    env?: Env,
+): Promise<SheetChart[]> {
+    const cached = await readBucketJson<SheetChart[]>(
+        env,
+        R2_LEVEL_LIST_KEY,
+    )
+
+    if (cached) return [...cached].sort(compareIdDescending)
+
+    const charts = buildCustomLevels(await customRows())
+
+    await writeBucketJson(
+        env,
+        R2_LEVEL_LIST_KEY,
+        charts,
+    ).catch(e =>
+        console.warn('[R2] Could not cache level list:', e),
+    )
+
+    return charts
+}
+
+export async function loadLevelsByNames(
+    names: string[],
+    env?: Env,
+): Promise<LevelItem[]> {
+    if (!names.length) return []
+
+    const charts = await getCustomLevels(env)
+
+    const byName = new Map(
+        charts.map(c => [c.name, c]),
+    )
+
+    const loaded: LevelItem[] = []
+
+    for (const name of names) {
+        const chart = byName.get(name)
+
+        if (!chart) continue
+
+        try {
+            const endpoint =
+                `${stripTrailingSlash(chart.address)}/sonolus/levels/${encodeURIComponent(chart.name)}`
+
+            const res = await fetch(endpoint, {
+                headers: {
+                    Accept: 'application/json',
+                    'Cache-Control': 'no-cache',
+                },
+                signal: AbortSignal.timeout(10000),
+            })
+
+            if (!res.ok) continue
+
+            const data: any = await res.json()
+            const item = data?.item ?? data
+
+            if (item && typeof item.name === 'string') {
+                loaded.push({
+                    ...DEFAULT_LEVEL,
+                    ...item,
+                    source: chart.address,
+                })
+            }
+        } catch {
+            // Skip unavailable levels.
+        }
+    }
+
+    return loaded
+}
+
+export async function getCustomLevelPage(
+    page: number,
+    env?: Env,
+): Promise<{
+    charts: SheetChart[]
+    pageCount: number
+}> {
+    const all = await getCustomLevels(env)
+
+    const safePage =
+        Number.isInteger(page) && page >= 0
+            ? page : 0
+
+    const pageCount = Math.max(
+        1,
+        Math.ceil(all.length / CUSTOM_LEVEL_PAGE_SIZE),
+    )
+
+    const start = safePage * CUSTOM_LEVEL_PAGE_SIZE
+
+    return {
+        charts: all.slice(
+            start,
+            start + CUSTOM_LEVEL_PAGE_SIZE,
+        ),
+        pageCount,
+    }
+}
+
+function suduPlaylistName(id: string): string | null {
+    const match =
+        normalizeId(id).toUpperCase().match(/^D(\d{2})/)
+
+    if (!match) return null
+
+    return `SUDU-${match[1]!.padStart(3, '0')}`
+}
+
+function buildPlaylists(rows: Row[]): PlaylistData[] {
+    const charts = rows
+        .filter(row => {
+            const id = normalizeId(row.id).toUpperCase()
+
+            return id.startsWith('X') ||
+                id.startsWith('D')
+        })
+        .map(row => chartFromUrl(row.id, row.input))
+        .filter((chart): chart is SheetChart => chart !== null)
+
+    const groups = new Map<string, SheetChart[]>()
+
+    for (const chart of charts) {
+        const id = normalizeId(chart.id).toUpperCase()
+
+        let title: string | null = null
+
+        if (id.startsWith('D')) {
+            title = suduPlaylistName(id)
+        } else {
+            const xMatch = id.match(/^X(\d+)/)
+
+            if (xMatch) {
+                title = `XX! Championship 20${xMatch[1]}`
+            }
+        }
+
+        if (!title) continue
+
+        const list = groups.get(title) ?? []
+
+        list.push(chart)
+        groups.set(title, list)
+    }
+
+    return [...groups.entries()]
+        .map(([name, items]) => ({
+            name,
+            charts: items.sort(compareIdDescending),
+        }))
+        .sort((a, b) => {
+            const aSudu = a.name.match(/^SUDU-(\d+)$/)
+            const bSudu = b.name.match(/^SUDU-(\d+)$/)
+
+            if (aSudu && bSudu) {
+                return Number(aSudu[1]) - Number(bSudu[1])
+            }
+
+            if (aSudu) return -1
+            if (bSudu) return 1
+
+            return a.name.localeCompare(
+                b.name,
+                undefined,
+                { numeric: true },
+            )
+        })
+}
+
+export async function getPlaylists(
+    env?: Env,
+): Promise<PlaylistData[]> {
+    const cached = await readBucketJson<PlaylistData[]>(
+        env,
+        R2_PLAYLISTS_KEY,
+    )
+
+    if (cached) return cached
+
+    const playlists = buildPlaylists(await customRows())
+
+    await writeBucketJson(
+        env,
+        R2_PLAYLISTS_KEY,
+        playlists,
+    ).catch(e =>
+        console.warn('[R2] Could not cache playlists:', e),
+    )
+
+    return playlists
+}
+
+function splitHandles(value: string): string[] {
+    return value
+        .split(',')
+        .map(handle => handle.trim())
+        .filter(Boolean)
+}
+
+function isGroupHeader(header: string): boolean {
+    return /^[A-Z]$/i.test(header)
+}
+
+function compactHeaderKey(value: string): string {
+    return normalizeEditionLabel(value)
+        .replace(/[^A-Z0-9]/g, '')
+}
+
+function parseIndexSheet(rows: string[][]): {
+    headers: string[]
+    normalized: string[]
+    compact: string[]
+    editionCol: number
+    dataRows: string[][]
+} {
+    const headerRowIndex = rows.findIndex(row =>
+        row.some(cell => {
+            const c = compactHeaderKey(cell)
+            return c === 'G1' ||
+                c === 'F1' ||
+                c === 'EDITION'
+        }),
+    )
+
+    const idx = headerRowIndex >= 0 ? headerRowIndex : 0
+    const headerRow = rows[idx] ?? []
+
+    const headers = headerRow.map(cell => normalizeId(cell))
+
+    const normalized =
+        headers.map(cell => normalizeEditionLabel(cell))
+
+    const compact =
+        headers.map(cell => compactHeaderKey(cell))
+
+    const editionColFound = compact.indexOf('EDITION')
+    const editionCol = editionColFound >= 0
+        ? editionColFound : 0
+
+    const dataRows = rows.slice(idx + 1)
+
+    return {
+        headers,
+        normalized,
+        compact,
+        editionCol,
+        dataRows,
+    }
+}
+
+function findIndexColumn(
+    normalized: string[],
+    compact: string[],
+    key: string,
+): number {
+    const upper = key.toUpperCase()
+    const exact = normalized.indexOf(upper)
+
+    if (exact >= 0) return exact
+
+    const targetCompact = compactHeaderKey(upper)
+
+    return compact.indexOf(targetCompact)
+}
+
+export function getLiveEdition(date = new Date()): string {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Paris',
+        year: 'numeric',
+        month: 'numeric',
+    }).formatToParts(date)
+
+    const year = Number(
+        parts.find(part => part.type === 'year')?.value,
+    )
+
+    const month = Number(
+        parts.find(part => part.type === 'month')?.value,
+    )
+
+    if (month === 11) return `ULTIMATE ${year}`
+    if (month === 12) return `WINTER ${year + 1}`
+    if (month <= 2) return `WINTER ${year}`
+    if (month <= 5) return `SPRING ${year}`
+    if (month <= 8) return `SUMMER ${year}`
+
+    return `FALL ${year}`
+}
+
+export async function getAvailableEditions(): Promise<string[]> {
+    const rows = await fetchSheet(INDEX_SHEET_ID, INDEX_SHEET_TAB)
+
+    const { editionCol, dataRows } = parseIndexSheet(rows)
+
+    const editions = dataRows
+        .map(row => normalizeEditionLabel(row[editionCol]))
+        .filter(value =>
+            /^(WINTER|SPRING|SUMMER|FALL|ULTIMATE)\s+\d{4}$/
+                .test(value),
+        )
+
+    return [...new Set(editions)].reverse()
+}
+
+export async function getEditionData(
+    requestedEdition = getLiveEdition(),
+): Promise<EditionData> {
+    const rows = await fetchSheet(INDEX_SHEET_ID, INDEX_SHEET_TAB)
+
+    const {
+        normalized,
+        compact,
+        editionCol,
+        dataRows,
+    } = parseIndexSheet(rows)
+
+    const edition = normalizeEditionLabel(requestedEdition)
+
+    const activeRow = dataRows.find(
+        row => normalizeEditionLabel(row[editionCol]) === edition,
+    )
+
+    const groupStage: SheetChart[] = []
+    const final: SheetChart[] = []
+    const divisions: Record<string, string> = {}
+    const ultimateParticipants: string[] = []
+
+    if (!activeRow) {
+        console.error(`[INDEX] Edition not found: ${edition}`)
+
+        return {
+            edition,
+            groupStage,
+            final,
+            divisions,
+            ultimateParticipants,
+        }
+    }
+
+    const column = (key: string) =>
+        findIndexColumn(normalized, compact, key)
+
+    const slots = [
+        'G1', 'G2', 'G3', 'G4', 'G5', 'G6',
+        'F1', 'F2', 'F3', 'F4',
+    ]
+
+    for (const slot of slots) {
+        const urlColumn = column(slot)
+        const playLevelColumn = column(`${slot}PLAYLEVEL`)
+        const constantColumn = column(`${slot}CONSTANT`)
+
+        if (urlColumn < 0) continue
+
+        const rawUrl = normalizeId(activeRow[urlColumn])
+        const chart = chartFromUrl(slot, rawUrl)
+
+        if (!chart) continue
+
+        if (playLevelColumn >= 0) {
+            const playLevel =
+                parseEditionPlayLevel(activeRow[playLevelColumn])
+
+            if (playLevel !== null) {
+                chart.playLevel = playLevel
+            }
+        }
+
+        if (constantColumn >= 0) {
+            const constant = parseConstantValue(
+                normalizeId(activeRow[constantColumn]),
+            )
+
+            if (constant !== null) {
+                chart.constant = constant
+            }
+        }
+
+        if (slot.startsWith('G')) {
+            groupStage.push(chart)
+        } else {
+            final.push(chart)
+        }
+    }
+
+    for (let i = 0; i < normalized.length; i++) {
+        const header = normalized[i] ?? ''
+        const value = normalizeId(activeRow[i])
+
+        if (!header || !value) continue
+
+        if (isGroupHeader(header)) {
+            for (const handle of splitHandles(value)) {
+                divisions[handle] = `Group ${header}`
+            }
+            continue
+        }
+
+        if (header === 'UB' || header === 'LB') {
+            const division = header === 'UB'
+                ? 'Upper Bracket'
+                : 'Lower Bracket'
+
+            for (const handle of splitHandles(value)) {
+                divisions[handle] = division
+            }
+            continue
+        }
+
+        if (header === 'UX') {
+            ultimateParticipants.push(
+                ...splitHandles(value),
+            )
+        }
+    }
+
+    const sortByNumber = (a: SheetChart, b: SheetChart) =>
+        Number(a.id.slice(1)) - Number(b.id.slice(1))
+
+    console.log('[INDEX] Loaded edition:', {
+        edition,
+        groupStage: groupStage.map(chart => ({
+            id: chart.id,
+            playLevel: chart.playLevel,
+            constant: chart.constant,
+        })),
+        final: final.map(chart => ({
+            id: chart.id,
+            playLevel: chart.playLevel,
+            constant: chart.constant,
+        })),
+    })
+
+    return {
+        edition,
+        groupStage: groupStage.sort(sortByNumber),
+        final: final.sort(sortByNumber),
+        divisions,
+        ultimateParticipants,
+    }
+}
+
+function parseEditionPlayLevel(value: unknown): number | null {
+    const raw = normalizeId(value).replace(',', '.')
+
+    if (!raw) return null
+
+    const parsed = Number(raw)
+
+    return Number.isFinite(parsed) ? parsed : null
+}
+
+function ultimatePicksKey(edition: string): string {
+    return `ultimate-editions/${edition.toLowerCase().replace(/\s+/g, '-')}/picks.json`
+}
+
+export async function getUltimateEditionData(
+    requestedEdition = getLiveEdition(),
+): Promise<UltimateEditionData> {
+    const rows = await fetchSheet(INDEX_SHEET_ID, INDEX_SHEET_TAB)
+
+    const {
+        normalized,
+        compact,
+        editionCol,
+        dataRows,
+    } = parseIndexSheet(rows)
+
+    const edition = normalizeEditionLabel(requestedEdition)
+
+    if (!/^ULTIMATE\s+\d{4}$/.test(edition)) {
+        return {
+            edition,
+            seasons: {
+                winter: [],
+                spring: [],
+                summer: [],
+                fall: [],
+            },
+            contestWinner: null,
+            ultimate: null,
+            participants: [],
+        }
+    }
+
+    const ultimateRow = dataRows.find(
+        row => normalizeEditionLabel(row[editionCol]) === edition,
+    )
+
+    const year = edition.match(/\d{4}$/)![0]
+
+    const getRow = (name: string) =>
+        dataRows.find(
+            row => normalizeEditionLabel(row[editionCol]) === name,
+        )
+
+    const buildSeasonPool = (
+        row: string[] | undefined,
+        season: string,
+    ): SheetChart[] => {
+        if (!row) return []
+
+        const charts: SheetChart[] = []
+
+        for (const slot of [
+            'G1', 'G2', 'G3', 'G4', 'G5', 'G6',
+            'F1', 'F2', 'F3', 'F4',
+        ]) {
+            const urlColumn = findIndexColumn(
+                normalized,
+                compact,
+                slot,
+            )
+
+            const levelColumn = findIndexColumn(
+                normalized,
+                compact,
+                `${slot}PLAYLEVEL`,
+            )
+
+            const constantColumn = findIndexColumn(
+                normalized,
+                compact,
+                `${slot}CONSTANT`,
+            )
+
+            if (urlColumn < 0 || levelColumn < 0) continue
+
+            const playLevel =
+                parseEditionPlayLevel(row[levelColumn])
+
+            const rawUrl = normalizeId(row[urlColumn])
+
+            if (playLevel === null || playLevel < 32) continue
+
+            const chart = chartFromUrl(slot, rawUrl)
+
+            if (!chart) continue
+
+            chart.id = `${season}-${slot}`
+            chart.playLevel = playLevel
+
+            if (constantColumn >= 0) {
+                const constant = parseConstantValue(
+                    normalizeId(row[constantColumn]),
+                )
+
+                if (constant !== null) {
+                    chart.constant = constant
+                }
+            }
+
+            charts.push(chart)
+        }
+
+        return charts
+    }
+
+    const seasons = {
+        winter: buildSeasonPool(getRow(`WINTER ${year}`), 'WINTER'),
+        spring: buildSeasonPool(getRow(`SPRING ${year}`), 'SPRING'),
+        summer: buildSeasonPool(getRow(`SUMMER ${year}`), 'SUMMER'),
+        fall: buildSeasonPool(getRow(`FALL ${year}`), 'FALL'),
+    }
+
+    const getFixedChart = (
+        slot: 'F1' | 'F2',
+    ): SheetChart | null => {
+        if (!ultimateRow) return null
+
+        const column = findIndexColumn(normalized, compact, slot)
+
+        if (column < 0) return null
+
+        const chart = chartFromUrl(
+            slot,
+            normalizeId(ultimateRow[column]),
+        )
+
+        if (!chart) return null
+
+        const levelColumn = findIndexColumn(
+            normalized,
+            compact,
+            `${slot}PLAYLEVEL`,
+        )
+
+        const constantColumn = findIndexColumn(
+            normalized,
+            compact,
+            `${slot}CONSTANT`,
+        )
+
+        if (levelColumn >= 0) {
+            const playLevel =
+                parseEditionPlayLevel(ultimateRow[levelColumn])
+
+            if (playLevel !== null) {
+                chart.playLevel = playLevel
+            }
+        }
+
+        if (constantColumn >= 0) {
+            const constant = parseConstantValue(
+                normalizeId(ultimateRow[constantColumn]),
+            )
+
+            if (constant !== null) {
+                chart.constant = constant
+            }
+        }
+
+        return chart
+    }
+
+    const uxColumn = findIndexColumn(normalized, compact, 'UX')
+
+    return {
+        edition,
+        seasons,
+        contestWinner: getFixedChart('F1'),
+        ultimate: getFixedChart('F2'),
+        participants: ultimateRow && uxColumn >= 0
+            ? splitHandles(normalizeId(ultimateRow[uxColumn]))
+            : [],
+    }
+}
+
+export async function getSavedUltimatePicks(
+    env: Env,
+    edition: string,
+): Promise<UltimatePicks | null> {
+    const saved = await readBucketJson<UltimatePicks>(
+        env,
+        ultimatePicksKey(edition),
+        Number.POSITIVE_INFINITY,
+    )
+
+    if (!saved) return null
+
+    const seasons: UltimateSeason[] = [
+        'winter',
+        'spring',
+        'summer',
+        'fall',
+    ]
+
+    if (seasons.some(season => {
+        const chart = saved[season]
+
+        return !chart ||
+            typeof chart.address !== 'string' ||
+            typeof chart.name !== 'string'
+    })) return null
+
+    return saved
+}
+
+export async function saveUltimatePicks(
+    env: Env,
+    edition: string,
+    picks: UltimatePicks,
+): Promise<void> {
+    await writeBucketJson(
+        env,
+        ultimatePicksKey(edition),
+        picks,
+    )
+}
+
+export async function getCurrentEdition(): Promise<string> {
+    return getLiveEdition()
+}
+
+export function clearSheetCache(): void {
+    // R2 acts as the persistent daily cache.
+}
+
+export const RANKED_TIERS = {
+    master: {
+        main: [30, 37] as const,
+        append: [28, 39] as const,
+    },
+    diamond: {
+        main: [29, 32] as const,
+        append: [27, 30] as const,
+    },
+    platinum: {
+        main: [28, 31] as const,
+        append: null,
+    },
+    gold: {
+        main: [26, 30] as const,
+        append: null,
+    },
+    silver: {
+        main: [25, 28] as const,
+        append: null,
+    },
+    bronze: {
+        main: [23, 27] as const,
+        append: null,
+    },
+    beginner: {
+        main: [18, 25] as const,
+        append: null,
+    },
+} as const
+
+export type RankedTier = keyof typeof RANKED_TIERS
+
+const OFFICIAL_DIFFS = ['hr', 'ex', 'ms', 'ap'] as const
+
+type OfficialDiff = typeof OFFICIAL_DIFFS[number]
+
+const OFFICIAL_DIFF_NAMES: Record<OfficialDiff, string> = {
+    hr: 'HARD',
+    ex: 'EXPERT',
+    ms: 'MASTER',
+    ap: 'APPEND',
+}
+
+const OFFICIAL_DIFF_ALIASES: Record<
+    OfficialDiff,
+    readonly string[]
+> = {
+    hr: ['hr', 'hard'],
+    ex: ['ex', 'expert'],
+    ms: ['ms', 'master'],
+    ap: ['ap', 'append'],
+}
+
+type Chart39s = {
+    constant?: number
+    noteCount?: number
+}
+
+type Chart39sMap = Record<string, Chart39s>
+
+const rankingCompactHeader = (value: string) =>
+    normalizeId(value)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+
+const canonicalMusicId = (value: string) => {
+    const id = normalizeId(value)
+
+    return /^\d+$/.test(id)
+        ? String(Number(id))
+        : id.toLowerCase()
+}
+
+function parse39sConstants(
+    values: string[][],
+): Chart39sMap {
+    const ids = ['id', 'musicid', 'songid']
+
+    const headerIndex = values.findIndex(row => {
+        const h = row.map(rankingCompactHeader)
+
+        return h.some(x => ids.includes(x)) &&
+            OFFICIAL_DIFFS.some(
+                d => h.includes(d + 'constant'),
+            )
+    })
+
+    if (headerIndex < 0) {
+        console.warn(
+            '[Ranking] No constant columns found; using default chart ratings.',
+        )
+
         return {}
     }
 
-    const result: Record<string, string> = {}
+    const headers =
+        values[headerIndex]!.map(rankingCompactHeader)
 
-    for (const [handle, division] of Object.entries(value)) {
-        if (
-            typeof handle === 'string' &&
-            typeof division === 'string' &&
-            division.trim()
-        ) {
-            result[handle.trim()] = division.trim()
+    const idCol = ids
+        .map(x => headers.indexOf(x))
+        .find(x => x >= 0)!
+
+    const columns = Object.fromEntries(
+        OFFICIAL_DIFFS.map(diff => [
+            diff,
+            {
+                constantCol:
+                    headers.indexOf(diff + 'constant'),
+
+                noteCol: [
+                    diff + 'totalnotecount',
+                    diff + 'notecount',
+                ]
+                    .map(x => headers.indexOf(x))
+                    .find(x => x >= 0),
+            },
+        ]),
+    ) as Record<
+        OfficialDiff,
+        {
+            constantCol: number
+            noteCol?: number
+        }
+    >
+
+    const output: Chart39sMap = {}
+
+    for (const cells of values.slice(headerIndex + 1)) {
+        const id = canonicalMusicId(cells[idCol] ?? '')
+
+        if (!id) continue
+
+        for (const diff of OFFICIAL_DIFFS) {
+            const { constantCol, noteCol } = columns[diff]
+
+            const raw = constantCol >= 0
+                ? normalizeId(cells[constantCol]).replace(',', '.')
+                : ''
+
+            const constant = raw ? Number(raw) : NaN
+
+            const notes = noteCol !== undefined
+                ? Number(normalizeId(cells[noteCol]))
+                : NaN
+
+            const entry: Chart39s = {}
+
+            if (
+                Number.isFinite(constant) &&
+                constant > 0 &&
+                constant <= 50
+            ) {
+                entry.constant = constant
+            }
+
+            if (
+                Number.isSafeInteger(notes) &&
+                notes > 0
+            ) {
+                entry.noteCount = notes
+            }
+
+            if (
+                entry.constant !== undefined ||
+                entry.noteCount !== undefined
+            ) {
+                output[id + ':' + diff] = entry
+            }
         }
     }
 
-    return result
+    return output
 }
 
-function cleanPoolCharts(value: unknown): SheetChart[] {
-    if (!Array.isArray(value)) return []
-    return value.filter(
-        (entry): entry is SheetChart =>
-            !!entry &&
-            typeof entry === 'object' &&
-            typeof (entry as SheetChart).address === 'string' &&
-            typeof (entry as SheetChart).name === 'string',
+async function get39sConstants(
+    metaRows: string[][],
+    env?: Env,
+): Promise<Chart39sMap> {
+    const base = parse39sConstants(metaRows)
+
+    if (!env?.RANKING_CONSTANTS_SHEET_ID) {
+        return base
+    }
+
+    try {
+        const extra = parse39sConstants(
+            await fetchSheet(
+                env.RANKING_CONSTANTS_SHEET_ID,
+                RANKING_CONSTANTS_TAB,
+            ),
+        )
+
+        for (const [key, entry] of Object.entries(extra)) {
+            base[key] = {
+                ...base[key],
+                ...entry,
+            }
+        }
+
+        return base
+
+    } catch (error) {
+        console.warn(
+            '[Ranking] Separate constants tab unavailable; using METADATA_RAW:',
+            error,
+        )
+
+        return base
+    }
+}
+
+function inRange(
+    level: number,
+    range: readonly [number, number] | null,
+): boolean {
+    return !!range &&
+        level >= Math.max(18, range[0]) &&
+        level <= Math.min(39, range[1])
+}
+
+function resolveOfficialColumns(
+    headers: string[],
+): Record<
+    OfficialDiff,
+    {
+        levelCol: number
+        linkCol: number
+    }
+> {
+    const resolved = {} as Record<
+        OfficialDiff,
+        {
+            levelCol: number
+            linkCol: number
+        }
+    >
+
+    for (const diff of OFFICIAL_DIFFS) {
+        const aliases = OFFICIAL_DIFF_ALIASES[diff]
+
+        const levelCol = headers.findIndex(h =>
+            aliases.some(alias =>
+                h === `${alias}playlevel` ||
+                h === `${alias}_playlevel` ||
+                h === `${alias}level` ||
+                h === `${alias}_level` ||
+                h === `${alias}lvl` ||
+                h === `${alias}_lvl`,
+            ),
+        )
+
+        const linkCol = headers.findIndex(h =>
+            aliases.some(alias =>
+                h === alias ||
+                h === `${alias}levellinksbuga` ||
+                h === `${alias}_levellinksbuga` ||
+                h === `${alias}link` ||
+                h === `${alias}_link` ||
+                h === `${alias}url` ||
+                h === `${alias}_url`,
+            ),
+        )
+
+        resolved[diff] = {
+            levelCol,
+            linkCol,
+        }
+    }
+
+    return resolved
+}
+
+function parseMusicVocalIds(raw: string): number[] {
+    return (raw.match(/\d+/g) ?? [])
+        .map(Number)
+        .filter(value =>
+            Number.isSafeInteger(value) &&
+            value > 0,
+        )
+}
+
+function applyRankedVocalType(
+    chart: SheetChart,
+    vocalType: RankedVocalType,
+): SheetChart {
+    if (
+        vocalType !== 'sekai' ||
+        !chart.sekaiVocalVersion ||
+        !chart.musicVocalIds
+    ) return chart
+
+    const vocalId =
+        chart.musicVocalIds[chart.sekaiVocalVersion - 1]
+
+    if (!vocalId) return chart
+
+    const match = chart.name.match(
+        /^(.*-\d+)-\d+-(hard|expert|master|append)$/i,
+    )
+
+    if (!match) return chart
+
+    return {
+        ...chart,
+        name: `${match[1]}-${vocalId}-${match[2]}`,
+    }
+}
+
+function officialRankedPoolFromSheet(
+    values: string[][],
+    tier: RankedTier,
+    constants: Chart39sMap,
+): SheetChart[] {
+    const headerIndex = values.findIndex(row => {
+        const lower = row.map(
+            cell => normalizeId(cell).toLowerCase(),
+        )
+
+        return lower.includes('hrlevellinksbuga') ||
+            lower.includes('hr') ||
+            lower.includes('hrplaylevel')
+    })
+
+    if (headerIndex < 0) {
+        throw new Error('METADATA_RAW header row not found.')
+    }
+
+    const headers = values[headerIndex]!.map(
+        cell => normalizeId(cell).toLowerCase(),
+    )
+
+    const compactHeaders = headers.map(rankingCompactHeader)
+
+    const idCol = ['id', 'musicid', 'songid']
+        .map(x => compactHeaders.indexOf(x))
+        .find(x => x >= 0) ?? -1
+
+    const noteCols = Object.fromEntries(
+        OFFICIAL_DIFFS.map(diff => [
+            diff,
+            compactHeaders.findIndex(
+                h => h === diff + 'totalnotecount' ||
+                     h === diff + 'notecount',
+            ),
+        ]),
+    ) as Record<OfficialDiff, number>
+
+    const musicVocalIdsCol = headers.indexOf('musicvocalids')
+
+    const vocalTypeCols = Array.from(
+        { length: 12 },
+        (_, index) =>
+            headers.indexOf(`v${index + 2}musicvocaltype`),
+    )
+
+    const cols = resolveOfficialColumns(headers)
+    const rules = RANKED_TIERS[tier]
+    const pool: SheetChart[] = []
+
+    for (let rowIdx = headerIndex + 1; rowIdx < values.length; rowIdx++) {
+        const cells = values[rowIdx]!
+
+        const musicVocalIds = musicVocalIdsCol >= 0
+            ? parseMusicVocalIds(
+                normalizeId(cells[musicVocalIdsCol]),
+            )
+            : []
+
+        const sekaiVocalVersionIndex = vocalTypeCols.findIndex(
+            col => col >= 0 &&
+                normalizeId(cells[col])
+                    .toLowerCase()
+                    .includes('sekai'),
+        )
+
+        const sekaiVocalVersion =
+            sekaiVocalVersionIndex >= 0
+                ? sekaiVocalVersionIndex + 2
+                : undefined
+
+        const rowId =
+            idCol >= 0 && normalizeId(cells[idCol])
+                ? normalizeId(cells[idCol])
+                : String(rowIdx)
+
+        for (const diff of OFFICIAL_DIFFS) {
+            const { levelCol, linkCol } = cols[diff]
+
+            if (levelCol < 0 || linkCol < 0) continue
+
+            const level = Number(
+                normalizeId(cells[levelCol]),
+            )
+
+            const link = stripTrailingSlash(
+                normalizeId(cells[linkCol]),
+            )
+
+            if (
+                !Number.isFinite(level) ||
+                !link ||
+                link === '-'
+            ) continue
+
+            const fits = diff === 'ap'
+                ? inRange(level, rules.append)
+                : inRange(level, rules.main)
+
+            if (!fits) continue
+
+            const chart = chartFromUrl(
+                `${rowId}-${diff}`,
+                link,
+            )
+
+            if (!chart) continue
+
+            const metadataId = idCol >= 0
+                ? canonicalMusicId(cells[idCol] ?? '')
+                : ''
+
+            const info = constants[metadataId + ':' + diff]
+
+            const noteCol = noteCols[diff]
+
+            const sheetNotes = noteCol >= 0
+                ? Number(normalizeId(cells[noteCol]))
+                : NaN
+
+            const noteCount = info?.noteCount ??
+                (
+                    Number.isSafeInteger(sheetNotes) &&
+                    sheetNotes > 0
+                        ? sheetNotes
+                        : undefined
+                )
+
+            pool.push({
+                ...chart,
+                playLevel: level,
+                constant: info?.constant ?? level,
+
+                constantSource:
+                    info?.constant !== undefined
+                        ? '39s'
+                        : 'rating',
+
+                difficulty: OFFICIAL_DIFF_NAMES[diff],
+                noteCount,
+                musicVocalIds,
+
+                ...(sekaiVocalVersion
+                    ? { sekaiVocalVersion }
+                    : {}),
+            })
+        }
+    }
+
+    return pool
+}
+
+function buildAllCustomRanked(
+    rows: Row[],
+): RankedCustomChart[] {
+    const ALLOWED_CUSTOM_DIFFS = new Set([
+        'hr', 'hard',
+        'ex', 'expert',
+        'ms', 'master',
+        'ap', 'append',
+    ])
+
+    const pool: RankedCustomChart[] = []
+
+    for (const row of rows) {
+        if (!isCustomLevelId(row.id)) continue
+        if (row.ranked.toLowerCase() !== 'true') continue
+        if (!isPublicLevel(row)) continue
+
+        const diffLower =
+            row.difficulty.trim().toLowerCase()
+
+        if (
+            diffLower &&
+            !ALLOWED_CUSTOM_DIFFS.has(diffLower)
+        ) continue
+
+        const playLevel = Number(row.playLevel)
+
+        if (
+            !Number.isFinite(playLevel) ||
+            playLevel < 18 ||
+            playLevel > 39
+        ) continue
+
+        const chart = chartFromUrl(row.id, row.input)
+
+        if (!chart) continue
+
+        const cc = parseConstantValue(row.constant)
+
+        const difficulty = Object.entries(
+            OFFICIAL_DIFF_ALIASES,
+        ).find(
+            ([, aliases]) => aliases.includes(diffLower),
+        )?.[0] as OfficialDiff | undefined
+
+        pool.push({
+            ...chart,
+            playLevel,
+            constant: cc ?? playLevel,
+            constantSource: cc !== null ? 'custom' : 'rating',
+
+            difficulty: difficulty
+                ? OFFICIAL_DIFF_NAMES[difficulty]
+                : undefined,
+
+            isAppend: diffLower === 'append' ||
+                diffLower === 'ap',
+        })
+    }
+
+    return pool
+}
+
+function filterCustomRankedForTier(
+    allCustom: RankedCustomChart[],
+    tier: RankedTier,
+): SheetChart[] {
+    const rules = RANKED_TIERS[tier]
+
+    return allCustom.filter(item =>
+        inRange(
+            item.playLevel,
+            item.isAppend ? rules.append : rules.main,
+        ),
     )
 }
 
-export class Room extends DurableObject<Env> {
-    st: RoomState = fresh()
+async function getRankedTierOfficialPool(
+    tier: RankedTier,
+    env?: Env,
+): Promise<SheetChart[]> {
+    const cached = await readBucketJson<SheetChart[]>(
+        env,
+        rankedTierKey(tier),
+    )
 
-    constructor(ctx: DurableObjectState, env: Env) {
-        super(ctx, env)
+    if (
+        cached &&
+        cached.every(c =>
+            c.constantSource === '39s' ||
+            c.constantSource === 'rating',
+        )
+    ) return cached
 
-        this.ctx.setWebSocketAutoResponse(
-            new WebSocketRequestResponsePair('ping', 'pong'),
+    const metaRows = await fetchSheet(
+        CUSTOM_SHEET_ID,
+        METADATA_TAB,
+    )
+
+    const constants = await get39sConstants(metaRows, env)
+
+    const charts = officialRankedPoolFromSheet(
+        metaRows,
+        tier,
+        constants,
+    )
+
+    await writeBucketJson(
+        env,
+        rankedTierKey(tier),
+        charts,
+    ).catch(e =>
+        console.warn(
+            `[R2] Could not cache ranked tier ${tier}:`,
+            e,
+        ),
+    )
+
+    return charts
+}
+
+async function getRankedCustomPool(
+    tier: RankedTier,
+    env?: Env,
+): Promise<SheetChart[]> {
+    let cached = await readBucketJson<RankedCustomChart[]>(
+        env,
+        R2_RANKED_CUSTOM_KEY,
+        Number.POSITIVE_INFINITY,
+    )
+
+    if (
+        !cached ||
+        cached.some(c => !c.constantSource)
+    ) {
+        cached = buildAllCustomRanked(await customRows())
+
+        await writeBucketJson(
+            env,
+            R2_RANKED_CUSTOM_KEY,
+            cached,
+        ).catch(console.warn)
+    }
+
+    return filterCustomRankedForTier(cached, tier)
+}
+
+export async function pickRankedLevel(
+    tier: RankedTier,
+    customSongs: CustomSongsMode,
+    vocalType: RankedVocalType,
+    env?: Env,
+): Promise<SheetChart | null> {
+    const official = customSongs === 'customOnly'
+        ? []
+        : await getRankedTierOfficialPool(tier, env)
+
+    const custom = customSongs === 'off'
+        ? []
+        : await getRankedCustomPool(tier, env)
+
+    const pool = [...official, ...custom]
+
+    if (pool.length === 0) return null
+
+    const selected =
+        pool[Math.floor(Math.random() * pool.length)]!
+
+    return applyRankedVocalType(selected, vocalType)
+}
+
+export type RefreshSummary = {
+    levels: number | null
+    playlists: number | null
+    constants: number | null
+    rankedCustom: number | null
+    rankedTiers: Partial<Record<RankedTier, number>>
+    errors: string[]
+}
+
+export async function refreshDailyAssets(
+    env: Env,
+): Promise<RefreshSummary> {
+    console.log(
+        '[Refresh] Starting R2 refresh on SONOLUS_ASSETS_BUCKET...',
+    )
+
+    const summary: RefreshSummary = {
+        levels: null,
+        playlists: null,
+        constants: null,
+        rankedCustom: null,
+        rankedTiers: {},
+        errors: [],
+    }
+
+    try {
+        const rows = await customRows()
+
+        const customCharts = buildCustomLevels(rows)
+
+        await writeBucketJson(
+            env,
+            R2_LEVEL_LIST_KEY,
+            customCharts,
         )
 
-        ctx.blockConcurrencyWhile(async () => {
-            const saved = await ctx.storage.get<Partial<RoomState>>('st')
-            const base = fresh()
+        summary.levels = customCharts.length
 
-            this.st = {
-                ...base,
-                ...(saved ?? {}),
-                createdAt: typeof saved?.createdAt === 'number' && saved.createdAt > 0
-                    ? saved.createdAt
-                    : Date.now(),
-                settings: {
-                    ...base.settings,
-                    ...(saved?.settings ?? {}),
-                },
-                edition: typeof saved?.edition === 'string' ? saved.edition : '',
-                editionOptions: Array.isArray(saved?.editionOptions)
-                    ? saved.editionOptions.filter((value): value is string => typeof value === 'string')
-                    : [],
-                divisions: cleanDivisions(saved?.divisions),
-                poolCharts: cleanPoolCharts(saved?.poolCharts),
-                ultimateParticipants: Array.isArray(saved?.ultimateParticipants)
-                    ? saved.ultimateParticipants.filter((x): x is string => typeof x === 'string')
-                    : [],
-                ultimateRoundIndex: Number.isInteger(saved?.ultimateRoundIndex)
-                    ? Math.max(0, Math.min(6, saved!.ultimateRoundIndex as number))
-                    : 0,
-                ultimatePicksSaved: saved?.ultimatePicksSaved === true,
-                reserved: saved?.reserved ?? null,
-                configured: saved?.configured === true,
-                hostId: typeof saved?.hostId === 'string' ? saved.hostId : '',
-                hostName: typeof saved?.hostName === 'string' ? saved.hostName : '',
-                hostHandle: typeof saved?.hostHandle === 'string' ? saved.hostHandle : '',
-                status: isRoomStatus(saved?.status) ? saved.status : 'selecting',
-                level: saved?.level && isSil(saved.level) ? saved.level : null,
-                levelInfo: saved?.levelInfo ?? null,
-                levelOptions: Array.isArray(saved?.levelOptions)
-                    ? saved.levelOptions.filter(
-                        (x) =>
-                            x &&
-                            typeof x.name === 'string' &&
-                            typeof x.value === 'number' &&
-                            Number.isFinite(x.value),
-                    )
-                    : [],
-                suggestions: Array.isArray(saved?.suggestions)
-                    ? saved.suggestions.filter(
-                        (x) =>
-                            x &&
-                            typeof x.userId === 'string' &&
-                            isSil(x.level),
-                    )
-                    : [],
-                members: Array.isArray(saved?.members)
-                    ? saved.members.filter(
-                        (x) =>
-                            x &&
-                            typeof x.id === 'string' &&
-                            typeof x.name === 'string' &&
-                            typeof x.handle === 'string' &&
-                            x.roomUser &&
-                            typeof x.roomUser.authentication === 'string' &&
-                            typeof x.roomUser.signature === 'string',
-                    )
-                    : [],
-                statuses: saved?.statuses && typeof saved.statuses === 'object'
-                    ? Object.fromEntries(
-                        Object.entries(saved.statuses).filter(
-                            ([, value]) => isUserStatus(value),
-                        ),
-                    ) as Record<string, UserStatus>
-                    : {},
-                results: saved?.results && typeof saved.results === 'object'
-                    ? Object.fromEntries(
-                        Object.entries(saved.results).filter(
-                            ([, value]) => isResult(value),
-                        ),
-                    )
-                    : {},
-                resultsByRound: saved?.resultsByRound && typeof saved.resultsByRound === 'object'
-                    ? saved.resultsByRound
-                    : {},
-                history: Array.isArray(saved?.history) ? saved.history : [],
-                round: saved?.round &&
-                    typeof saved.round.state === 'string' &&
-                    typeof saved.round.seed === 'number'
-                    ? {
-                        state: saved.round.state,
-                        seed: saved.round.seed,
-                        kind: normalizeRoundMode(saved.round.kind),
-                        label: typeof saved.round.label === 'string' ? saved.round.label : '',
-                    }
-                    : null,
-            }
+        const playlists = buildPlaylists(rows)
 
-            if (
-                this.st.settings.type === 'groupStage' ||
-                this.st.settings.type === 'final' ||
-                this.st.settings.type === 'ultimateEdition'
-            ) {
-                this.st.settings.type = 'tournament'
-            }
-
-            if (!['tournament', 'casualRoom', 'rankedRoom'].includes(this.st.settings.type)) {
-                this.st.settings.type = 'casualRoom'
-            }
-
-            this.st.settings.group = isOpenType(this.st.settings.type)
-                ? ''
-                : String(this.st.settings.group ?? '').trim()
-            this.st.settings.edition ||= this.st.edition || getLiveEdition()
-            this.st.settings.title ??= ''
-            this.st.settings.random = this.st.settings.random === true
-
-            if (!['public', 'private', 'locked'].includes(this.st.settings.visibility)) {
-                this.st.settings.visibility =
-                    this.st.settings.type === 'casualRoom' ? 'public' : 'locked'
-            }
-
-            if (!['master', 'diamond', 'platinum', 'gold', 'silver', 'bronze', 'beginner'].includes(this.st.settings.tier)) {
-                this.st.settings.tier = 'master'
-            }
-
-            this.st.settings.customSongs = normalizeCustomSongsMode(this.st.settings.customSongs)
-
-            if (this.st.settings.type === 'rankedRoom') {
-                this.st.settings.scoring = 'rankedMatch'
-                this.st.settings.visibility = 'public'
-                this.st.settings.random = false
-            }
-
-            if (!['pp', 'rankedMatch'].includes(this.st.settings.scoring)) {
-                this.st.settings.scoring = 'pp'
-            }
-
-            const uniqueMembers = new Map<string, Member>()
-            for (const member of this.st.members) {
-                uniqueMembers.set(member.id, member)
-            }
-            this.st.members = [...uniqueMembers.values()]
-
-            for (const member of this.st.members) {
-                this.st.statuses[member.id] ??= 'waiting'
-            }
-
-            const memberIds = new Set(this.st.members.map((member) => member.id))
-            for (const id of Object.keys(this.st.statuses)) {
-                if (!memberIds.has(id)) delete this.st.statuses[id]
-            }
-            for (const id of Object.keys(this.st.results)) {
-                if (!memberIds.has(id)) delete this.st.results[id]
-            }
-
-            if (this.st.status === 'playing' && !this.st.round) {
-                this.st.status = 'selecting'
-                for (const member of this.st.members) {
-                    this.st.statuses[member.id] = 'waiting'
-                }
-            }
-
-            if (this.st.status === 'playing') {
-                for (const member of this.st.members) {
-                    if (this.st.statuses[member.id] === 'skipped') {
-                        this.st.statuses[member.id] = 'waiting'
-                    }
-                }
-            }
-
-            await ctx.storage.put('st', this.st)
-        })
-    }
-
-    private isPoolSong(
-        level: Sil | null | undefined,
-        pool: SheetChart[] = this.st.poolCharts,
-    ): boolean {
-        if (!level) return false
-        return pool.some(
-            (chart) =>
-                ROUND_SLOT_ID_RE.test(chart.id) &&
-                sameLevel(level, chart),
-        )
-    }
-
-    private computeRoundKind(
-        level: Sil | null | undefined,
-        priorHistory: RoundRecord[],
-        pool: SheetChart[] = this.st.poolCharts,
-    ): RoundKind {
-        const editionHistory = priorHistory.filter(
-            (record) => !record.edition || record.edition === this.st.edition,
+        await writeBucketJson(
+            env,
+            R2_PLAYLISTS_KEY,
+            playlists,
         )
 
-        if (isUltimateTournament(this.st.settings, this.st.edition)) {
-            const index = pool.findIndex((chart) => sameLevel(level, chart))
-            if (index < 0) return 'freeplay'
+        summary.playlists = playlists.length
 
-            const alreadyPlayed = editionHistory.some(
-                (record) => sameLevel(record.level, level),
-            )
+        const constantsMap = buildConstantsMap(rows)
 
-            if (alreadyPlayed) return 'rewind'
-            return index === this.st.ultimateRoundIndex ? 'tournament' : 'freeplay'
-        }
-
-        if (isOpenType(this.st.settings.type)) {
-            return 'tournament'
-        }
-
-        if (pool.length === 0) return 'freeplay'
-
-        const inPool = this.isPoolSong(level, pool)
-        const hasPlayedPoolSongBefore = editionHistory.some((record) =>
-            this.isPoolSong(record.level, pool),
+        await writeBucketJson(
+            env,
+            R2_CONSTANTS_KEY,
+            constantsMap,
         )
 
-        if (inPool) {
-            const alreadyPlayedThisSong = editionHistory.some((record) =>
-                sameLevel(record.level, level),
-            )
+        summary.constants =
+            Object.keys(constantsMap).length
 
-            return alreadyPlayedThisSong ? 'rewind' : 'tournament'
-        }
+        const allCustomRanked =
+            buildAllCustomRanked(rows)
 
-        return hasPlayedPoolSongBefore ? 'freeplay' : 'warmup'
+        await writeBucketJson(
+            env,
+            R2_RANKED_CUSTOM_KEY,
+            allCustomRanked,
+        )
+
+        summary.rankedCustom = allCustomRanked.length
+
+    } catch (error) {
+        const msg = error instanceof Error
+            ? error.message
+            : String(error)
+
+        console.error(
+            '[Refresh] Failed custom tab step:',
+            msg,
+        )
+
+        summary.errors.push(`custom: ${msg}`)
     }
 
-    private activeSocketCount(): number {
-        return this.ctx.getWebSockets().filter((ws) => !this.closing.has(ws)).length
-    }
+    try {
+        const metaRows = await fetchSheet(
+            CUSTOM_SHEET_ID,
+            METADATA_TAB,
+        )
 
-    private remainingLifespanMs(now = Date.now()): number {
-        if (!this.st.createdAt) return MAX_ROOM_LIFESPAN_MS
-        return Math.max(0, this.st.createdAt + MAX_ROOM_LIFESPAN_MS - now)
-    }
+        const constants =
+            await get39sConstants(metaRows, env)
 
-    private isExpired(now = Date.now()): boolean {
-        return this.st.createdAt > 0 && now >= this.st.createdAt + MAX_ROOM_LIFESPAN_MS
-    }
-
-    private async scheduleNextAlarm(delayMs?: number): Promise<void> {
-        const now = Date.now()
-        const maxRemaining = this.remainingLifespanMs(now)
-
-        if (maxRemaining <= 0) {
-            await this.expireAndDestroy('room max lifespan reached')
-            return
-        }
-
-        const connected = this.activeSocketCount()
-        const defaultIdleDelay = connected === 0 ? EMPTY_ROOM_TTL_MS : maxRemaining
-        const targetDelay = delayMs === undefined
-            ? defaultIdleDelay
-            : Math.min(Math.max(1000, delayMs), maxRemaining)
-
-        await this.ctx.storage.setAlarm(now + targetDelay)
-    }
-
-    private async expireAndDestroy(reason = 'room closed'): Promise<void> {
-        const roomName = this.st.name
-        const sockets = this.ctx.getWebSockets()
-
-        this.st = fresh()
-        await this.ctx.storage.deleteAll()
-
-        if (roomName) {
-            await this.env.LOBBY
-                .get(this.env.LOBBY.idFromName('main'))
-                .remove(roomName)
-                .catch(() => {})
-        }
-
-        for (const socket of sockets) {
-            try {
-                socket.close(4002, reason)
-            } catch {
-                // Socket may already be closed.
-            }
-        }
-    }
-
-    private diag(event: string, extra?: Record<string, unknown>) {
-        const connectedIds = this.st.members
-            .filter((m) => this.socketsOf(m.id).length > 0)
-            .map((m) => m.id)
-
-        console.log(`[Room:${this.st.name || 'init'}] ${event}`, {
-            type: this.st.settings.type,
-            edition: this.st.edition,
-            group: this.st.settings.group,
-            scoring: this.st.settings.scoring,
-            status: this.st.status,
-            round: this.st.round?.state ?? null,
-            roundKind: this.st.round?.kind ?? null,
-            historyLen: this.st.history.length,
-            resultsKeys: Object.keys(this.st.results),
-            connectedIds,
-            statuses: this.st.statuses,
-            ...extra,
-        })
-    }
-
-    async closeForOwner(ownerId: string): Promise<void> {
-        const currentOwner = this.st.configured
-            ? this.st.hostId
-            : this.st.reserved?.hostId
-
-        if (!currentOwner || currentOwner !== ownerId) return
-
-        await this.expireAndDestroy('replaced by a newer room')
-    }
-
-    async reserve(name: string, reservation: Reservation): Promise<void> {
-        this.st = {
-            ...fresh(),
-            name,
-            createdAt: Date.now(),
-            reserved: reservation,
-        }
-
-        await this.save()
-        await this.scheduleNextAlarm(RESERVED_ROOM_TTL_MS)
-    }
-
-    async configure(
-        key: string,
-        settings: RoomSettings,
-        host: { id: string; name: string; handle: string },
-    ): Promise<boolean> {
-        if (this.isExpired()) {
-            await this.expireAndDestroy('room expired')
-            return false
-        }
-
-        const reservation = this.st.reserved
-
-        if (
-            !reservation ||
-            reservation.key !== key ||
-            reservation.hostId !== host.id ||
-            reservation.hostHandle !== host.handle
+        for (const tier of
+            Object.keys(RANKED_TIERS) as RankedTier[]
         ) {
-            console.error('[ROOM CONFIG] Reservation rejected:', {
-                hasReservation: !!reservation,
-                keyMatches: reservation?.key === key,
-                hostIdMatches: reservation?.hostId === host.id,
-                hostHandleMatches: reservation?.hostHandle === host.handle,
-                expired: this.isExpired(),
-            })
-            return false
-        }
-
-        if (
-            !isOpenType(settings.type) &&
-            host.handle !== TOURNAMENT_HOST_HANDLE
-        ) {
-            console.error('[ROOM CONFIG] Tournament room creation denied:', {
-                handle: host.handle,
-                type: settings.type,
-            })
-            return false
-        }
-
-        if (settings.type === 'casualRoom' && !settings.title) {
-            settings.title = defaultCustomRoomTitle(host.name)
-        }
-
-        const editionOptions = await getAvailableEditions().catch((error) => {
-            console.error('[ROOM CONFIG] Could not load edition options:', error)
-            return []
-        })
-
-        this.st.editionOptions = editionOptions
-
-        if (!isOpenType(settings.type)) {
-            const requestedEdition = (
-                settings.edition || getLiveEdition()
-            ).trim().toUpperCase()
-
-            settings.edition = resolvePreselectedEdition(
-                editionOptions,
-                requestedEdition,
+            const charts = officialRankedPoolFromSheet(
+                metaRows,
+                tier,
+                constants,
             )
 
-            settings.group = (settings.group ?? '').trim()
-
-            if (!settings.edition) {
-                console.error('[ROOM CONFIG] No valid edition available in Sheets.')
-                return false
-            }
-
-            if (isUltimateEdition(settings.edition) && settings.group.length > 0) {
-                console.error('[ROOM CONFIG] Ultimate edition cannot have a group phase:', {
-                    edition: settings.edition,
-                    group: settings.group,
-                })
-                return false
-            }
-        }
-
-        let editionData: EditionData | null = null
-        let ultimateData: Awaited<ReturnType<typeof getUltimateEditionData>> | null = null
-        let hadSavedUltimatePicks = false
-        let poolCharts: SheetChart[] = []
-
-        try {
-            if (isUltimateTournament(settings, settings.edition)) {
-                ultimateData = await getUltimateEditionData(settings.edition)
-
-                const savedPicks = await getSavedUltimatePicks(
-                    this.env,
-                    ultimateData.edition,
-                )
-
-                hadSavedUltimatePicks = !!savedPicks
-
-                const seasonalPicks: Partial<UltimatePicks> = {}
-
-                for (const season of ['winter', 'spring', 'summer', 'fall'] as const) {
-                    const saved = savedPicks?.[season]
-                    const available = ultimateData.seasons[season]
-
-                    if (saved) {
-                        seasonalPicks[season] = saved
-                    } else if (available.length > 0) {
-                        seasonalPicks[season] = randomChart(available)
-                    }
-                }
-
-                poolCharts = [
-                    ...(['winter', 'spring', 'summer', 'fall'] as const)
-                        .flatMap((season) =>
-                            seasonalPicks[season] ? [seasonalPicks[season]!] : [],
-                        ),
-                    ...(ultimateData.contestWinner ? [ultimateData.contestWinner] : []),
-                    ...(ultimateData.ultimate ? [ultimateData.ultimate] : []),
-                ]
-            } else if (settings.type === 'tournament') {
-                editionData = await getEditionData(settings.edition)
-                poolCharts = chartsForTournament(editionData, settings.group)
-            }
-        } catch (error) {
-            console.error(
-                '[ROOM CONFIG] Edition sheet failure. Opening room without edition data:',
-                error instanceof Error ? error.message : String(error),
-                error instanceof Error ? error.stack : '',
+            await writeBucketJson(
+                env,
+                rankedTierKey(tier),
+                charts,
             )
 
-            editionData = null
-            ultimateData = null
-            hadSavedUltimatePicks = false
-            poolCharts = []
+            summary.rankedTiers[tier] = charts.length
         }
 
-        this.st.edition = isOpenType(settings.type) ? '' : settings.edition
-        this.st.divisions = editionData
-            ? cleanDivisions(editionData.divisions)
-            : {}
-        this.st.ultimateParticipants = ultimateData?.participants ?? []
-        this.st.ultimateRoundIndex = 0
-        this.st.ultimatePicksSaved = hadSavedUltimatePicks
-        this.st.poolCharts = poolCharts
-        this.st.suggestions = suggestionsFromCharts(poolCharts, host.id)
-
-        const firstPoolChart = !isOpenType(settings.type)
-            ? (poolCharts[0] ?? null)
-            : null
-
-        this.st.createdAt = Date.now()
-        this.st.configured = true
-        this.st.hostId = host.id
-        this.st.hostName = host.name
-        this.st.hostHandle = host.handle
-        this.st.settings = {
-            ...settings,
-            roundMode: 'tournament',
-        }
-        this.st.reserved = null
-        this.st.status = 'selecting'
-        this.st.level = firstPoolChart
-            ? { address: firstPoolChart.address, name: firstPoolChart.name }
-            : null
-        this.st.levelInfo = this.st.level
-            ? await fetchLevelInfo(this.st.level, firstPoolChart?.constant)
-            : null
-        this.st.levelOptions = []
-        this.st.round = null
-        this.st.results = {}
-        this.st.resultsByRound = {}
-        this.st.history = []
-
-        await this.save()
-        await this.syncLobby()
-        await this.scheduleNextAlarm(EMPTY_ROOM_TTL_MS)
-        this.diag('configured', { poolCount: poolCharts.length })
-
-        return true
-    }
-
-    async isOpen(): Promise<boolean> {
-        if (this.isExpired()) {
-            await this.expireAndDestroy('room expired')
-            return false
-        }
-        return this.st.configured
-    }
-
-    async summary() {
-        if (this.isExpired()) {
-            await this.expireAndDestroy('room expired')
-            return null
-        }
-
-        if (!this.st.configured) return null
-
-        return {
-            name: this.st.name,
-            title: getRoomTitle(this.st.settings, this.st.edition, this.st.hostName),
-            subtitle: this.subtitle(),
-            master: this.st.hostName,
-            hostId: this.st.hostId,
-            hostHandle: this.st.hostHandle || this.st.members.find((member) => member.id === this.st.hostId)?.handle || '',
-            visibility: this.st.settings.visibility,
-            type: this.st.settings.type,
-            tier: this.st.settings.tier,
-            level: this.st.level,
-            coverUrl: this.st.levelInfo?.coverUrl ?? null,
-        }
-    }
-
-    async canJoin(user: { id: string; handle: string }): Promise<string | null> {
-        if (this.isExpired()) {
-            await this.expireAndDestroy('room expired')
-            return 'This room has expired.'
-        }
-
-        if (!this.st.configured) return 'This room does not exist.'
-
-        const s = this.st.settings
-        if (user.id === this.st.hostId || user.handle === TOURNAMENT_HOST_HANDLE) return null
-        if (s.visibility === 'locked') return 'This room is locked.'
-
-        return null
-    }
-
-    private subtitle(): string {
-        const s = this.st.settings
-        const access = s.visibility === 'locked' ? 'Locked' : s.visibility === 'private' ? 'Private' : 'Public'
-        return `${SCORING_MODES[s.scoring]} · ${access}${s.random ? ' · Random' : ''}`
-    }
-
-    async fetch(request: Request): Promise<Response> {
-        if (this.isExpired()) {
-            await this.expireAndDestroy('room expired')
-            return new Response('Room expired', { status: 404 })
-        }
-
-        if (request.headers.get('Upgrade') !== 'websocket') {
-            return new Response('Expected WebSocket', { status: 426 })
-        }
-
-        let join: JoinSession | null
-        try {
-            join = JSON.parse(
-                decodeURIComponent(request.headers.get('x-join') ?? 'null'),
-            ) as JoinSession | null
-        } catch {
-            return new Response('Invalid join session', { status: 400 })
-        }
-
-        if (
-            !join ||
-            !this.st.configured ||
-            join.room !== this.st.name ||
-            !join.user ||
-            typeof join.user.id !== 'string' ||
-            !join.roomUser ||
-            typeof join.roomUser.authentication !== 'string' ||
-            typeof join.roomUser.signature === 'string' === false
-        ) {
-            return new Response('No such room', { status: 404 })
-        }
-
-        const { 0: client, 1: server } = new WebSocketPair()
-        const user = join.user
-
-        const oldSockets = this.socketsOf(user.id)
-        const wasConnected = oldSockets.length > 0
-
-        const existingMember = this.st.members.find((member) => member.id === user.id)
-        const member: Member = existingMember ?? {
-            id: user.id,
-            name: user.name,
-            handle: user.handle,
-            roomUser: join.roomUser,
-        }
-
-        member.name = user.name
-        member.handle = user.handle
-        member.roomUser = join.roomUser
-
-        this.st.members = this.st.members.filter((entry) => entry.id !== user.id)
-        this.st.members.push(member)
-        this.st.statuses[user.id] = 'waiting'
-
-        this.ctx.acceptWebSocket(server)
-        server.serializeAttachment({ userId: user.id })
-
-        for (const oldSocket of oldSockets) {
-            this.closing.add(oldSocket)
-            try {
-                oldSocket.close(4000, 'replaced')
-            } catch {
-                // Previous socket may already be closed.
-            }
-        }
-
-        await this.save()
-
-        this.send(server, this.view(user.id))
-
-        if (!wasConnected) {
-            this.sendExcept(user.id, {
-                type: 'addUser',
-                user: member.roomUser,
-            })
-        }
-
-        if (user.id === this.st.hostId) {
-            this.sendExcept(user.id, {
-                type: 'updateMaster',
-                master: this.st.hostId,
-            })
-
-            this.sendExcept(user.id, {
-                type: 'updateLead',
-                lead: this.st.hostId,
-            })
-        }
-
-        this.pushScoreboard()
-        await this.maybeSaveUltimatePicks()
-
-        this.send(server, {
-            type: 'updateTitle',
-            title: getRoomTitle(this.st.settings, this.st.edition, this.st.hostName),
-        })
-
-        this.diag('ws-join', { userId: user.id, wasConnected })
-        await this.maybeFinishRound(true)
-        await this.save()
-        await this.scheduleNextAlarm()
-
-        return new Response(null, {
-            status: 101,
-            webSocket: client,
-        })
-    }
-
-    async webSocketMessage(
-        ws: WebSocket,
-        raw: string | ArrayBuffer,
-    ): Promise<void> {
-        if (this.isExpired()) {
-            await this.expireAndDestroy('room expired')
-            return
-        }
-
-        const attachment = ws.deserializeAttachment() as { userId: string } | null
-        if (!attachment || typeof raw !== 'string') return
-
-        let command: Cmd
-        try {
-            command = JSON.parse(raw)
-        } catch {
-            return
-        }
-
-        if (!this.st.members.some((member) => member.id === attachment.userId)) {
-            return
-        }
-
-        try {
-            await this.handle(attachment.userId, command)
-        } catch (error) {
-            console.error('Room command failed:', command?.type, error)
-            this.diag('command-error', {
-                userId: attachment.userId,
-                cmdType: command?.type,
-                error: error instanceof Error ? error.message : String(error),
-            })
-            this.resync(attachment.userId)
-        }
-
-        await this.save()
-        await this.scheduleNextAlarm()
-    }
-
-    async webSocketClose(ws: WebSocket): Promise<void> {
-        const attachment = ws.deserializeAttachment() as { userId: string } | null
-        if (!attachment) return
-
-        this.closing.add(ws)
-
-        if (this.socketsOf(attachment.userId).some((socket) => socket !== ws)) {
-            return
-        }
-
-        this.diag('ws-close', { userId: attachment.userId })
-        await this.dropMember(attachment.userId, true, true)
-    }
-
-    async webSocketError(ws: WebSocket): Promise<void> {
-        this.diag('ws-error')
-        await this.webSocketClose(ws)
-    }
-
-    async alarm(): Promise<void> {
-        this.diag('alarm-fired')
-
-        if (this.isExpired()) {
-            await this.expireAndDestroy('room max lifespan reached')
-            return
-        }
-
-        await this.maybeFinishRound(true)
-        await this.save()
-
-        if (this.activeSocketCount() === 0) {
-            await this.expireAndDestroy('empty room closed after 3m')
-            return
-        }
-
-        await this.scheduleNextAlarm()
-    }
-
-    private async closeRoom(uid: string): Promise<void> {
-        if (uid !== this.st.hostId) {
-            return this.resync(uid)
-        }
-
-        await this.expireAndDestroy('room closed by host')
-    }
-
-    private async handle(uid: string, cmd: Cmd): Promise<void> {
-        const state = this.st
-        const isHost = uid === state.hostId
-
-        switch (cmd.type) {
-            case 'updateLevel': {
-                if (
-                    !isHost ||
-                    state.status !== 'selecting' ||
-                    !isSil(cmd.level)
-                ) {
-                    return this.resync(uid)
-                }
-
-                if (
-                    state.settings.type === 'rankedRoom' ||
-                    (state.settings.type === 'casualRoom' && state.settings.random) ||
-                    (isUltimateTournament(state.settings, state.edition) && state.hostHandle !== TOURNAMENT_HOST_HANDLE)
-                ) {
-                    return this.resync(uid)
-                }
-
-                if (state.levelOptions.length > 0) {
-                    state.levelOptions = []
-                    this.sendAll({ type: 'updateLevelOptions', levelOptions: [] })
-                }
-
-                state.level = {
-                    address: cmd.level.address,
-                    name: cmd.level.name,
-                }
-                state.levelInfo = null
-
-                this.sendLevel()
-                this.pushScoreboard()
-
-                const selectedChart = state.poolCharts.find(
-                    (chart) => sameLevel(cmd.level, chart),
-                )
-                state.levelInfo = await fetchLevelInfo(
-                    state.level,
-                    selectedChart?.constant,
-                )
-                this.pushScoreboard()
-                return
-            }
-
-            case 'updateOptionValues': {
-                if (
-                    typeof cmd.optionValues === 'string' &&
-                    new URLSearchParams(cmd.optionValues).get('type') === 'closeRoom'
-                ) {
-                    return this.closeRoom(uid)
-                }
-
-                const parsed =
-                    typeof cmd.optionValues === 'string'
-                        ? parseSettings(cmd.optionValues, state.settings, state.hostName)
-                        : null
-
-                const member = state.members.find((entry) => entry.id === uid)
-                const tournamentHost = member?.handle === TOURNAMENT_HOST_HANDLE
-
-                if (
-                    !isHost ||
-                    !parsed ||
-                    parsed.type !== state.settings.type ||
-                    (!tournamentHost && !isOpenType(parsed.type)) ||
-                    state.status !== 'selecting'
-                ) {
-                    return this.resync(uid)
-                }
-
-                // Inside an opened room, only Room access (visibility) can be edited
-                const nextVisibility =
-                    state.settings.type === 'rankedRoom'
-                        ? 'public'
-                        : state.settings.type === 'casualRoom'
-                            ? (parsed.visibility === 'private' ? 'private' : 'public')
-                            : (parsed.visibility === 'public' ? 'public' : 'locked')
-
-                state.settings = {
-                    ...state.settings,
-                    visibility: nextVisibility,
-                    roundMode: 'tournament',
-                }
-
-                this.sendAll({
-                    type: 'updateOptionValues',
-                    optionValues: serializeSettings(state.settings),
-                })
-
-                this.sendAll({
-                    type: 'updateTitle',
-                    title: getRoomTitle(state.settings, state.edition, state.hostName),
-                })
-
-                await this.syncLobby()
-                return
-            }
-
-            case 'updateStatus': {
-                this.diag('updateStatus-command', {
-                    userId: uid,
-                    requested: cmd.status,
-                    current: state.status,
-                    isHost,
-                })
-                return isHost
-                    ? this.changeStatus(uid, cmd.status)
-                    : this.resync(uid)
-            }
-
-            case 'removeUser': {
-                if (
-                    !isHost ||
-                    cmd.userId === uid ||
-                    !state.members.some((member) => member.id === cmd.userId)
-                ) {
-                    return this.resync(uid)
-                }
-
-                const target = cmd.userId as string
-
-                for (const socket of this.socketsOf(target)) {
-                    this.closing.add(socket)
-                    try {
-                        socket.close(4001, 'kicked')
-                    } catch {
-                        // Socket may already be closed.
-                    }
-                }
-
-                await this.dropMember(target, true, true)
-                return
-            }
-
-            case 'resetScoreboard': {
-                if (!isHost) return this.resync(uid)
-
-                state.history = []
-                state.results = {}
-                state.resultsByRound = {}
-                this.pushScoreboard()
-                return
-            }
-
-            case 'addSuggestion': {
-                if (
-                    state.settings.type === 'rankedRoom' ||
-                    (!isHost && state.settings.type !== 'casualRoom') ||
-                    !isSil(cmd.level)
-                ) {
-                    return this.resync(uid)
-                }
-
-                const alreadyExists = state.suggestions.some(
-                    (entry) =>
-                        entry.level.address === cmd.level.address &&
-                        entry.level.name === cmd.level.name,
-                )
-
-                if (!alreadyExists) {
-                    const suggestion = {
-                        userId: uid,
-                        level: {
-                            address: cmd.level.address,
-                            name: cmd.level.name,
-                        },
-                    }
-
-                    state.suggestions.push(suggestion)
-
-                    const event = {
-                        type: 'addSuggestion',
-                        suggestion,
-                    }
-
-                    if (state.settings.type === 'casualRoom') {
-                        this.sendAll(event)
-                    } else {
-                        this.sendHost(event)
-                    }
-                }
-
-                await this.applyRandomLevel(false)
-                return
-            }
-
-            case 'removeSuggestion': {
-                const index = state.suggestions.findIndex(
-                    (entry) =>
-                        entry.userId === cmd.suggestion?.userId &&
-                        entry.level.address === cmd.suggestion?.level?.address &&
-                        entry.level.name === cmd.suggestion?.level?.name,
-                )
-
-                if (!isHost || index < 0) {
-                    return this.resync(uid)
-                }
-
-                const [removed] = state.suggestions.splice(index, 1)
-
-                this.sendHost({
-                    type: 'removeSuggestion',
-                    suggestion: removed,
-                })
-
-                return
-            }
-
-            case 'clearSuggestions': {
-                if (!isHost) return this.resync(uid)
-
-                state.suggestions = []
-                this.sendHost({ type: 'clearSuggestions' })
-                return
-            }
-
-            case 'swapSuggestions': {
-                const find = (suggestion: any) =>
-                    state.suggestions.findIndex(
-                        (entry) =>
-                            entry.userId === suggestion?.userId &&
-                            entry.level.address === suggestion?.level?.address &&
-                            entry.level.name === suggestion?.level?.name,
-                    )
-
-                const a = find(cmd.suggestionA)
-                const b = find(cmd.suggestionB)
-
-                if (!isHost || a < 0 || b < 0 || a === b) {
-                    return this.resync(uid)
-                }
-
-                ;[state.suggestions[a], state.suggestions[b]] = [
-                    state.suggestions[b]!,
-                    state.suggestions[a]!,
-                ]
-
-                this.sendHost({
-                    type: 'swapSuggestions',
-                    suggestionA: cmd.suggestionA,
-                    suggestionB: cmd.suggestionB,
-                })
-
-                return
-            }
-
-            case 'updateLead':
-            case 'updateMaster':
-            case 'updateAutoExit':
-            case 'updateIsSuggestionsLocked':
-                return this.resync(uid)
-
-            case 'updateLevelOption': {
-                const entry = cmd.levelOption
-
-                if (
-                    !isHost ||
-                    state.settings.type !== 'casualRoom' ||
-                    state.status !== 'selecting' ||
-                    !entry ||
-                    typeof entry.name !== 'string' ||
-                    typeof entry.value !== 'number' ||
-                    !Number.isFinite(entry.value)
-                ) {
-                    return this.resync(uid)
-                }
-
-                const next = { name: entry.name, value: entry.value }
-                const at = state.levelOptions.findIndex((x) => x.name === next.name)
-
-                if (at >= 0) state.levelOptions[at] = next
-                else state.levelOptions.push(next)
-
-                this.sendAll({ type: 'updateLevelOption', levelOption: next })
-                return
-            }
-
-            case 'updateUserStatus': {
-                const wanted = cmd.status as UserStatus
-                const allowed: UserStatus[] = isHost
-                    ? ['waiting', 'ready', 'skipped']
-                    : ['waiting', 'ready']
-
-                if (
-                    state.status !== 'preparing' ||
-                    !allowed.includes(wanted)
-                ) {
-                    return this.resync(uid)
-                }
-
-                state.statuses[uid] = wanted
-
-                this.sendAll({
-                    type: 'updateUserStatus',
-                    userStatus: {
-                        userId: uid,
-                        status: wanted,
-                    },
-                })
-
-                return
-            }
-
-            case 'startGameplay': {
-                if (
-                    state.status !== 'playing' ||
-                    !state.round ||
-                    cmd.state !== state.round.state ||
-                    state.statuses[uid] !== 'ready'
-                ) {
-                    return this.resync(uid)
-                }
-
-                state.statuses[uid] = 'playing'
-
-                this.sendAll({
-                    type: 'updateUserStatus',
-                    userStatus: {
-                        userId: uid,
-                        status: 'playing',
-                    },
-                })
-
-                return
-            }
-
-            case 'finishGameplay': {
-                const valid =
-                    state.status === 'playing' &&
-                    state.round &&
-                    cmd.state === state.round.state &&
-                    isResult(cmd.result) &&
-                    !state.results[uid]
-
-                if (!valid) {
-                    this.diag('finishGameplay-rejected', { userId: uid })
-                    return this.resync(uid)
-                }
-
-                const expectedCount = state.levelInfo?.noteCount ?? null
-                const judgedCount =
-                    (Number(cmd.result.perfect) || 0) +
-                    (Number(cmd.result.great) || 0) +
-                    (Number(cmd.result.good) || 0) +
-                    (Number(cmd.result.miss) || 0)
-
-                const incomplete =
-                    expectedCount !== null && judgedCount < expectedCount
-
-                const result: GameplayResult = {
-                    ...cmd.result,
-                    grade: cmd.result.grade === 'X' ? 'fail' : cmd.result.grade,
-                    disqualified:
-                        incomplete ||
-                        cmd.result.disqualified === true ||
-                        cmd.result.grade === 'X',
-                }
-
-                state.results[uid] = result
-                state.statuses[uid] = 'waiting'
-
-                this.sendAll({
-                    type: 'updateUserStatus',
-                    userStatus: {
-                        userId: uid,
-                        status: 'waiting',
-                    },
-                })
-
-                this.sendResult(uid, result)
-                this.pushScoreboard()
-                this.diag('finishGameplay-accepted', {
-                    userId: uid,
-                    grade: result.grade,
-                    disqualified: result.disqualified === true,
-                })
-
-                await this.maybeFinishRound(true)
-                return
-            }
-
-            case 'addChatMessage': {
-                const incoming = cmd.message
-                let message: Ev | null = null
-
-                if (
-                    incoming?.type === 'quick' &&
-                    ['hello', 'glhf', 'gg', 'ns', 'ty'].includes(incoming.value)
-                ) {
-                    message = {
-                        userId: uid,
-                        type: 'quick',
-                        value: incoming.value,
-                    }
-                } else if (
-                    incoming?.type === 'text' &&
-                    typeof incoming.value === 'string' &&
-                    incoming.value.trim()
-                ) {
-                    message = {
-                        userId: uid,
-                        type: 'text',
-                        value: incoming.value.slice(0, 200),
-                    }
-                }
-
-                if (!message) return
-
-                for (const member of state.members) {
-                    const event: Ev = {
-                        type: 'addChatMessage',
-                        message,
-                    }
-
-                    if (member.id === uid && typeof cmd.nonce === 'number') {
-                        event.nonce = cmd.nonce
-                    }
-
-                    this.sendTo(member.id, event)
-                }
-
-                return
-            }
-
-            case 'reportUser':
-            default:
-                return
-        }
-    }
-
-    private async changeStatus(
-        uid: string,
-        next: RoomStatus,
-    ): Promise<void> {
-        const state = this.st
-        const current = state.status
-
-        const waitAll = () => {
-            for (const member of state.members) {
-                state.statuses[member.id] = 'waiting'
-            }
-        }
-
-        if (current === 'selecting' && next === 'preparing') {
-            if (state.settings.type === 'rankedRoom') {
-                let pick: SheetChart | null = null
-
-                try {
-                    pick = await pickRankedLevel(
-                        state.settings.tier as RankedTier,
-                        state.settings.customSongs,
-                        state.settings.vocalType ?? 'virtualSinger',
-                        this.env,
-                    )
-                } catch (error) {
-                    console.error('Could not pick a ranked level:', error)
-                }
-
-                if (state.status !== 'selecting' || !pick) {
-                    return this.resync(uid)
-                }
-
-                state.level = { address: pick.address, name: pick.name }
-                state.levelInfo = await fetchLevelInfo(state.level)
-                state.levelOptions = []
-
-                this.sendAll({ type: 'updateLevel', level: state.level })
-                this.sendAll({ type: 'updateLevelOptions', levelOptions: [] })
-            } else if (
-                state.settings.type === 'casualRoom' &&
-                state.settings.random
-            ) {
-                await this.applyRandomLevel(true)
-                if (state.status !== 'selecting') return this.resync(uid)
-            }
-        }
-
-        if (current === 'selecting' && next === 'preparing' && state.level) {
-            state.status = 'preparing'
-            waitAll()
-
-            if (!isOpenType(state.settings.type)) {
-                for (const member of state.members) {
-                    if (member.id !== state.hostId) {
-                        this.sendTo(member.id, {
-                            type: 'updateLevel',
-                            level: state.level,
-                        })
-                    }
-                }
-            }
-
-            this.sendAll({
-                type: 'updateStatus',
-                status: 'preparing',
-            })
-            this.diag('status-preparing', { level: state.level.name })
-        } else if (current === 'preparing' && next === 'selecting') {
-            state.status = 'selecting'
-            waitAll()
-
-            this.sendAll({
-                type: 'updateStatus',
-                status: 'selecting',
-            })
-            this.diag('status-selecting-from-preparing')
-        } else if (current === 'preparing' && next === 'playing') {
-            const readyMembers = state.members.filter(
-                (member) =>
-                    this.socketsOf(member.id).length > 0 &&
-                    state.statuses[member.id] === 'ready',
-            )
-
-            if (!state.level || readyMembers.length === 0) {
-                return this.resync(uid)
-            }
-
-            const editionHistory = state.history.filter(
-                (record) => !record.edition || record.edition === this.st.edition,
-            )
-
-            const ultimate = isUltimateTournament(state.settings, state.edition)
-            const kind = this.computeRoundKind(state.level, editionHistory)
-            const label = buildRoundLabel(
-                state.level,
-                kind,
-                editionHistory,
-                isOpenType(state.settings.type),
-                ultimate ? state.poolCharts : [],
-            )
-
-            state.settings.roundMode = kind
-            state.status = 'playing'
-            state.results = {}
-            state.round = {
-                state: crypto.randomUUID(),
-                seed: Math.random(),
-                kind,
-                label,
-            }
-
-            for (const member of state.members) {
-                if (state.statuses[member.id] === 'skipped') {
-                    state.statuses[member.id] = 'waiting'
-                }
-            }
-
-            this.sendAll({
-                type: 'updateStatus',
-                status: 'playing',
-            })
-
-            const start = {
-                type: 'startRound',
-                state: state.round.state,
-                seed: state.round.seed,
-            }
-
-            for (const member of readyMembers) {
-                this.sendTo(member.id, start)
-            }
-
-            this.pushScoreboard()
-            this.diag('status-playing', { readyCount: readyMembers.length, kind, label })
-        } else if (current === 'playing' && next === 'selecting') {
-            let completedRound: RoundRecord | null = null
-
-            if (Object.keys(state.results).length > 0) {
-                const roundIdx = state.history.length
-                state.resultsByRound[roundIdx] = Object.fromEntries(
-                    Object.entries(state.results).map(([k, v]) => [k, sanitizeWireResult(v)]),
-                )
-                completedRound = this.makeRoundRecord(state.history)
-                state.history.push(completedRound)
-            }
-
-            state.round = null
-            state.status = 'selecting'
-            waitAll()
-
-            if (state.settings.type === 'rankedRoom') {
-                state.level = null
-                state.levelInfo = null
-                this.sendAll({ type: 'updateLevel', level: null })
-            }
-
-            if (
-                isUltimateTournament(state.settings, state.edition) &&
-                completedRound?.roundKind === 'tournament'
-            ) {
-                const completedIndex = state.poolCharts.findIndex(
-                    (chart) => sameLevel(completedRound!.level, chart),
-                )
-
-                if (completedIndex === state.ultimateRoundIndex) {
-                    state.ultimateRoundIndex++
-
-                    if (state.ultimateRoundIndex < state.poolCharts.length) {
-                        const nextChart = state.poolCharts[state.ultimateRoundIndex]!
-                        state.level = { address: nextChart.address, name: nextChart.name }
-                        state.levelInfo = await fetchLevelInfo(state.level, nextChart.constant)
-                        state.levelOptions = []
-                        this.sendLevel()
-                    } else {
-                        await this.maybeSaveUltimatePicks()
-                    }
-                }
-            }
-
-            this.sendAll({ type: 'updateStatus', status: 'selecting' })
-            this.pushScoreboard()
-            await this.applyRandomLevel(true)
-
-            for (const member of state.members) {
-                if (this.socketsOf(member.id).length > 0) this.resync(member.id)
-            }
-
-            this.diag('status-selecting-from-playing')
-        }
-    }
-
-    private makeRoundRecord(priorHistory: RoundRecord[] = this.st.history): RoundRecord {
-        const info = this.st.levelInfo
-        const editionHistory = priorHistory.filter(
-            (record) => !record.edition || record.edition === this.st.edition,
-        )
-        const ultimate = isUltimateTournament(this.st.settings, this.st.edition)
-        const kind: RoundKind =
-            this.st.round?.kind ?? this.computeRoundKind(this.st.level, editionHistory)
-        const label =
-            this.st.round?.label ||
-            buildRoundLabel(
-                this.st.level,
-                kind,
-                editionHistory,
-                isOpenType(this.st.settings.type),
-                ultimate ? this.st.poolCharts : [],
-            )
-        const rewindEligibleUserIds =
-            kind === 'rewind'
-                ? [...unresolvedXUsersForSong(this.st.level, editionHistory)]
-                : []
-
-        return {
-            level: this.st.level,
-            edition: this.st.edition,
-            levelTitle: info?.title,
-            levelTag: info?.firstTag,
-            levelRating: info?.rating ?? undefined,
-            levelConstant: info?.constant ?? undefined,
-            noteCount: info?.noteCount ?? undefined,
-            difficulty: info?.difficulty || info?.firstTag || undefined,
-            roundKind: kind,
-            roundLabel: label,
-            countsTowardScore: kind === 'tournament' || kind === 'rewind',
-            rewindEligibleUserIds,
-            results: { ...this.st.results },
-        }
-    }
-
-    private canSee(_uid: string): boolean {
-        return true
-    }
-
-    private async maybeSaveUltimatePicks(): Promise<void> {
-        const state = this.st
-
-        if (
-            !isUltimateTournament(state.settings, state.edition) ||
-            state.ultimateRoundIndex < state.poolCharts.length ||
-            state.ultimatePicksSaved
-        ) return
-
-        const assignedPresent = state.members.some(
-            (member) =>
-                state.ultimateParticipants.includes(member.handle) &&
-                this.socketsOf(member.id).length > 0,
+    } catch (error) {
+        const msg = error instanceof Error
+            ? error.message
+            : String(error)
+
+        console.error(
+            '[Refresh] Failed METADATA_RAW step:',
+            msg,
         )
 
-        if (!assignedPresent) return
-
-        const findSeason = (season: 'winter' | 'spring' | 'summer' | 'fall') =>
-            state.poolCharts.find((chart) =>
-                chart.id.toUpperCase().startsWith(`${season.toUpperCase()}-`),
-            )
-
-        const winter = findSeason('winter')
-        const spring = findSeason('spring')
-        const summer = findSeason('summer')
-        const fall = findSeason('fall')
-
-        if (!winter || !spring || !summer || !fall) return
-
-        const picks: UltimatePicks = {
-            winter,
-            spring,
-            summer,
-            fall,
-        }
-
-        try {
-            await saveUltimatePicks(this.env, state.edition, picks)
-            state.ultimatePicksSaved = true
-            await this.save()
-        } catch (error) {
-            console.error('[Ultimate] Could not save completed picks:', error)
-        }
+        summary.errors.push(`metadata: ${msg}`)
     }
 
-    private sendLevel(): void {
-        if (!this.st.level) return
-
-        const event = { type: 'updateLevel', level: this.st.level }
-        if (isOpenType(this.st.settings.type)) this.sendAll(event)
-        else this.sendHost(event)
-    }
-
-    private sendResult(uid: string, result: GameplayResult): void {
-        const activeIds = new Set(
-            this.st.members
-                .filter((member) => this.socketsOf(member.id).length > 0)
-                .map((member) => member.id),
-        )
-        if (!activeIds.has(uid)) return
-
-        const wireResult = sanitizeWireResult(result)
-
-        for (const member of this.st.members) {
-            if (activeIds.has(member.id) && this.canSee(member.id)) {
-                this.sendTo(member.id, {
-                    type: 'addResult',
-                    result: { userId: uid, result: wireResult },
-                })
-            }
-        }
-    }
-
-    private async applyRandomLevel(force: boolean): Promise<void> {
-        const s = this.st
-
-        if (
-            s.settings.type !== 'casualRoom' ||
-            !s.settings.random ||
-            s.status !== 'selecting' ||
-            s.suggestions.length === 0
-        ) return
-
-        if (s.level && !force) return
-
-        const pool = s.suggestions.filter(
-            (x) =>
-                !(
-                    s.level &&
-                    x.level.address === s.level.address &&
-                    x.level.name === s.level.name
-                ),
-        )
-
-        const list = pool.length > 0 ? pool : s.suggestions
-        const pick = list[Math.floor(Math.random() * list.length)]!.level
-
-        s.level = { address: pick.address, name: pick.name }
-        s.levelInfo = null
-
-        if (s.levelOptions.length > 0) {
-            s.levelOptions = []
-            this.sendAll({ type: 'updateLevelOptions', levelOptions: [] })
-        }
-
-        this.sendLevel()
-        this.pushScoreboard()
-
-        s.levelInfo = await fetchLevelInfo(s.level)
-        this.pushScoreboard()
-    }
-
-    private hostIsTournament(): boolean {
-        const host = this.st.members.find((m) => m.id === this.st.hostId)
-        return (host?.handle ?? '') === TOURNAMENT_HOST_HANDLE
-    }
-
-    private roundBusy(): boolean {
-        const s = this.st
-
-        return s.members.some(
-            (member) =>
-                this.socketsOf(member.id).length > 0 &&
-                (s.statuses[member.id] === 'ready' ||
-                    s.statuses[member.id] === 'playing'),
-        )
-    }
-
-    private async maybeFinishRound(immediate: boolean): Promise<void> {
-        const s = this.st
-
-        if (s.status !== 'playing' || !s.round || this.roundBusy()) return
-
-        if (!immediate) {
-            if (this.activeSocketCount() > 0) {
-                await this.scheduleNextAlarm(8000)
-            }
-            return
-        }
-
-        await this.changeStatus(s.hostId, 'selecting')
-    }
-
-    private hostPresent = () =>
-        this.socketsOf(this.st.hostId).length > 0
-
-    private view(uid: string): Ev {
-        const state = this.st
-        const isHost = uid === state.hostId
-        const master = this.hostPresent() ? state.hostId : null
-
-        const activeMembers = state.members.filter(
-            (member) => this.socketsOf(member.id).length > 0,
-        )
-        const canEditLevelOptions = state.settings.type === 'casualRoom' && state.status === 'selecting'
-
-        return {
-            type: 'update',
-            allowOtherServers: true,
-            reportUserOptions: [],
-            title: getRoomTitle(state.settings, state.edition, state.hostName),
-            status: state.status,
-            master,
-            lead: master,
-            options: [
-                ...roomFormsForType(
-                    state.settings.type,
-                    this.hostIsTournament(),
-                    state.editionOptions,
-                ),
-                ...(isHost ? [closeRoomForm] : []),
-            ],
-            optionValues: serializeSettings(state.settings),
-            level: isHost ||
-                isOpenType(state.settings.type) ||
-                state.status !== 'selecting'
-                ? state.level
-                : null,
-            levelOptions: canEditLevelOptions
-                ? state.levelOptions
-                : [],
-            autoExit: 'off',
-            isSuggestionsLocked: state.settings.type === 'rankedRoom' ||
-                (state.settings.type !== 'casualRoom' && !isHost),
-            suggestions: isHost || state.settings.type === 'casualRoom'
-                ? state.suggestions
-                : [],
-            scoreboardDescription: '',
-            scoreboardSections: this.canSee(uid) ? this.sections() : [],
-            results: Object.entries(state.results)
-                .filter(([id]) => activeMembers.some((member) => member.id === id))
-                .filter(([id]) => this.canSee(uid) || id === uid)
-                .map(([userId, result]) => ({
-                    userId,
-                    result: sanitizeWireResult(result),
-                })),
-            users: activeMembers.map((member) => member.roomUser),
-            userStatuses: activeMembers.map((member) => ({
-                userId: member.id,
-                status: state.statuses[member.id] ?? 'waiting',
-            })),
-        }
-    }
-
-    private effectiveRoundScore(
-        userId: string,
-        result: GameplayResult,
-        round: RoundRecord,
-        priorHistory: RoundRecord[],
-        mode: RoomSettings['scoring'],
-    ): number {
-        if (isOpenType(this.st.settings.type)) {
-            return roundPoints(result, mode, round)
-        }
-
-        const kind = round.roundKind ?? 'tournament'
-        if (kind === 'warmup' || kind === 'freeplay') {
-            return 0
-        }
-
-        if (kind === 'rewind') {
-            const eligible = unresolvedXUsersForSong(round.level, priorHistory)
-            if (!eligible.has(userId) || isPlayerX(result)) {
-                return 0
-            }
-        }
-
-        return roundPoints(result, mode, round)
-    }
-
-    private sections() {
-        try {
-            const state = this.st
-            const mode = state.settings.scoring
-            const open = isOpenType(state.settings.type)
-            const ultimate = isUltimateTournament(state.settings, state.edition)
-
-            const presentMembers = state.members.filter(
-                (member) => this.socketsOf(member.id).length > 0,
-            )
-            const present = new Set(presentMembers.map((member) => member.id))
-
-            const live: RoundRecord | null =
-                state.status === 'playing' &&
-                Object.keys(state.results).length > 0
-                    ? this.makeRoundRecord(state.history)
-                    : null
-
-            const history = live ? [...state.history, live] : state.history
-            const allTotals = open ? totals(history, mode) : (() => {
-                const map = new Map<string, number>()
-                for (const member of state.members) {
-                    map.set(member.id, 0)
-                }
-
-                for (let idx = 0; idx < history.length; idx++) {
-                    const rec = history[idx]!
-                    const prior = history.slice(0, idx)
-                    for (const [userId, res] of Object.entries(rec.results ?? {})) {
-                        const gained = this.effectiveRoundScore(userId, res, rec, prior, mode)
-                        map.set(userId, (map.get(userId) ?? 0) + gained)
-                    }
-                }
-
-                return [...map.entries()]
-                    .map(([userId, score]) => ({ userId, score }))
-                    .sort((a, b) => b.score - a.score)
-            })()
-
-            const output: {
-                title: string
-                scores: {
-                    userId: string
-                    value: string
-                }[]
-            }[] = []
-
-            const divisions = this.getDivisions(presentMembers)
-
-            for (const division of divisions) {
-                const divisionIds = new Set(division.members.map((member) => member.id))
-                const divisionTotals = allTotals
-                    .filter((total) => divisionIds.has(total.userId) && present.has(total.userId))
-
-                output.push({
-                    title: division.title
-                        ? `Standings · ${division.title}`
-                        : 'Standings',
-                    scores: divisionTotals.map((total) => ({
-                        userId: total.userId,
-                        value: fmtScore(total.score, mode),
-                    })),
-                })
-            }
-
-            if (state.settings.type !== 'casualRoom') {
-                for (const member of state.members) {
-                    if (present.has(member.id)) continue
-
-                    const total = allTotals.find((t) => t.userId === member.id)
-                    if (!total) continue
-
-                    output.push({
-                        title: `Left · ${member.name || member.handle} · ${fmtScore(total.score, mode)}`,
-                        scores: [],
-                    })
-                }
-            }
-
-            const roundSection = (
-                round: RoundRecord,
-                priorHistory: RoundRecord[],
-                isLive = false,
-            ) => {
-                const kind = round.roundKind ?? 'tournament'
-                const baseLabel =
-                    round.roundLabel ||
-                    buildRoundLabel(round.level, kind, priorHistory, open, ultimate ? state.poolCharts : [])
-                const label = isLive ? `${baseLabel} (live)` : baseLabel
-                const song = round.levelTitle || round.level?.name
-                const title = song
-                    ? `${label} · ${song}${round.levelTag ? ` ${round.levelTag}` : ''}${round.levelRating != null ? ` Lvl.${round.levelRating}` : ''}`
-                    : label
-
-                const scores = Object.entries(round.results)
-                    .filter(([userId]) => present.has(userId))
-                    .sort(([, a], [, b]) => compareResults(a, b, mode, round))
-                    .map(([userId, result]) => ({
-                        userId,
-                        value: fmtDetail(result, mode, round),
-                    }))
-
-                output.push({ title, scores })
-            }
-
-            if (live) {
-                roundSection(live, state.history, true)
-            }
-
-            for (let index = state.history.length - 1; index >= 0; index--) {
-                const rec = state.history[index]!
-                roundSection(rec, state.history.slice(0, index), false)
-            }
-
-            return output
-        } catch (error) {
-            console.error('[Room] Failed building scoreboard sections:', error)
-            return []
-        }
-    }
-
-    private getDivisions(members: Member[]) {
-        const type = this.st.settings.type
-
-        if (isOpenType(type)) {
-            return [{ title: '', members }]
-        }
-
-        if (isUltimateTournament(this.st.settings, this.st.edition)) {
-            const assigned = members.filter(
-                (member) => this.st.ultimateParticipants.includes(member.handle),
-            )
-            const unassigned = members.filter(
-                (member) => !this.st.ultimateParticipants.includes(member.handle),
-            )
-
-            return [
-                ...(assigned.length ? [{ title: '', members: assigned }] : []),
-                ...(unassigned.length ? [{ title: 'Unassigned', members: unassigned }] : []),
-            ]
-        }
-
-        if (isGroupTournament(this.st.settings, this.st.edition)) {
-            const groupNames = [
-                ...new Set(
-                    Object.values(this.st.divisions)
-                        .filter((division) => /^Group\s+/i.test(division))
-                        .map((division) => division.replace(/^Group\s+/i, '').trim()),
-                ),
-            ].sort((a, b) => a.localeCompare(b, undefined, {
-                numeric: true,
-                sensitivity: 'base',
-            }))
-
-            const groups = groupNames.map((group) => ({
-                title: `Group ${group}`,
-                members: members.filter(
-                    (member) => this.st.divisions[member.handle] === `Group ${group}`,
-                ),
-            })).filter((division) => division.members.length > 0)
-
-            const assigned = new Set(
-                groups.flatMap((division) => division.members.map((member) => member.id)),
-            )
-
-            const unassigned = members.filter((member) => !assigned.has(member.id))
-            if (unassigned.length > 0) {
-                groups.push({ title: 'Unassigned', members: unassigned })
-            }
-
-            return groups
-        }
-
-        const brackets = [
-            {
-                title: 'Upper Bracket',
-                members: members.filter(
-                    (member) => this.st.divisions[member.handle] === 'Upper Bracket',
-                ),
-            },
-            {
-                title: 'Lower Bracket',
-                members: members.filter(
-                    (member) => this.st.divisions[member.handle] === 'Lower Bracket',
-                ),
-            },
-        ].filter((division) => division.members.length > 0)
-
-        const assigned = new Set(
-            brackets.flatMap((division) => division.members.map((member) => member.id)),
-        )
-
-        const unassigned = members.filter((member) => !assigned.has(member.id))
-        if (unassigned.length > 0) {
-            brackets.push({ title: 'Unassigned', members: unassigned })
-        }
-
-        return brackets
-    }
-
-    private pushScoreboard(): void {
-        const scoreboardSections = this.sections()
-
-        for (const member of this.st.members) {
-            if (this.canSee(member.id)) {
-                this.sendTo(member.id, {
-                    type: 'updateScoreboardSections',
-                    scoreboardSections,
-                })
-            }
-        }
-    }
-
-    private async dropMember(
-        uid: string,
-        announce: boolean,
-        retain = false,
-    ): Promise<void> {
-        const state = this.st
-        const member = state.members.find((entry) => entry.id === uid)
-        if (!member) return
-
-        if (retain) {
-            if (
-                state.status === 'playing' &&
-                (state.statuses[uid] === 'playing' || state.statuses[uid] === 'ready') &&
-                !state.results[uid]
-            ) {
-                const result: GameplayResult = {
-                    grade: 'fail',
-                    disqualified: true,
-                    arcadeScore: 0,
-                    accuracyScore: 0,
-                    combo: 0,
-                    perfect: 0,
-                    great: 0,
-                    good: 0,
-                    miss: 0,
-                    totalCount: 0,
-                }
-
-                state.results[uid] = result
-                if (announce) this.sendResult(uid, result)
-            }
-
-            state.statuses[uid] = 'waiting'
-
-            if (announce) {
-                this.sendAll({
-                    type: 'removeUser',
-                    user: member.roomUser,
-                })
-            }
-        } else {
-            state.members = state.members.filter((entry) => entry.id !== uid)
-            delete state.statuses[uid]
-            delete state.results[uid]
-
-            if (announce) {
-                this.sendAll({
-                    type: 'removeUser',
-                    user: member.roomUser,
-                })
-            }
-        }
-
-        if (announce) this.pushScoreboard()
-
-        await this.save()
-        await this.maybeFinishRound(true)
-        await this.save()
-
-        if (this.activeSocketCount() === 0) {
-            await this.scheduleNextAlarm(EMPTY_ROOM_TTL_MS)
-        } else {
-            await this.scheduleNextAlarm()
-        }
-    }
-
-    private closing = new WeakSet<WebSocket>()
-
-    private socketsOf = (uid: string) =>
-        this.ctx.getWebSockets().filter(
-            (socket) =>
-                !this.closing.has(socket) &&
-                (socket.deserializeAttachment() as { userId?: string } | null)?.userId === uid,
-        )
-
-    private send(ws: WebSocket, event: Ev) {
-        try {
-            ws.send(JSON.stringify(event))
-        } catch {
-            // Socket already closed.
-        }
-    }
-
-    private sendTo(uid: string, event: Ev) {
-        for (const socket of this.socketsOf(uid)) {
-            this.send(socket, event)
-        }
-    }
-
-    private sendAll(event: Ev) {
-        for (const member of this.st.members) {
-            this.sendTo(member.id, event)
-        }
-    }
-
-    private sendExcept(uid: string, event: Ev) {
-        for (const member of this.st.members) {
-            if (member.id !== uid) {
-                this.sendTo(member.id, event)
-            }
-        }
-    }
-
-    private sendHost(event: Ev) {
-        this.sendTo(this.st.hostId, event)
-    }
-
-    private resync(uid: string) {
-        this.sendTo(uid, this.view(uid))
-    }
-
-    private async save(): Promise<void> {
-        await this.ctx.storage.put('st', this.st)
-    }
-
-    private async syncLobby(): Promise<void> {
-        const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName('main'))
-
-        await lobby.upsert({
-            name: this.st.name,
-            title: getRoomTitle(this.st.settings, this.st.edition, this.st.hostName),
-            subtitle: this.subtitle(),
-            master: this.st.hostName,
-            hostId: this.st.hostId,
-            visibility: this.st.settings.visibility,
-        })
-    }
+    return summary
 }
