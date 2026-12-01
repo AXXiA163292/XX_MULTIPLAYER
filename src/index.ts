@@ -22,6 +22,8 @@ import type { PostCategory, PostComment, StoredPost } from './lobby.ts'
 export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
+export { Ranking } from './ranking-do.ts'
+import { seasonById } from './ranking.ts'
 
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
@@ -177,6 +179,8 @@ const lobby = (env: WorkerEnv) =>
 const chatStub = (env: WorkerEnv) =>
     env.CHAT.get(env.CHAT.idFromName('staff'))
 
+const rankingStub = (env: WorkerEnv) => env.RANKING.get(env.RANKING.idFromName('main'))
+
 const POST_LABELS: Record<PostCategory, {
     section: string
     create: string
@@ -203,12 +207,19 @@ const POST_LABELS: Record<PostCategory, {
     },
 }
 
+const hubCategory = (name: string): PostCategory | null => {
+    if (name === 'xx-announcements') return 'announcements'
+    if (name === 'xx-posts') return 'posts'
+    if (name === 'xx-results') return 'results'
+    return null
+}
+
 function parseCategoryString(raw: string | null | undefined): PostCategory | null {
     if (!raw) return null
     const clean = raw.trim().toLowerCase()
-    if (clean === 'announcements' || clean === 'announcement' || clean.includes('announce')) return 'announcements'
-    if (clean === 'results' || clean === 'result' || clean.includes('result')) return 'results'
-    if (clean === 'posts' || clean === 'post' || clean.includes('post')) return 'posts'
+    if (clean === 'announcements' || clean === 'announcement') return 'announcements'
+    if (clean === 'results' || clean === 'result') return 'results'
+    if (clean === 'posts' || clean === 'post') return 'posts'
     return null
 }
 
@@ -262,12 +273,8 @@ function resolveCategory(
         bodySearchParams?.get('section'),
     ]
 
-    for (const c of candidates) {
-        const parsed = parseCategoryString(c)
-        if (parsed) return parsed
-    }
-
-    return null
+    const parsed = candidates.map(parseCategoryString).filter((x): x is PostCategory => x !== null)
+    return parsed.find(x => x !== 'posts') ?? parsed[0] ?? null
 }
 
 function resolveKeywords(url: URL): string {
@@ -453,14 +460,8 @@ function rawPostCategory(url: URL): string | null {
         searchParams?.get('section'),
     ]
 
-    for (const candidate of candidates) {
-        const clean = String(candidate ?? '').trim().toLowerCase()
-        if (clean && VALID_POST_CATEGORIES.has(clean)) {
-            return clean
-        }
-    }
-
-    return null
+    const valid = candidates.map(x => String(x ?? '').trim().toLowerCase()).filter(x => VALID_POST_CATEGORIES.has(x))
+    return valid.find(x => x !== 'post' && x !== 'posts') ?? valid[0] ?? null
 }
 
 const isChatCategory = (url: URL) => {
@@ -692,6 +693,19 @@ function postForm(category: PostCategory) {
             },
         ],
     }
+}
+
+async function createCategoryPost(env: WorkerEnv, session: AuthSession, category: PostCategory, values: URLSearchParams, fromItem: boolean): Promise<Response> {
+    const title = (values.get('title') ?? '').trim()
+    const description = (values.get('description') ?? '').trim()
+    const thumbnailHash = (values.get('thumbnail') ?? '').trim().toLowerCase()
+    if (!title || !description) return message(400, 'A title and content are required.')
+    if (title.length > 100 || description.length > 2000) return message(400, 'Post title or description exceeds maximum length.')
+    if (thumbnailHash && !/^[a-f0-9]{40}$/.test(thumbnailHash)) return message(400, 'Invalid thumbnail hash.')
+    const name = randomId(12)
+    const key = thumbnailHash ? randomId(24) : ''
+    await lobby(env).createPost({ category, item: { name, version: 1, title, time: Date.now(), author: formatAuthorTag(session.user.name, session.user.handle), tags: [] }, description, uploadKey: key, thumbnailHash, likes: [], comments: [], pinned: false })
+    return json({ key, hashes: thumbnailHash ? [thumbnailHash] : [], ...(fromItem ? { shouldUpdateItem: true } : { shouldUpdateInfo: true }), shouldNavigateToItem: name })
 }
 
 function makeEditPostForm(post: StoredPost) {
@@ -1070,6 +1084,65 @@ export default {
             })
         }
 
+        if ((path === '/api/ranked' || path === '/api/top-performance') && req.method === 'GET') {
+            const season = url.searchParams.get('season') || undefined
+            if (season && !seasonById(season)) return message(400, 'Invalid season; example: 2027-WINTER.')
+            const page = Math.max(1, Math.min(10000, Math.trunc(Number(url.searchParams.get('page'))) || 1))
+            const handle = url.searchParams.get('handle')?.trim() || undefined
+            if (handle && !/^\d+$/.test(handle)) return message(400, 'Invalid handle.')
+            const generationValue = url.searchParams.get('generation')
+            const generation = generationValue === null ? undefined : Number(generationValue)
+            if (generation !== undefined && (!Number.isSafeInteger(generation) || generation < 0)) return message(400, 'Invalid generation.')
+            try {
+                return json(path === '/api/ranked'
+                    ? await rankingStub(env).leaderboard(season, page, generation)
+                    : await rankingStub(env).topPerformances(season, page, handle, generation))
+            } catch (error) {
+                console.error('[Ranking] Read failed:', error)
+                return message(503, 'Ranking temporarily unavailable.')
+            }
+        }
+        // Browser entry point: use /ranked/refresh#YOUR_KEY or open it and enter the key.
+        if ((path === '/ranked/refresh' || path === '/api/ranked/reset') && req.method === 'GET') {
+            return new Response(`<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XX! Ranked reset</title><body style="background:#111;color:#eee;font:16px system-ui;padding:24px">
+<h1>XX! Ranked reset</h1><p id="status">Preparing reset...</p><script>
+(async () => {
+    const status = document.getElementById('status');
+    try {
+        const fragment = location.hash.slice(1);
+        history.replaceState(null, '', location.pathname);
+        const key = fragment ? decodeURIComponent(fragment) : prompt('Enter RANKING_ADMIN_KEY');
+        if (!key) { status.textContent = 'Cancelled.'; return; }
+        if (!fragment && !confirm('Reset the current season? Existing scores will be archived.')) {
+            status.textContent = 'Cancelled.'; return;
+        }
+        const response = await fetch('/api/ranked/reset', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirm: 'RESET' })
+        });
+        const data = await response.json();
+        status.textContent = response.ok
+            ? 'Reset complete: ' + data.season.label + ' | Archive generation ' + data.previousGeneration + ' | New generation ' + data.generation
+            : 'Error ' + response.status + ': ' + (data.message || 'Reset failed.');
+    } catch (error) { status.textContent = 'Reset failed: ' + error.message; }
+})();
+</script></body></html>`, {
+                headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" },
+            })
+        }
+        if ((path === '/ranked/refresh' || path === '/api/ranked/reset') && req.method === 'POST') {
+            const session = await sessionOf(req, env, url)
+            const authorized = session?.user.handle === TOURNAMENT_HOST_HANDLE || Boolean(env.RANKING_ADMIN_KEY && req.headers.get('Authorization') === 'Bearer ' + env.RANKING_ADMIN_KEY)
+            if (!authorized) return message(403, 'Administrator only.')
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid JSON.') }
+            if (body?.confirm !== 'RESET') return message(400, 'Set confirm to RESET.')
+            return json(await rankingStub(env).resetCurrentSeason())
+        }
+
         if (path === '/refresh' || path === '/admin/refresh') {
             const summary = await refreshDailyAssets(env)
             await lobby(env).syncAllToR2().catch(() => {})
@@ -1142,19 +1215,19 @@ export default {
                         type: 'post',
                         title: 'Announcements',
                         icon: 'announcement',
-                        infoType: 'announcements',
+                        itemName: 'xx-announcements',
                     },
                     {
                         type: 'post',
                         title: 'Posts',
                         icon: 'post',
-                        infoType: 'posts',
+                        itemName: 'xx-posts',
                     },
                     {
                         type: 'post',
                         title: 'Results',
                         icon: 'medal',
-                        infoType: 'results',
+                        itemName: 'xx-results',
                     },
                     ...(canChat
                         ? [
@@ -1162,7 +1235,7 @@ export default {
                                 type: 'post',
                                 title: 'Chat',
                                 icon: 'comment',
-                                infoType: 'chat',
+                                itemName: 'chat',
                             },
                         ]
                         : []),
@@ -1251,7 +1324,8 @@ export default {
                     return {
                         title: POST_LABELS[kind].section,
                         itemType: 'post',
-                        items: posts.map(buildPostItemWithBadges),
+                        items: posts.slice(0, 20).map(buildPostItemWithBadges),
+                        ...(posts.length > 20 ? { searchValues: 'type=' + kind } : {}),
                     }
                 }),
             )
@@ -1289,7 +1363,8 @@ export default {
                 })
             }
 
-            const kind = resolveCategory(url, req) ?? 'posts'
+            const kind = resolveCategory(url, req)
+            if (!kind) return json({ title: 'Browse', pageCount: 1, items: [], searches: [] })
             const keywords = resolveKeywords(url)
 
             const allCategoryPosts = sortPostsPinnedFirst(
@@ -1344,45 +1419,7 @@ export default {
                 return message(400, 'Invalid or missing post category.')
             }
 
-            const title = (values.get('title') ?? '').trim()
-            const description = (values.get('description') ?? '').trim()
-            const thumbnailHash = (values.get('thumbnail') ?? '').trim()
-
-            if (!title || !description) {
-                return message(400, 'A title and content are required.')
-            }
-
-            if (title.length > 100 || description.length > 2000) {
-                return message(400, 'Post title or description exceeds maximum length.')
-            }
-
-            const name = randomId(12)
-            const key = randomId(24)
-
-            await lobby(env).createPost({
-                category,
-                item: {
-                    name,
-                    version: 1,
-                    title,
-                    time: Date.now(),
-                    author: formatAuthorTag(session.user.name, session.user.handle),
-                    tags: [],
-                },
-                description,
-                uploadKey: key,
-                thumbnailHash,
-                likes: [],
-                comments: [],
-                pinned: false,
-            })
-
-            return json({
-                key,
-                hashes: thumbnailHash ? [thumbnailHash] : [],
-                shouldUpdateInfo: true,
-                shouldNavigateToItem: name,
-            })
+            return createCategoryPost(env, session, category, values, false)
         }
 
         const postCommunityInfo = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/info$/)
@@ -1591,6 +1628,12 @@ export default {
 
             const values = new URLSearchParams(String(body.values ?? ''))
             const actionType = values.get('type')
+            const hub = hubCategory(postName)
+            if (hub) {
+                if (!canManagePosts(session)) return message(403, 'Administrator only.')
+                if (actionType !== hub) return message(400, 'Unknown category action.')
+                return createCategoryPost(env, session, hub, values, true)
+            }
 
             if (isChatItemName(postName)) {
                 if (!isStaffChatHandle(session.user.handle)) {
@@ -1634,7 +1677,8 @@ export default {
 
                 const nextTitle = (values.get('title') ?? String(post.item?.title ?? '')).trim()
                 const nextDescription = (values.get('description') ?? String(post.description ?? '')).trim()
-                const nextThumbHash = (values.get('thumbnail') ?? '').trim()
+                const nextThumbHash = (values.get('thumbnail') ?? '').trim().toLowerCase()
+                if (nextThumbHash && !/^[a-f0-9]{40}$/.test(nextThumbHash)) return message(400, 'Invalid thumbnail hash.')
 
                 if (!nextTitle || !nextDescription) {
                     return message(400, 'A title and content are required.')
@@ -1644,7 +1688,8 @@ export default {
                     return message(400, 'Post title or description exceeds maximum length.')
                 }
 
-                const uploadKey = nextThumbHash ? (post.uploadKey || randomId(24)) : post.uploadKey
+                const needsUpload = Boolean(nextThumbHash && nextThumbHash !== post.item.thumbnail?.hash)
+                const uploadKey = needsUpload ? randomId(24) : post.uploadKey
 
                 await lobby(env).createPost({
                     ...post,
@@ -1654,12 +1699,12 @@ export default {
                     },
                     description: nextDescription,
                     uploadKey,
-                    ...(nextThumbHash ? { thumbnailHash: nextThumbHash } : {}),
+                    ...(needsUpload ? { thumbnailHash: nextThumbHash } : {}),
                 })
 
                 return json({
-                    key: nextThumbHash ? uploadKey : '',
-                    hashes: nextThumbHash ? [nextThumbHash] : [],
+                    key: needsUpload ? uploadKey : '',
+                    hashes: needsUpload ? [nextThumbHash] : [],
                     shouldUpdateItem: true,
                 })
             }
@@ -1685,10 +1730,17 @@ export default {
             }
 
             await Promise.all([
-                ...[...bucketsForRead(env)].flatMap((b) => [
-                    b.delete(`${post.category}/${postName}/thumbnail`).catch(() => {}),
-                    b.delete(`posts/${postName}/thumbnail`).catch(() => {}),
-                ]),
+                ...bucketsForRead(env).map(async b => {
+                    for (const prefix of new Set([`${post.category}/${postName}/thumbnail`, `posts/${postName}/thumbnail`])) {
+                        await b.delete(prefix).catch(() => {})
+                        let cursor: string | undefined
+                        do {
+                            const listed = await b.list({ prefix: prefix + '/', cursor })
+                            if (listed.objects.length) await b.delete(listed.objects.map(o => o.key))
+                            cursor = listed.truncated ? listed.cursor : undefined
+                        } while (cursor)
+                    }
+                }).map(p => p.catch(console.warn)),
                 lobby(env).removePost(postName),
             ])
 
@@ -1699,7 +1751,8 @@ export default {
             })
         }
 
-        if (path === '/sonolus/posts/upload' && req.method === 'POST') {
+        const postItemUpload = path.match(/^\/sonolus\/posts\/([\w-]+)\/upload$/)
+        if ((path === '/sonolus/posts/upload' || postItemUpload) && req.method === 'POST') {
             const session = await sessionOf(req, env, url)
             if (!session) return new Response(null, { status: 401 })
 
@@ -1711,7 +1764,7 @@ export default {
             if (!key) return message(400, 'Missing upload key.')
 
             const post = await lobby(env).findPostByUploadKey(key)
-            if (!post || !post.thumbnailHash) {
+            if (!post || !post.thumbnailHash || (postItemUpload && postItemUpload[1] !== post.item.name && hubCategory(postItemUpload[1]!) !== post.category)) {
                 return message(403, 'Invalid upload key.')
             }
 
@@ -1782,34 +1835,29 @@ export default {
             }
 
             const targetBucket = communityBucket(env)
-            if (targetBucket) {
-                const objectKey = `${post.category}/${post.item.name}/thumbnail`
-                await targetBucket.put(objectKey, bytes, {
-                    httpMetadata: { contentType },
-                })
-            }
-
-            await lobby(env).setPostThumbnail(
-                post.item.name,
-                hash,
-                `/sonolus/posts/${post.item.name}/thumbnail`,
-            )
-
-            return json({})
+            if (!targetBucket) return message(503, 'Community storage is unavailable.')
+            const objectKey = `${post.category}/${post.item.name}/thumbnail/${hash}`
+            await targetBucket.put(objectKey, bytes, { httpMetadata: { contentType } })
+            const updated = await lobby(env).setPostThumbnail(post.item.name, hash, `/sonolus/posts/${post.item.name}/thumbnail/${hash}`, key)
+            if (!updated) return message(409, 'Upload was superseded by another edit.')
+            if (postItemUpload) return json({ shouldUpdateItem: true, ...(hubCategory(postItemUpload[1]!) ? { shouldNavigateToItem: post.item.name } : {}) })
+            return json({ shouldUpdateInfo: true, shouldNavigateToItem: post.item.name })
         }
 
-        const thumbnailPath = path.match(/^\/sonolus\/posts\/([\w-]+)\/thumbnail$/)
+        const thumbnailPath = path.match(/^\/sonolus\/posts\/([\w-]+)\/thumbnail(?:\/([a-f0-9]{40}))?$/i)
 
         if (thumbnailPath && req.method === 'GET') {
             const name = thumbnailPath[1]!
             const post = await lobby(env).getPost(name).catch(() => null)
-            const cat = post?.category ?? 'posts'
-
+            if (!post) return new Response(null, { status: 404 })
+            const cat = post.category
+            const requestedHash = thumbnailPath[2]?.toLowerCase()
+            const currentHash = post.item.thumbnail?.hash
+            const version = requestedHash ?? currentHash
+            const legacy = !requestedHash || requestedHash === currentHash
             const object = await getBucketObject(communityBucket(env), [
-                `${cat}/${name}/thumbnail`,
-                `posts/${name}/thumbnail`,
-                `announcements/${name}/thumbnail`,
-                `results/${name}/thumbnail`,
+                ...(version ? [`${cat}/${name}/thumbnail/${version}`] : []),
+                ...(legacy ? [`${cat}/${name}/thumbnail`, `posts/${name}/thumbnail`, `announcements/${name}/thumbnail`, `results/${name}/thumbnail`] : []),
             ])
 
             if (!object) return new Response(null, { status: 404 })
@@ -1817,7 +1865,7 @@ export default {
             return new Response(object.body, {
                 headers: {
                     'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
-                    'Cache-Control': 'public, max-age=31536000, immutable',
+                    'Cache-Control': requestedHash ? 'public, max-age=31536000, immutable' : 'no-cache',
                 },
             })
         }
@@ -1827,6 +1875,15 @@ export default {
         if (postPath && req.method === 'GET') {
             const session = await sessionOf(req, env, url)
 
+            const hub = hubCategory(postPath[1]!)
+            if (hub) {
+                const posts = sortPostsPinnedFirst(await lobby(env).listPosts(hub))
+                return json({
+                    item: { name: postPath[1], version: 1, title: POST_LABELS[hub].section, time: posts[0]?.item.time ?? Date.now(), author: SERVER_TITLE, tags: [] },
+                    description: '', actions: canManagePosts(session) ? [postForm(hub)] : [], hasCommunity: false, leaderboards: [],
+                    sections: [{ title: POST_LABELS[hub].section, itemType: 'post', items: posts.slice(0, 20).map(buildPostItemWithBadges), ...(posts.length > 20 ? { searchValues: 'type=' + hub } : {}) }],
+                })
+            }
             if (isChatItemName(postPath[1]!)) {
                 if (!session || !isStaffChatHandle(session.user.handle)) {
                     return message(403, 'Chat is restricted.')
