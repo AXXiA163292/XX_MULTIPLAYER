@@ -1,3 +1,4 @@
+
 export type UserProfile = {
     id: string
     handle: string
@@ -19,13 +20,17 @@ export type JoinSession = {
     exp: number
 }
 
-export type RoomVisibility = 'public' | 'private' | 'locked'
+export type RoomVisibility =
+    'public' | 'private' | 'locked'
 
-export type MatchMode = 'casual' | 'ranked'
+export type MatchMode =
+    'casual' | 'ranked'
 
-export type RoomStatus = 'selecting' | 'preparing' | 'playing'
+export type RoomStatus =
+    'selecting' | 'preparing' | 'playing'
 
-export type UserStatus = 'waiting' | 'ready' | 'skipped' | 'playing'
+export type UserStatus =
+    'waiting' | 'ready' | 'skipped' | 'playing'
 
 export interface Sil {
     address: string
@@ -33,7 +38,13 @@ export interface Sil {
 }
 
 export interface GameplayResult {
-    grade: 'allPerfect' | 'fullCombo' | 'pass' | 'fail' | 'X'
+    grade:
+        'allPerfect' |
+        'fullCombo' |
+        'pass' |
+        'fail' |
+        'X'
+
     disqualified?: boolean
     score?: number
     accuracy?: number
@@ -64,7 +75,10 @@ export type LevelItem = {
     bgm: any
     data: any
     source?: string
-    tags?: { title: string; icon?: string }[]
+    tags?: {
+        title: string
+        icon?: string
+    }[]
 }
 
 export type RoomMember = {
@@ -96,7 +110,6 @@ export type RoomSummary = {
     name: string
     title: string
     subtitle: string
-    /** Host display name. Must be text for the Sonolus RoomItem. */
     master: string
     visibility: RoomVisibility
     matchMode?: MatchMode
@@ -111,18 +124,38 @@ export type RoomSummary = {
 }
 
 export type Env = {
-    ROOM: DurableObjectNamespace<import('./room.ts').Room>
-    LOBBY: DurableObjectNamespace<import('./lobby.ts').Lobby>
-    CHAT: DurableObjectNamespace<import('./chat.ts').Chat>
+    ROOM: DurableObjectNamespace<
+        import('./room.ts').Room
+    >
+
+    LOBBY: DurableObjectNamespace<
+        import('./lobby.ts').Lobby
+    >
+
+    CHAT: DurableObjectNamespace<
+        import('./chat.ts').Chat
+    >
+
+    RANKING: DurableObjectNamespace<
+        import('./ranking-do.ts').Ranking
+    >
+
     SONOLUS_ASSETS_BUCKET: R2Bucket
     COMMUNITY_BUCKET?: R2Bucket
+
     SESSION_SECRET: string
+
+    RANKING_ADMIN_KEY?: string
+    RANKING_CONSTANTS_SHEET_ID?: string
+
     PUBLIC_ADDRESS?: string
     DEV_SKIP_SIGNATURE?: string
+
     GOOGLE_SHEETS_SPREADSHEET_ID?: string
     GOOGLE_SHEETS_CUSTOM_RANGE?: string
     GOOGLE_SHEETS_PLAYLIST_RANGE?: string
     GOOGLE_SHEETS_API_KEY?: string
+
     GOOGLE_SERVICE_ACCOUNT_EMAIL?: string
     GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?: string
 }
