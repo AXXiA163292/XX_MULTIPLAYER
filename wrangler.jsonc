@@ -1,3 +1,4 @@
+
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "xx-multiplayer",
@@ -16,6 +17,7 @@
     },
     "traces": {
       "enabled": true,
+      "head_sampling_rate": 1,
       "persist": true
     }
   },
@@ -32,6 +34,10 @@
       {
         "name": "CHAT",
         "class_name": "Chat"
+      },
+      {
+        "name": "RANKING",
+        "class_name": "Ranking"
       }
     ]
   },
@@ -46,6 +52,10 @@
     },
     {
       "tag": "v4"
+    },
+    {
+      "tag": "v5",
+      "new_sqlite_classes": ["Ranking"]
     }
   ],
   "r2_buckets": [
