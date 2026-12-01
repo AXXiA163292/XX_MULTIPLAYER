@@ -1,4 +1,3 @@
-
 export type UserProfile = {
     id: string
     handle: string
@@ -137,7 +136,7 @@ export type Env = {
     >
 
     RANKING: DurableObjectNamespace<
-        import('./ranking-do.ts').Ranking
+        import('./rankma-index.ts').Ranking
     >
 
     SONOLUS_ASSETS_BUCKET: R2Bucket
