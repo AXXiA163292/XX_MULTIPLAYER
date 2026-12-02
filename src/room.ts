@@ -1711,7 +1711,8 @@ export class Room extends DurableObject<Env> {
                         (member) => state.statuses[member.id] === 'skipped',
                     )
 
-                                                if (allSkipped) {
+                                                
+                if (allSkipped && state.settings.type === 'rankedRoom') {
                     const previousLevel = state.level
 
                     state.status = 'selecting'
@@ -1737,42 +1738,65 @@ export class Room extends DurableObject<Env> {
                         console.error('Could not pick the next ranked level after skipping:', error)
                     }
 
-                    if (nextPick) {
-                        state.level = {
-                            address: nextPick.address,
-                            name: nextPick.name,
-                        }
-
-                        const info = await fetchLevelInfo(
-                            state.level,
-                            nextPick.constant ?? nextPick.playLevel,
-                        )
-
-                        state.levelInfo = {
-                            title: info?.title ?? nextPick.name,
-                            firstTag: nextPick.difficulty ?? info?.firstTag ?? '',
-                            rating: nextPick.playLevel ?? info?.rating ?? null,
-                            constant: nextPick.constant ?? nextPick.playLevel ?? info?.constant ?? null,
-                            constantSource: nextPick.constantSource ?? 'rating',
-                            noteCount: nextPick.noteCount ?? info?.noteCount ?? null,
-                            difficulty: nextPick.difficulty ?? info?.difficulty ?? '',
-                            coverUrl: info?.coverUrl ?? null,
-                        }
-
+                    if (!nextPick) {
                         this.sendAll({
-                            type: 'updateLevel',
-                            level: state.level,
+                            type: 'updateStatus',
+                            status: 'selecting',
                         })
+
+                        for (const member of activeMembers) {
+                            this.resync(member.id)
+                        }
+
+                        await this.save()
+                        this.diag('all-players-skipped-no-level')
+                        return
                     }
 
+                    state.level = {
+                        address: nextPick.address,
+                        name: nextPick.name,
+                    }
+
+                    const info = await fetchLevelInfo(
+                        state.level,
+                        nextPick.constant ?? nextPick.playLevel,
+                    )
+
+                    state.levelInfo = {
+                        title: info?.title ?? nextPick.name,
+                        firstTag: nextPick.difficulty ?? info?.firstTag ?? '',
+                        rating: nextPick.playLevel ?? info?.rating ?? null,
+                        constant: nextPick.constant ?? nextPick.playLevel ?? info?.constant ?? null,
+                        constantSource: nextPick.constantSource ?? 'rating',
+                        noteCount: nextPick.noteCount ?? info?.noteCount ?? null,
+                        difficulty: nextPick.difficulty ?? info?.difficulty ?? '',
+                        coverUrl: info?.coverUrl ?? null,
+                    }
+
+                    // Clients must return to selecting before receiving the new level.
                     this.sendAll({
                         type: 'updateStatus',
                         status: 'selecting',
                     })
 
-                    for (const member of activeMembers) {
-                        this.resync(member.id)
-                    }
+                    this.sendAll({
+                        type: 'updateLevel',
+                        level: state.level,
+                    })
+
+                    this.sendAll({
+                        type: 'updateLevelOptions',
+                        levelOptions: [],
+                    })
+
+                    // Move directly to preparing without picking another song.
+                    state.status = 'preparing'
+
+                    this.sendAll({
+                        type: 'updateStatus',
+                        status: 'preparing',
+                    })
 
                     await this.save()
                     this.diag('all-players-skipped')
