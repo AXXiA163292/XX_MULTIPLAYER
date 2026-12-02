@@ -2380,22 +2380,27 @@ export class Room extends DurableObject<Env> {
             }[] = []
 
             const divisions = this.getDivisions(presentMembers)
+const hasRegisteredRankedPlayer =
+    this.rankingEnabled() &&
+    state.members.some(member => isRegistered(member.handle))
 
-            for (const division of divisions) {
-                const divisionIds = new Set(division.members.map((member) => member.id))
-                const divisionTotals = allTotals
-                    .filter((total) => divisionIds.has(total.userId) && present.has(total.userId))
+if (!hasRegisteredRankedPlayer) {
+    for (const division of divisions) {
+        const divisionIds = new Set(division.members.map((member) => member.id))
+        const divisionTotals = allTotals
+            .filter((total) => divisionIds.has(total.userId) && present.has(total.userId))
 
-                output.push({
-                    title: division.title
-                        ? `Standings · ${division.title}`
-                        : 'Standings',
-                    scores: divisionTotals.map((total) => ({
-                        userId: total.userId,
-                        value: fmtScore(total.score, mode),
-                    })),
-                })
-            }
+        output.push({
+            title: division.title
+                ? `Standings · ${division.title}`
+                : 'Standings',
+            scores: divisionTotals.map((total) => ({
+                userId: total.userId,
+                value: fmtScore(total.score, mode),
+            })),
+        })
+    }
+}
 
             if (state.settings.type !== 'casualRoom') {
                 for (const member of state.members) {
