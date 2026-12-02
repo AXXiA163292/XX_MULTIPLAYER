@@ -2144,20 +2144,45 @@ export default {
             }
         }
 
-        if (path === '/sonolus/rooms/info' && req.method === 'GET') {
+                if (path === '/sonolus/rooms/info' && req.method === 'GET') {
             const session = await sessionOf(req, env, url)
             const isHost = session?.user.handle === TOURNAMENT_HOST_HANDLE
 
             let availableEditions: string[]
-try {
-    availableEditions = await getAvailableEditions()
-} catch (error) {
-    console.error('[ROOMS] Could not load editions:', error)
-    availableEditions = []
-}
+
+            try {
+                availableEditions = await getAvailableEditions()
+            } catch (error) {
+                console.error('[ROOMS] Could not load editions:', error)
+                availableEditions = []
+            }
+
+            let title: string | undefined
+
+            if (session && isRegistered(session.user.handle)) {
+                const position = await rankingStub(env)
+                    .playerPosition(session.user.handle)
+                    .catch((error) => {
+                        console.error('[ROOMS] Could not load player ranking:', error)
+                        return { rank: null, index: 0 }
+                    })
+
+                const username = (
+                    session.user.name.trim() || session.user.handle
+                ).replace(/[\r\n]+/g, ' ')
+
+                title = [
+                    `Hi ${username}!`,
+                    `Ranking ${position.rank ?? 'Unranked'}`,
+                    `!NDEX ${position.index}`,
+                ].join('\n')
+            }
 
             return json({
-                creates: session ? roomForms(isHost, availableEditions, getLiveEdition()) : [],
+                ...(title ? { title } : {}),
+                creates: session
+                    ? roomForms(isHost, availableEditions, getLiveEdition())
+                    : [],
                 searches: [],
                 sections: [
                     {
