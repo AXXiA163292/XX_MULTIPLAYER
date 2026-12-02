@@ -55,7 +55,8 @@ export type SheetChart = {
     name: string
     playLevel?: number
     constant?: number
-    constantSource?: '39s' | 'custom' | 'rating'
+    constantSource?: '39s' | 'custom' | 'rating' | 'judgment'
+    judgment?: string | null
     difficulty?: string
     noteCount?: number
     musicVocalIds?: number[]
@@ -1338,6 +1339,24 @@ function parse39sConstants(
     return output
 }
 
+function judgmentConstant(level: number, judgment: string): number | null {
+    const key = normalizeId(judgment).toLowerCase()
+    const offsets: Record<string, number> = {
+        'top+': 1.6,
+        top: 0.9,
+        high: 0.6,
+        unclear: 0.5,
+        appropriate: 0.3,
+        lower: 0,
+        'last place': -0.3,
+        'lowest-': -1,
+    }
+    const offset = offsets[key]
+    return offset === undefined
+        ? null
+        : Math.round((level + offset) * 10) / 10
+}
+
 async function get39sConstants(
     metaRows: string[][],
     env?: Env,
@@ -1520,6 +1539,12 @@ function officialRankedPoolFromSheet(
     )
 
     const cols = resolveOfficialColumns(headers)
+        const judgmentCols = Object.fromEntries(
+        OFFICIAL_DIFFS.map(diff => [
+            diff,
+            compactHeaders.indexOf(diff + 'judgment'),
+        ]),
+    ) as Record<OfficialDiff, number>
     const rules = RANKED_TIERS[tier]
     const pool: SheetChart[] = []
 
@@ -1585,7 +1610,10 @@ function officialRankedPoolFromSheet(
                 ? canonicalMusicId(cells[idCol] ?? '')
                 : ''
 
-            const info = constants[metadataId + ':' + diff]
+                        const info = constants[metadataId + ':' + diff]
+            const judgment = judgmentCols[diff] >= 0
+                ? normalizeId(cells[judgmentCols[diff]])
+                : ''
 
             const noteCol = noteCols[diff]
 
@@ -1604,12 +1632,14 @@ function officialRankedPoolFromSheet(
             pool.push({
                 ...chart,
                 playLevel: level,
-                constant: info?.constant ?? level,
+                                constant: judgmentConstant(level, judgment) ?? info?.constant ?? level,
 
                 constantSource:
-                    info?.constant !== undefined
-                        ? '39s'
-                        : 'rating',
+                    judgmentConstant(level, judgment) !== null
+                        ? 'judgment'
+                        : info?.constant !== undefined
+                            ? '39s'
+                            : 'rating',
 
                 difficulty: OFFICIAL_DIFF_NAMES[diff],
                 noteCount,
@@ -1711,11 +1741,15 @@ async function getRankedTierOfficialPool(
         rankedTierKey(tier),
     )
 
-    if (
+        if (
         cached &&
         cached.every(c =>
-            c.constantSource === '39s' ||
-            c.constantSource === 'rating',
+            Object.prototype.hasOwnProperty.call(c, 'judgment') &&
+            (
+                c.constantSource === 'judgment' ||
+                c.constantSource === '39s' ||
+                c.constantSource === 'rating'
+            ),
         )
     ) return cached
 
