@@ -1,4 +1,3 @@
-
 import { calculatePP } from './pp.ts'
 import type { GameplayResult } from './types.ts'
 
@@ -13,8 +12,7 @@ export const REGISTERED_USERS = [
 export const RANKING_SETTINGS = {
     tiers: ['diamond', 'master'] as const,
     topCount: 39,
-    weight: 0.96,
-    divisor: 10,
+    weight: 0.9,
     minBattlePlayers: 2,
     winnerCopies: 2,
     pageSize: 20,
@@ -170,9 +168,7 @@ export function weightedPP(scores: number[]): number {
 }
 
 export const indexOf = (scores: number[]) =>
-    Math.trunc(
-        weightedPP(scores) / RANKING_SETTINGS.divisor,
-    )
+    Math.trunc(weightedPP(scores))
 
 function performance(
     match: RankMatch,
