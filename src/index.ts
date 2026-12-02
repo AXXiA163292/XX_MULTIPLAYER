@@ -2171,10 +2171,9 @@ export default {
                     session.user.name.trim() || session.user.handle
                 ).replace(/[\r\n]+/g, ' ')
 
-                title = [
+                                title = [
                     `Hi ${username}!`,
-                    `Ranking ${position.rank ?? 'Unranked'}`,
-                    `!NDEX ${position.index}`,
+                    `Ranking ${position.rank ?? 'N/A'} • !NDEX ${position.index}`,
                 ].join('\n')
             }
 
