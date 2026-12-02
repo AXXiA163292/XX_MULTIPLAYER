@@ -1777,6 +1777,7 @@ export async function pickRankedLevel(
     customSongs: CustomSongsMode,
     vocalType: RankedVocalType,
     env?: Env,
+    exclude?: { address: string; name: string },
 ): Promise<SheetChart | null> {
     const official = customSongs === 'customOnly'
         ? []
@@ -1790,8 +1791,15 @@ export async function pickRankedLevel(
 
     if (pool.length === 0) return null
 
-    const selected =
-        pool[Math.floor(Math.random() * pool.length)]!
+    const alternatives = exclude
+        ? pool.filter(chart =>
+            chart.address.replace(/\/+$/, '').toLowerCase() !== exclude.address.replace(/\/+$/, '').toLowerCase() ||
+            chart.name.trim().toLowerCase() !== exclude.name.trim().toLowerCase()
+        )
+        : pool
+
+    const choices = alternatives.length > 0 ? alternatives : pool
+    const selected = choices[Math.floor(Math.random() * choices.length)]!
 
     return applyRankedVocalType(selected, vocalType)
 }
