@@ -3,10 +3,11 @@ import type { GameplayResult } from './types.ts'
 
 export const REGISTERED_USERS = [
     '163292',
+    '3227470',
     '409518',
     '663833',
-    '570154',
     '283420',
+    '570154',
 ] as const
 
 export const RANKING_SETTINGS = {
