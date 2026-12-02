@@ -13,6 +13,7 @@ import {
     getCurrentEdition,
     getLiveEdition,
     type SheetChart,
+    type RankedTier,
 } from './sheets.ts'
 import { b64encode, randomId, signToken, verifySonolusSignature, verifyToken } from './crypto.ts'
 import { parseSettings, roomForms } from './forms.ts'
