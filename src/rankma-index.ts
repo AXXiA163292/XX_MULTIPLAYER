@@ -116,6 +116,60 @@ export class Ranking extends DurableObject<Env> {
         }
     }
 
+    async playerPosition(handle: string): Promise<{ rank: number | null; index: number }> {
+        const normalizedHandle = String(handle).trim()
+
+        if (!normalizedHandle) {
+            return { rank: null, index: 0 }
+        }
+
+        const season = seasonAt()
+        const generation = this.generation(season.id).generation
+        const sql = this.ctx.storage.sql
+
+        const player = sql.exec(
+            `SELECT handle,idx,weighted,wins
+            FROM players
+            WHERE season=? AND generation=? AND handle=?`,
+            season.id,
+            generation,
+            normalizedHandle,
+        ).toArray()[0]
+
+        if (!player) {
+            return { rank: null, index: 0 }
+        }
+
+        const ahead = Number(sql.exec(
+            `SELECT COUNT(*) AS n
+            FROM players
+            WHERE season=? AND generation=?
+            AND (
+                idx>?
+                OR (idx=? AND weighted>?)
+                OR (idx=? AND weighted=? AND wins>?)
+                OR (idx=? AND weighted=? AND wins=? AND handle<?)
+            )`,
+            season.id,
+            generation,
+            Number(player.idx),
+            Number(player.idx),
+            Number(player.weighted),
+            Number(player.idx),
+            Number(player.weighted),
+            Number(player.wins),
+            Number(player.idx),
+            Number(player.weighted),
+            Number(player.wins),
+            normalizedHandle,
+        ).toArray()[0]?.n ?? 0)
+
+        return {
+            rank: ahead + 1,
+            index: Number(player.idx),
+        }
+    }
+
     async recordMatch(
         match: RankMatch,
     ): Promise<RankReceipt> {
