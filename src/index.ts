@@ -1031,14 +1031,6 @@ async function proxyToUnch(
 }
 
 export default {
-    async scheduled(
-        _event: ScheduledEvent,
-        env: WorkerEnv,
-        ctx: ExecutionContext,
-    ): Promise<void> {
-        ctx.waitUntil(refreshDailyAssets(env))
-    },
-
     async fetch(req: Request, env: WorkerEnv): Promise<Response> {
         const url = new URL(req.url)
         const path = url.pathname.replace(/\/+$/, '') || '/'
@@ -1145,21 +1137,73 @@ export default {
             return json(await rankingStub(env).resetCurrentSeason())
         }
 
+        
         if (path === '/refresh' || path === '/admin/refresh') {
-    if (
-        !env.RANKING_ADMIN_KEY ||
-        req.headers.get('Authorization') !== `Bearer ${env.RANKING_ADMIN_KEY}`
-    ) {
-        return message(403, 'Administrator only.')
-    }
+            if (
+                !env.RANKING_ADMIN_KEY ||
+                req.headers.get('Authorization') !== `Bearer ${env.RANKING_ADMIN_KEY}`
+            ) {
+                return message(403, 'Administrator only.')
+            }
 
-    const summary = await refreshDailyAssets(env)
-            await lobby(env).syncAllToR2().catch(() => {})
-            return json({
-                ok: summary.errors.length === 0,
-                ...summary,
-            })
+            const part = url.searchParams.get('part')
+
+            if (part === 'custom') {
+                const summary = await refreshDailyAssets(env, {
+                    type: 'custom',
+                })
+
+                return json({
+                    ok: summary.errors.length === 0,
+                    part,
+                    ...summary,
+                })
+            }
+
+            if (part === 'official') {
+                const tier = url.searchParams.get('tier') as RankedTier | null
+                const validTiers: RankedTier[] = [
+                    'master',
+                    'diamond',
+                    'platinum',
+                    'gold',
+                    'silver',
+                    'bronze',
+                    'beginner',
+                ]
+
+                if (!tier || !validTiers.includes(tier)) {
+                    return message(400, 'Invalid or missing ranked tier.')
+                }
+
+                const summary = await refreshDailyAssets(env, {
+                    type: 'official',
+                    tier,
+                })
+
+                return json({
+                    ok: summary.errors.length === 0,
+                    part,
+                    ...summary,
+                })
+            }
+
+            if (part === 'lobby') {
+                try {
+                    await lobby(env).syncAllToR2()
+                    return json({ ok: true, part })
+                } catch (error) {
+                    console.error('[Refresh] Lobby sync failed:', error)
+                    return message(500, 'Lobby synchronization failed.')
+                }
+            }
+
+            return message(
+                400,
+                'Specify part=custom, part=official&tier=..., or part=lobby.',
+            )
         }
+
 
         const ws = path.match(/^\/ws\/([\w-]+)$/)
 
