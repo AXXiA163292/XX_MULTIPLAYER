@@ -1711,33 +1711,18 @@ export class Room extends DurableObject<Env> {
                         (member) => state.statuses[member.id] === 'skipped',
                     )
 
-                if (allSkipped) {
+                                if (allSkipped) {
                     state.status = 'selecting'
                     state.level = null
                     state.levelInfo = null
+                    state.levelOptions = []
 
                     for (const member of state.members) {
                         state.statuses[member.id] = 'waiting'
                     }
 
-                    this.sendAll({
-                        type: 'updateStatus',
-                        status: 'selecting',
-                    })
-
-                    this.sendAll({
-                        type: 'updateLevel',
-                        level: null,
-                    })
-
                     for (const member of activeMembers) {
-                        this.sendTo(member.id, {
-                            type: 'updateUserStatus',
-                            userStatus: {
-                                userId: member.id,
-                                status: 'waiting',
-                            },
-                        })
+                        this.resync(member.id)
                     }
 
                     this.diag('all-players-skipped')
