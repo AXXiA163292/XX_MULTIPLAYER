@@ -1858,8 +1858,8 @@ export async function refreshDailyAssets(
 
         if (task.type === 'prepare') {
         try {
-            const metaRows = await getMetadataRows(env, true)
-            await get39sConstants(metaRows, env, true)
+            const metaRows = await getMetadataRows(env)
+            await get39sConstants(metaRows, env)
             console.log('[Refresh] Metadata and constants caches prepared.')
         } catch (error) {
             const msg = error instanceof Error ? error.message : String(error)
