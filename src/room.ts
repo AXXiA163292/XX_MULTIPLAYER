@@ -813,22 +813,50 @@ export class Room extends DurableObject<Env> {
         return this.ctx.getWebSockets().filter((ws) => !this.closing.has(ws)).length
     }
 
+    private hasInfiniteLifespan(): boolean {
+        return this.st.hostHandle === TOURNAMENT_HOST_HANDLE
+    }
+
+    private roomLifespanMs(): number {
+        return this.st.settings.type === 'tournament'
+            ? TOURNAMENT_EMPTY_ROOM_TTL_MS
+            : MAX_ROOM_LIFESPAN_MS
+    }
+
     private remainingLifespanMs(now = Date.now()): number {
-        if (!this.st.createdAt) return MAX_ROOM_LIFESPAN_MS
-        return Math.max(0, this.st.createdAt + MAX_ROOM_LIFESPAN_MS - now)
+        if (this.hasInfiniteLifespan()) return Infinity
+        const lifespan = this.roomLifespanMs()
+        if (!this.st.createdAt) return lifespan
+        return Math.max(0, this.st.createdAt + lifespan - now)
     }
 
     private isExpired(now = Date.now()): boolean {
-        return this.st.createdAt > 0 && now >= this.st.createdAt + MAX_ROOM_LIFESPAN_MS
+        if (this.hasInfiniteLifespan()) return false
+        return this.st.createdAt > 0 &&
+            now >= this.st.createdAt + this.roomLifespanMs()
     }
 
     private async scheduleNextAlarm(delayMs?: number): Promise<void> {
         const now = Date.now()
+
         if (this.st.rankingClosing) {
             await this.ctx.storage.setAlarm(now + 60000)
             return
         }
-        if (this.st.rankingPending.length) delayMs = Math.min(delayMs ?? 30000, 30000)
+
+        if (this.st.rankingPending.length) {
+            delayMs = Math.min(delayMs ?? 30000, 30000)
+        }
+
+        if (this.hasInfiniteLifespan()) {
+            if (this.st.rankingPending.length) {
+                await this.ctx.storage.setAlarm(now + (delayMs ?? 30000))
+            } else {
+                await this.ctx.storage.deleteAlarm()
+            }
+            return
+        }
+
         const maxRemaining = this.remainingLifespanMs(now)
 
         if (maxRemaining <= 0) {
@@ -837,7 +865,12 @@ export class Room extends DurableObject<Env> {
         }
 
         const connected = this.activeSocketCount()
-        const defaultIdleDelay = connected === 0 ? EMPTY_ROOM_TTL_MS : maxRemaining
+        const defaultIdleDelay = connected === 0
+            ? this.st.settings.type === 'tournament'
+                ? maxRemaining
+                : EMPTY_ROOM_TTL_MS
+            : maxRemaining
+
         const targetDelay = delayMs === undefined
             ? defaultIdleDelay
             : Math.min(Math.max(1000, delayMs), maxRemaining)
@@ -1087,7 +1120,7 @@ export class Room extends DurableObject<Env> {
 
         await this.save()
         await this.syncLobby()
-        await this.scheduleNextAlarm(EMPTY_ROOM_TTL_MS)
+        await this.scheduleNextAlarm()
         this.diag('configured', { poolCount: poolCharts.length })
 
         return true
@@ -1328,8 +1361,11 @@ export class Room extends DurableObject<Env> {
         await this.maybeFinishRound(true)
         await this.save()
 
-        if (this.activeSocketCount() === 0) {
-            await this.expireAndDestroy('empty room closed after 3m')
+                if (
+            this.activeSocketCount() === 0 &&
+            !this.hasInfiniteLifespan()
+        ) {
+            await this.expireAndDestroy('empty room expired')
             return
         }
 
