@@ -2476,11 +2476,11 @@ if (this.rankingEnabled() && receipt?.season.id === seasonAt().id) {
         .filter(([, rank]) => isRegistered(rank.handle))
         .map(([userId, rank]) => {
             const delta = rank.delta > 0 ? '+' + rank.delta : String(rank.delta)
-            const battle = rank.outcome === 'win' ? ' · WIN ×2' : rank.outcome === 'loss' ? ' · LOSS' : rank.outcome === 'draw' ? ' · DRAW' : ''
-            return {
-                userId,
-                value: rank.index + ' (' + delta + ') · ' + (rank.completed ? rank.pp.toFixed(1) + 'pp' : 'DNF') + battle,
-            }
+            const battle = rank.outcome === 'win' ? ' · WIN' : rank.outcome === 'loss' ? ' · LOSS' : rank.outcome === 'draw' ? ' · DRAW' : ''
+return {
+    userId,
+    value: rank.index + ' (' + delta + ') · ' + (rank.completed ? rank.pp.toFixed(1) + 'pp' : 'X') + battle,
+}
         })
     if (scores.length) {
         output.unshift({ title: '!NDEX · ' + receipt.season.label, scores })
