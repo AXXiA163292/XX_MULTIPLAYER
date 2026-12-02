@@ -321,11 +321,14 @@ export function matchAwards(match: RankMatch) {
         .filter(x => x.perf !== null || battle)
         .map(x => {
             const outcome: RankUpdate['outcome'] =
-                !battle ? 'solo' :
-                tied ? 'draw' :
-                x.player.handle === winner
-                    ? 'win'
-                    : 'loss'
+    !battle ? 'solo' :
+    tied
+        ? x.perf && comparePerformance(x.perf, valid[0]!.perf) === 0
+            ? 'draw'
+            : 'loss'
+        : x.player.handle === winner
+            ? 'win'
+            : 'loss'
 
             return {
                 ...x,
