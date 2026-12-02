@@ -651,10 +651,11 @@ const canManagePosts = (session: AuthSession | null) =>
 function postForm(category: PostCategory) {
     const label = POST_LABELS[category]
 
-    return {
+        return {
         name: category,
         type: category,
         title: label.create,
+        icon: 'plus',
         requireConfirmation: false,
         options: [
             {
