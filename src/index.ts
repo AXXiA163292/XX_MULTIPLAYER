@@ -1138,7 +1138,7 @@ export default {
         }
 
         
-        if (path === '/refresh' || path === '/admin/refresh') {
+                if (path === '/refresh' || path === '/admin/refresh') {
             if (
                 !env.RANKING_ADMIN_KEY ||
                 req.headers.get('Authorization') !== `Bearer ${env.RANKING_ADMIN_KEY}`
@@ -1147,6 +1147,18 @@ export default {
             }
 
             const part = url.searchParams.get('part')
+
+            if (part === 'prepare') {
+                const summary = await refreshDailyAssets(env, {
+                    type: 'prepare',
+                })
+
+                return json({
+                    ok: summary.errors.length === 0,
+                    part,
+                    ...summary,
+                })
+            }
 
             if (part === 'custom') {
                 const summary = await refreshDailyAssets(env, {
@@ -1162,6 +1174,7 @@ export default {
 
             if (part === 'official') {
                 const tier = url.searchParams.get('tier') as RankedTier | null
+
                 const validTiers: RankedTier[] = [
                     'master',
                     'diamond',
@@ -1200,10 +1213,9 @@ export default {
 
             return message(
                 400,
-                'Specify part=custom, part=official&tier=..., or part=lobby.',
+                'Specify part=prepare, part=custom, part=official&tier=..., or part=lobby.',
             )
         }
-
 
         const ws = path.match(/^\/ws\/([\w-]+)$/)
 
