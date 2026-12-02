@@ -1,0 +1,28 @@
+name: Refresh Ranked Pools
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ranked-pool-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh official and custom pools
+        env:
+          WORKER_URL: https://xx-multiplayer.axxia163292.workers.dev
+          RANKING_ADMIN_KEY: ${{ secrets.RANKING_ADMIN_KEY }}
+        run: |
+          test -n "$RANKING_ADMIN_KEY"
+          curl --fail-with-body --silent --show-error --retry 3 --retry-delay 5 \
+            -H "Authorization: Bearer $RANKING_ADMIN_KEY" \
+            "$WORKER_URL/refresh"
