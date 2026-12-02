@@ -1,9 +1,12 @@
+
 name: Refresh Ranked Pools
 
 on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '0 */3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,13 +19,51 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Refresh official and custom pools
+      - name: Refresh all ranked assets
         env:
           WORKER_URL: https://xx-multiplayer.axxia163292.workers.dev
           RANKING_ADMIN_KEY: ${{ secrets.RANKING_ADMIN_KEY }}
         run: |
+          set -euo pipefail
+
           test -n "$RANKING_ADMIN_KEY"
-          curl --fail-with-body --silent --show-error --retry 3 --retry-delay 5 \
-            -H "Authorization: Bearer $RANKING_ADMIN_KEY" \
-            "$WORKER_URL/refresh"
+
+          call_refresh() {
+            local part="$1"
+            local tier="${2:-}"
+            local url="$WORKER_URL/refresh?part=$part"
+
+            if [ -n "$tier" ]; then
+              url="$url&tier=$tier"
+            fi
+
+            echo "Refreshing $part ${tier:-}"
+
+            local response
+            response=$(curl --fail-with-body --silent --show-error \
+              -H "Authorization: Bearer $RANKING_ADMIN_KEY" \
+              "$url")
+
+            echo "$response"
+
+            if ! printf '%s' "$response" | jq -e '.ok == true' >/dev/null; then
+              echo "Refresh failed: $part ${tier:-}"
+              return 1
+            fi
+          }
+
+          call_refresh custom
+
+          call_refresh official master
+          call_refresh official diamond
+          call_refresh official platinum
+          call_refresh official gold
+          call_refresh official silver
+          call_refresh official bronze
+          call_refresh official beginner
+
+          call_refresh lobby
+
+          echo "All ranked assets refreshed successfully."
