@@ -1836,11 +1836,12 @@ export class Room extends DurableObject<Env> {
 
                 try {
                     pick = await pickRankedLevel(
-                        state.settings.tier as RankedTier,
-                        state.settings.customSongs,
-                        state.settings.vocalType ?? 'virtualSinger',
-                        this.env,
-                    )
+    state.settings.tier as RankedTier,
+    state.settings.customSongs,
+    state.settings.vocalType ?? 'virtualSinger',
+    this.env,
+    state.level ?? undefined,
+)
                 } catch (error) {
                     console.error('Could not pick a ranked level:', error)
                 }
@@ -1940,12 +1941,6 @@ export class Room extends DurableObject<Env> {
                     rankingStartedAt: Date.now(),
                     rankingParticipants: readyMembers.map(m => ({ id: m.id, handle: m.handle, name: m.name, started: false })),
                 } : {}),
-            }
-
-            for (const member of state.members) {
-                if (state.statuses[member.id] === 'skipped') {
-                    state.statuses[member.id] = 'waiting'
-                }
             }
 
             this.sendAll({
