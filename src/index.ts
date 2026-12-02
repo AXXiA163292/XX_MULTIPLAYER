@@ -1145,7 +1145,14 @@ export default {
         }
 
         if (path === '/refresh' || path === '/admin/refresh') {
-            const summary = await refreshDailyAssets(env)
+    if (
+        !env.RANKING_ADMIN_KEY ||
+        req.headers.get('Authorization') !== `Bearer ${env.RANKING_ADMIN_KEY}`
+    ) {
+        return message(403, 'Administrator only.')
+    }
+
+    const summary = await refreshDailyAssets(env)
             await lobby(env).syncAllToR2().catch(() => {})
             return json({
                 ok: summary.errors.length === 0,
