@@ -1527,163 +1527,119 @@ function applyRankedVocalType(
     }
 }
 
-function officialRankedPoolFromSheet(
-    values: string[][],
-    tier: RankedTier,
-    constants: Chart39sMap,
-): SheetChart[] {
-    const headerIndex = values.findIndex(row => {
-        const lower = row.map(
-            cell => normalizeId(cell).toLowerCase(),
-        )
 
-        return lower.includes('hrlevellinksbuga') ||
-            lower.includes('hr') ||
-            lower.includes('hrplaylevel')
+function officialRankedPoolFromSheet(values: string[][],tier: RankedTier,constants: Chart39sMap): SheetChart[] {
+    const headerIndex = values.findIndex(row => {
+        for (const cell of row) {
+            const h = normalizeId(cell).toLowerCase()
+            if (h === 'hrlevellinksbuga' || h === 'hr' || h === 'hrplaylevel') return true
+        }
+        return false
     })
 
-    if (headerIndex < 0) {
-        throw new Error('METADATA_RAW header row not found.')
-    }
+    if (headerIndex < 0) throw new Error('METADATA_RAW header row not found.')
 
-    const headers = values[headerIndex]!.map(
-        cell => normalizeId(cell).toLowerCase(),
-    )
-
+    const headers = values[headerIndex]!.map(cell => normalizeId(cell).toLowerCase())
     const compactHeaders = headers.map(rankingCompactHeader)
 
-    const idCol = ['id', 'musicid', 'songid']
-        .map(x => compactHeaders.indexOf(x))
-        .find(x => x >= 0) ?? -1
+    const idCol = ['id','musicid','songid'].map(x => compactHeaders.indexOf(x)).find(x => x >= 0) ?? -1
 
-    const noteCols = Object.fromEntries(
-        OFFICIAL_DIFFS.map(diff => [
-            diff,
-            compactHeaders.findIndex(
-                h => h === diff + 'totalnotecount' ||
-                     h === diff + 'notecount',
-            ),
-        ]),
-    ) as Record<OfficialDiff, number>
+    const noteCols = Object.fromEntries(OFFICIAL_DIFFS.map(diff => [
+        diff,
+        compactHeaders.findIndex(h => h === diff + 'totalnotecount' || h === diff + 'notecount'),
+    ])) as Record<OfficialDiff,number>
 
     const musicVocalIdsCol = headers.indexOf('musicvocalids')
-
-    const vocalTypeCols = Array.from(
-        { length: 12 },
-        (_, index) =>
-            headers.indexOf(`v${index + 2}musicvocaltype`),
-    )
-
+    const vocalTypeCols = Array.from({length:12},(_,index) => headers.indexOf(`v${index+2}musicvocaltype`))
     const cols = resolveOfficialColumns(headers)
-        const judgmentCols = Object.fromEntries(
-        OFFICIAL_DIFFS.map(diff => [
-            diff,
-            compactHeaders.indexOf(diff + 'judgment'),
-        ]),
-    ) as Record<OfficialDiff, number>
+
+    const judgmentCols = Object.fromEntries(OFFICIAL_DIFFS.map(diff => [
+        diff,
+        compactHeaders.indexOf(diff + 'judgment'),
+    ])) as Record<OfficialDiff,number>
+
     const rules = RANKED_TIERS[tier]
     const pool: SheetChart[] = []
 
     for (let rowIdx = headerIndex + 1; rowIdx < values.length; rowIdx++) {
         const cells = values[rowIdx]!
+        const rawId = idCol >= 0 ? normalizeId(cells[idCol]) : ''
+        const rowId = rawId || String(rowIdx)
+        const metadataId = rawId ? canonicalMusicId(rawId) : ''
 
-        const musicVocalIds = musicVocalIdsCol >= 0
-            ? parseMusicVocalIds(
-                normalizeId(cells[musicVocalIdsCol]),
-            )
-            : []
-
-        const sekaiVocalVersionIndex = vocalTypeCols.findIndex(
-            col => col >= 0 &&
-                normalizeId(cells[col])
-                    .toLowerCase()
-                    .includes('sekai'),
-        )
-
-        const sekaiVocalVersion =
-            sekaiVocalVersionIndex >= 0
-                ? sekaiVocalVersionIndex + 2
-                : undefined
-
-        const rowId =
-            idCol >= 0 && normalizeId(cells[idCol])
-                ? normalizeId(cells[idCol])
-                : String(rowIdx)
+        let vocalMetadata: {
+            musicVocalIds: number[]
+            sekaiVocalVersion?: number
+        } | undefined
 
         for (const diff of OFFICIAL_DIFFS) {
-            const { levelCol, linkCol } = cols[diff]
-
+            const {levelCol,linkCol} = cols[diff]
             if (levelCol < 0 || linkCol < 0) continue
 
-            const level = Number(
-                normalizeId(cells[levelCol]),
-            )
+            const level = Number(normalizeId(cells[levelCol]))
+            if (!Number.isFinite(level)) continue
 
-            const link = stripTrailingSlash(
-                normalizeId(cells[linkCol]),
-            )
+            const range = diff === 'ap' ? rules.append : rules.main
+            if (!inRange(level,range)) continue
 
-            if (
-                !Number.isFinite(level) ||
-                !link ||
-                link === '-'
-            ) continue
+            const link = stripTrailingSlash(normalizeId(cells[linkCol]))
+            if (!link || link === '-') continue
 
-            const fits = diff === 'ap'
-                ? inRange(level, rules.append)
-                : inRange(level, rules.main)
-
-            if (!fits) continue
-
-            const chart = chartFromUrl(
-                `${rowId}-${diff}`,
-                link,
-            )
-
+            const chart = chartFromUrl(`${rowId}-${diff}`,link)
             if (!chart) continue
 
-            const metadataId = idCol >= 0
-                ? canonicalMusicId(cells[idCol] ?? '')
-                : ''
+            if (!vocalMetadata) {
+                const musicVocalIds = musicVocalIdsCol >= 0
+                    ? parseMusicVocalIds(normalizeId(cells[musicVocalIdsCol]))
+                    : []
 
-                        const info = constants[metadataId + ':' + diff]
+                const sekaiVocalVersionIndex = vocalTypeCols.findIndex(col =>
+                    col >= 0 && normalizeId(cells[col]).toLowerCase().includes('sekai')
+                )
+
+                const sekaiVocalVersion = sekaiVocalVersionIndex >= 0
+                    ? sekaiVocalVersionIndex + 2
+                    : undefined
+
+                vocalMetadata = {
+                    musicVocalIds,
+                    ...(sekaiVocalVersion ? {sekaiVocalVersion} : {}),
+                }
+            }
+
+            const info = constants[metadataId + ':' + diff]
             const judgment = judgmentCols[diff] >= 0
                 ? normalizeId(cells[judgmentCols[diff]])
                 : ''
 
             const noteCol = noteCols[diff]
-
             const sheetNotes = noteCol >= 0
                 ? Number(normalizeId(cells[noteCol]))
                 : NaN
 
-            const noteCount = info?.noteCount ??
-                (
-                    Number.isSafeInteger(sheetNotes) &&
-                    sheetNotes > 0
-                        ? sheetNotes
-                        : undefined
-                )
+            const noteCount = info?.noteCount ?? (
+                Number.isSafeInteger(sheetNotes) && sheetNotes > 0
+                    ? sheetNotes
+                    : undefined
+            )
+
+            const judgmentValue = judgmentConstant(level,judgment)
 
             pool.push({
                 ...chart,
                 playLevel: level,
-                                constant: judgmentConstant(level, judgment) ?? info?.constant ?? level,
-
-                constantSource:
-                    judgmentConstant(level, judgment) !== null
-                        ? 'judgment'
-                        : info?.constant !== undefined
-                            ? '39s'
-                            : 'rating',
-
+                constant: judgmentValue ?? info?.constant ?? level,
+                constantSource: judgmentValue !== null
+                    ? 'judgment'
+                    : info?.constant !== undefined
+                        ? '39s'
+                        : 'rating',
                 judgment: judgment || null,
                 difficulty: OFFICIAL_DIFF_NAMES[diff],
                 noteCount,
-                musicVocalIds,
-
-                ...(sekaiVocalVersion
-                    ? { sekaiVocalVersion }
+                musicVocalIds: vocalMetadata.musicVocalIds,
+                ...(vocalMetadata.sekaiVocalVersion
+                    ? {sekaiVocalVersion: vocalMetadata.sekaiVocalVersion}
                     : {}),
             })
         }
@@ -1881,6 +1837,7 @@ export type RefreshSummary = {
 
 
 export type RefreshTask =
+    | { type: 'prepare' }
     | { type: 'custom' }
     | { type: 'official'; tier: RankedTier }
 
