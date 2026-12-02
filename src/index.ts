@@ -23,7 +23,7 @@ export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
-import { seasonById } from './ranking.ts'
+import { isRegistered, seasonById } from './ranking.ts'
 
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
