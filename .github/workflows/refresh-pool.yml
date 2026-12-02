@@ -82,7 +82,6 @@ jobs:
           }
 
           call_refresh custom
-          call_refresh prepare
 
           call_refresh official master
           call_refresh official diamond
