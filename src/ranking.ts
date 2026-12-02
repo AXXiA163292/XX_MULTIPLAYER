@@ -19,7 +19,7 @@ export const RANKING_SETTINGS = {
     pageSize: 20,
 } as const
 
-export type ConstantSource = '39s' | 'custom' | 'rating'
+export type ConstantSource = '39s' | 'custom' | 'rating' | 'judgment'
 
 export type Season = {
     id: string
