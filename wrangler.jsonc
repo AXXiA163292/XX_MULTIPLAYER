@@ -67,8 +67,5 @@
       "binding": "SONOLUS_ASSETS_BUCKET",
       "bucket_name": "sonolus-assets"
     }
-  ],
-  "triggers": {
-    "crons": ["0 */3 * * *"]
-  }
+  ]
 }
