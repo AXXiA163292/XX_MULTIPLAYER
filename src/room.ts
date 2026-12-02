@@ -5,6 +5,7 @@ import {
     MAX_ROOM_LIFESPAN_MS,
     RESERVED_ROOM_TTL_MS,
     SCORING_MODES,
+    TOURNAMENT_EMPTY_ROOM_TTL_MS,
     TOURNAMENT_HOST_HANDLE,
 } from './config.ts'
 import {
