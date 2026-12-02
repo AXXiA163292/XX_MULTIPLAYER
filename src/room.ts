@@ -2452,14 +2452,21 @@ export class Room extends DurableObject<Env> {
             }
 
             const receipt = state.rankingLast
-            const viewer = presentMembers.find(m => m.id === viewerId)
-            const rank = viewerId && receipt ? receipt.players[viewerId] : undefined
-            if (this.rankingEnabled() && viewer && isRegistered(viewer.handle) && rank && rank.handle === viewer.handle && receipt?.season.id === seasonAt().id) {
-                const delta = rank.delta > 0 ? '+' + rank.delta : String(rank.delta)
-                const battle = rank.outcome === 'win' ? ' · WIN ×2' : rank.outcome === 'loss' ? ' · LOSS' : rank.outcome === 'draw' ? ' · DRAW' : ''
-                output.unshift({ title: '!NDEX · ' + receipt.season.label,
-                    scores: [{ userId: viewer.id, value: rank.index + ' (' + delta + ') · ' + (rank.completed ? rank.pp.toFixed(1) + 'pp' : 'DNF') + battle }] })
+if (this.rankingEnabled() && receipt?.season.id === seasonAt().id) {
+    const scores = Object.entries(receipt.players)
+        .filter(([, rank]) => isRegistered(rank.handle))
+        .map(([userId, rank]) => {
+            const delta = rank.delta > 0 ? '+' + rank.delta : String(rank.delta)
+            const battle = rank.outcome === 'win' ? ' · WIN ×2' : rank.outcome === 'loss' ? ' · LOSS' : rank.outcome === 'draw' ? ' · DRAW' : ''
+            return {
+                userId,
+                value: rank.index + ' (' + delta + ') · ' + (rank.completed ? rank.pp.toFixed(1) + 'pp' : 'DNF') + battle,
             }
+        })
+    if (scores.length) {
+        output.unshift({ title: '!NDEX · ' + receipt.season.label, scores })
+    }
+}
             return output
         } catch (error) {
             console.error('[Room] Failed building scoreboard sections:', error)
