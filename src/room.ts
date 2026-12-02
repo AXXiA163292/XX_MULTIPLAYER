@@ -1905,6 +1905,25 @@ export class Room extends DurableObject<Env> {
             })
             this.diag('status-selecting-from-preparing')
         } else if (current === 'preparing' && next === 'playing') {
+                const activeMembers = state.members.filter(
+        member => this.socketsOf(member.id).length > 0,
+    )
+    const allSkipped = activeMembers.length > 0 &&
+        activeMembers.every(member => state.statuses[member.id] === 'skipped')
+
+    if (state.settings.type === 'rankedRoom' && allSkipped) {
+        state.status = 'selecting'
+        waitAll()
+
+        this.sendAll({
+            type: 'updateStatus',
+            status: 'selecting',
+        })
+
+        this.diag('ranked-song-skipped')
+        await this.changeStatus(uid, 'preparing')
+        return
+    }
             const readyMembers = state.members.filter(
                 (member) =>
                     this.socketsOf(member.id).length > 0 &&
