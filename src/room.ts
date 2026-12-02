@@ -1662,10 +1662,10 @@ export class Room extends DurableObject<Env> {
             }
 
             case 'updateUserStatus': {
-                const wanted = cmd.status as UserStatus
-                const allowed: UserStatus[] = isHost
-                    ? ['waiting', 'ready', 'skipped']
-                    : ['waiting', 'ready']
+    const wanted = cmd.status as UserStatus
+    const allowed: UserStatus[] = isHost || state.settings.type === 'rankedRoom'
+        ? ['waiting', 'ready', 'skipped']
+        : ['waiting', 'ready']
 
                 if (
                     state.status !== 'preparing' ||
