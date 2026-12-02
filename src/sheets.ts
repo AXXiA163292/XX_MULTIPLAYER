@@ -1641,6 +1641,7 @@ function officialRankedPoolFromSheet(
                             ? '39s'
                             : 'rating',
 
+                judgment: judgment || null,
                 difficulty: OFFICIAL_DIFF_NAMES[diff],
                 noteCount,
                 musicVocalIds,
