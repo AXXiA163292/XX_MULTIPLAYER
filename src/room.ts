@@ -1969,10 +1969,26 @@ export class Room extends DurableObject<Env> {
                 ultimate ? state.poolCharts : [],
             )
 
-            state.settings.roundMode = kind
-            state.status = 'playing'
-            state.results = {}
-            state.round = {
+                        const skippedMembers = state.members.filter(
+                (member) =>
+                    this.socketsOf(member.id).length > 0 &&
+                    state.statuses[member.id] === 'skipped',
+            )
+
+            for (const member of skippedMembers) {
+                state.results[member.id] = {
+                    grade: 'fail',
+                    disqualified: true,
+                    arcadeScore: 0,
+                    accuracyScore: 0,
+                    combo: 0,
+                    perfect: 0,
+                    great: 0,
+                    good: 0,
+                    miss: 0,
+                    totalCount: 0,
+                }
+            }
                 state: crypto.randomUUID(),
                 seed: Math.random(),
                 kind,
@@ -1983,10 +1999,9 @@ export class Room extends DurableObject<Env> {
                 } : {}),
             }
 
-            this.sendAll({
-                type: 'updateStatus',
-                status: 'playing',
-            })
+                        for (const member of skippedMembers) {
+                this.sendResult(member.id, state.results[member.id]!)
+            }
 
             const start = {
                 type: 'startRound',
