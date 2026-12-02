@@ -1326,7 +1326,6 @@ export class Room extends DurableObject<Env> {
         await this.scheduleNextAlarm()
     }
 
-    async webSocketClose(ws: WebSocket): Promise<void> {
         async webSocketClose(
         ws: WebSocket,
         code?: number,
