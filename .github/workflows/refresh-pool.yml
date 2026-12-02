@@ -30,31 +30,59 @@ jobs:
 
           test -n "$RANKING_ADMIN_KEY"
 
+          FAILED=0
+          FAILED_PARTS=()
+
           call_refresh() {
             local part="$1"
             local tier="${2:-}"
             local url="$WORKER_URL/refresh?part=$part"
+            local label="$part ${tier:-}"
+            local response=""
 
             if [ -n "$tier" ]; then
               url="$url&tier=$tier"
             fi
 
-            echo "Refreshing $part ${tier:-}"
+            echo ""
+            echo "========================================"
+            echo "Refreshing $label"
+            echo "========================================"
 
-            local response
-            response=$(curl --fail-with-body --silent --show-error \
+            if ! response=$(curl \
+              --fail-with-body \
+              --silent \
+              --show-error \
+              --retry 3 \
+              --retry-all-errors \
+              --retry-delay 10 \
+              --max-time 120 \
               -H "Authorization: Bearer $RANKING_ADMIN_KEY" \
-              "$url")
+              "$url"); then
+
+              echo "$response"
+              echo "FAILED: $label"
+
+              FAILED=1
+              FAILED_PARTS+=("$label")
+              return 0
+            fi
 
             echo "$response"
 
             if ! printf '%s' "$response" | jq -e '.ok == true' >/dev/null; then
-              echo "Refresh failed: $part ${tier:-}"
-              return 1
+              echo "FAILED: $label"
+
+              FAILED=1
+              FAILED_PARTS+=("$label")
+              return 0
             fi
+
+            echo "SUCCESS: $label"
           }
 
           call_refresh custom
+          call_refresh prepare
 
           call_refresh official master
           call_refresh official diamond
@@ -66,4 +94,18 @@ jobs:
 
           call_refresh lobby
 
-          echo "All ranked assets refreshed successfully."
+          echo ""
+          echo "========================================"
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo "RANKED POOL REFRESH COMPLETED WITH ERRORS"
+            echo ""
+
+            for item in "${FAILED_PARTS[@]}"; do
+              echo "- $item"
+            done
+
+            exit 1
+          fi
+
+          echo "ALL RANKED ASSETS REFRESHED SUCCESSFULLY"
