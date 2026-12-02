@@ -56,7 +56,7 @@ export type PPInput = {
     combo: number
     difficulty?: string
     speed?: number
-    constantSource?: '39s' | 'custom' | 'rating'
+    constantSource?: '39s' | 'custom' | 'rating' | 'judgment'
 }
 
 export type PPResult = {
