@@ -1711,7 +1711,9 @@ export class Room extends DurableObject<Env> {
                         (member) => state.statuses[member.id] === 'skipped',
                     )
 
-                                if (allSkipped) {
+                                                if (allSkipped) {
+                    const previousLevel = state.level
+
                     state.status = 'selecting'
                     state.level = null
                     state.levelInfo = null
@@ -1721,10 +1723,58 @@ export class Room extends DurableObject<Env> {
                         state.statuses[member.id] = 'waiting'
                     }
 
+                    let nextPick: SheetChart | null = null
+
+                    try {
+                        nextPick = await pickRankedLevel(
+                            state.settings.tier as RankedTier,
+                            state.settings.customSongs,
+                            state.settings.vocalType ?? 'virtualSinger',
+                            this.env,
+                            previousLevel ?? undefined,
+                        )
+                    } catch (error) {
+                        console.error('Could not pick the next ranked level after skipping:', error)
+                    }
+
+                    if (nextPick) {
+                        state.level = {
+                            address: nextPick.address,
+                            name: nextPick.name,
+                        }
+
+                        const info = await fetchLevelInfo(
+                            state.level,
+                            nextPick.constant ?? nextPick.playLevel,
+                        )
+
+                        state.levelInfo = {
+                            title: info?.title ?? nextPick.name,
+                            firstTag: nextPick.difficulty ?? info?.firstTag ?? '',
+                            rating: nextPick.playLevel ?? info?.rating ?? null,
+                            constant: nextPick.constant ?? nextPick.playLevel ?? info?.constant ?? null,
+                            constantSource: nextPick.constantSource ?? 'rating',
+                            noteCount: nextPick.noteCount ?? info?.noteCount ?? null,
+                            difficulty: nextPick.difficulty ?? info?.difficulty ?? '',
+                            coverUrl: info?.coverUrl ?? null,
+                        }
+
+                        this.sendAll({
+                            type: 'updateLevel',
+                            level: state.level,
+                        })
+                    }
+
+                    this.sendAll({
+                        type: 'updateStatus',
+                        status: 'selecting',
+                    })
+
                     for (const member of activeMembers) {
                         this.resync(member.id)
                     }
 
+                    await this.save()
                     this.diag('all-players-skipped')
                 }
 
