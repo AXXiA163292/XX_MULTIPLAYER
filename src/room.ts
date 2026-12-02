@@ -1327,6 +1327,12 @@ export class Room extends DurableObject<Env> {
     }
 
     async webSocketClose(ws: WebSocket): Promise<void> {
+        async webSocketClose(
+        ws: WebSocket,
+        code?: number,
+        reason?: string,
+        wasClean?: boolean,
+    ): Promise<void> {
         const attachment = ws.deserializeAttachment() as { userId: string } | null
         if (!attachment) return
 
@@ -1336,12 +1342,24 @@ export class Room extends DurableObject<Env> {
             return
         }
 
-        this.diag('ws-close', { userId: attachment.userId })
+        this.diag('ws-close', {
+            userId: attachment.userId,
+            code: code ?? null,
+            reason: reason ?? '',
+            wasClean: wasClean ?? null,
+        })
+
         await this.dropMember(attachment.userId, true, true)
     }
 
-    async webSocketError(ws: WebSocket): Promise<void> {
-        this.diag('ws-error')
+    async webSocketError(ws: WebSocket, error: unknown): Promise<void> {
+        const attachment = ws.deserializeAttachment() as { userId: string } | null
+
+        this.diag('ws-error', {
+            userId: attachment?.userId ?? null,
+            error: error instanceof Error ? error.message : String(error),
+        })
+
         await this.webSocketClose(ws)
     }
 
@@ -1895,7 +1913,11 @@ export class Room extends DurableObject<Env> {
                 status: 'preparing',
             })
             this.diag('status-preparing', { level: state.level.name })
-        } else if (current === 'preparing' && next === 'selecting') {
+                } else if (current === 'preparing' && next === 'selecting') {
+            if (state.settings.type === 'rankedRoom') {
+                return this.resync(uid)
+            }
+
             state.status = 'selecting'
             waitAll()
 
