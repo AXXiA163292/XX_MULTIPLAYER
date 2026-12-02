@@ -11,6 +11,9 @@ const RANKING_CONSTANTS_TAB = 'CHART_METADATA_RAW'
 const R2_LEVEL_LIST_KEY = 'server/level-list/index.json'
 const R2_PLAYLISTS_KEY = 'server/playlists/index.json'
 const R2_CONSTANTS_KEY = 'server/constants/index.json'
+const R2_METADATA_ROWS_KEY = 'ranked-match/metadata-raw.json'
+const R2_39S_CONSTANTS_KEY = 'ranked-match/39s-constants.json'
+const REFRESH_CACHE_MS = 2 * 60 * 60 * 1000
 const rankedTierKey = (tier: RankedTier) =>
     `ranked-match/${tier.toUpperCase()}/pool.json`
 
@@ -422,6 +425,29 @@ async function writeBucketJson<T>(
             contentType: 'application/json',
         },
     })
+}
+
+async function getMetadataRows(
+    env?: Env,
+    forceRefresh = false,
+): Promise<string[][]> {
+    if (!forceRefresh) {
+        const cached = await readBucketJson<string[][]>(
+            env,
+            R2_METADATA_ROWS_KEY,
+            REFRESH_CACHE_MS,
+        )
+
+        if (cached) return cached
+    }
+
+    const rows = await fetchSheet(CUSTOM_SHEET_ID, METADATA_TAB)
+
+    if (env) {
+        await writeBucketJson(env, R2_METADATA_ROWS_KEY, rows)
+    }
+
+    return rows
 }
 
 function buildCustomLevels(rows: Row[]): SheetChart[] {
@@ -1360,38 +1386,48 @@ function judgmentConstant(level: number, judgment: string): number | null {
 async function get39sConstants(
     metaRows: string[][],
     env?: Env,
+    forceRefresh = false,
 ): Promise<Chart39sMap> {
+    if (!forceRefresh) {
+        const cached = await readBucketJson<Chart39sMap>(
+            env,
+            R2_39S_CONSTANTS_KEY,
+            REFRESH_CACHE_MS,
+        )
+
+        if (cached) return cached
+    }
+
     const base = parse39sConstants(metaRows)
 
-    if (!env?.RANKING_CONSTANTS_SHEET_ID) {
-        return base
-    }
+    if (env?.RANKING_CONSTANTS_SHEET_ID) {
+        try {
+            const extra = parse39sConstants(
+                await fetchSheet(
+                    env.RANKING_CONSTANTS_SHEET_ID,
+                    RANKING_CONSTANTS_TAB,
+                ),
+            )
 
-    try {
-        const extra = parse39sConstants(
-            await fetchSheet(
-                env.RANKING_CONSTANTS_SHEET_ID,
-                RANKING_CONSTANTS_TAB,
-            ),
-        )
-
-        for (const [key, entry] of Object.entries(extra)) {
-            base[key] = {
-                ...base[key],
-                ...entry,
+            for (const [key, entry] of Object.entries(extra)) {
+                base[key] = {
+                    ...base[key],
+                    ...entry,
+                }
             }
+        } catch (error) {
+            console.warn(
+                '[Ranking] Separate constants tab unavailable; using METADATA_RAW:',
+                error,
+            )
         }
-
-        return base
-
-    } catch (error) {
-        console.warn(
-            '[Ranking] Separate constants tab unavailable; using METADATA_RAW:',
-            error,
-        )
-
-        return base
     }
+
+    if (env) {
+        await writeBucketJson(env, R2_39S_CONSTANTS_KEY, base)
+    }
+
+    return base
 }
 
 function inRange(
@@ -1754,13 +1790,8 @@ async function getRankedTierOfficialPool(
         )
     ) return cached
 
-    const metaRows = await fetchSheet(
-        CUSTOM_SHEET_ID,
-        METADATA_TAB,
-    )
-
+        const metaRows = await getMetadataRows(env)
     const constants = await get39sConstants(metaRows, env)
-
     const charts = officialRankedPoolFromSheet(
         metaRows,
         tier,
@@ -1868,6 +1899,20 @@ export async function refreshDailyAssets(
         errors: [],
     }
 
+        if (task.type === 'prepare') {
+        try {
+            const metaRows = await getMetadataRows(env, true)
+            await get39sConstants(metaRows, env, true)
+            console.log('[Refresh] Metadata and constants caches prepared.')
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error)
+            console.error('[Refresh] Preparation failed:', msg)
+            summary.errors.push(`prepare: ${msg}`)
+        }
+
+        return summary
+        }
+
     if (task.type === 'custom') {
         try {
             const rows = await customRows()
@@ -1897,7 +1942,7 @@ export async function refreshDailyAssets(
     }
 
     try {
-        const metaRows = await fetchSheet(CUSTOM_SHEET_ID, METADATA_TAB)
+                const metaRows = await getMetadataRows(env)
         const constants = await get39sConstants(metaRows, env)
 
         const charts = officialRankedPoolFromSheet(
