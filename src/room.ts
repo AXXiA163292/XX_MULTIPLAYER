@@ -2551,7 +2551,7 @@ if (!hasRegisteredRankedPlayer) {
             const receipt = state.rankingLast
 if (this.rankingEnabled() && receipt?.season.id === seasonAt().id) {
     const scores = Object.entries(receipt.players)
-        .filter(([, rank]) => isRegistered(rank.handle))
+                .filter(([userId, rank]) => present.has(userId) && isRegistered(rank.handle))
         .map(([userId, rank]) => {
             const delta = rank.delta > 0 ? '+' + rank.delta : String(rank.delta)
             const battle = rank.outcome === 'win' ? ' · WIN' : rank.outcome === 'loss' ? ' · LOSS' : rank.outcome === 'draw' ? ' · DRAW' : ''
