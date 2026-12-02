@@ -455,9 +455,9 @@ export class Ranking extends DurableObject<Env> {
 
         const rows = sql.exec(
             `SELECT
-                handle,name,title,difficulty,
-                rating,pp,grade,tier,played_at,won
-            FROM performances
+    handle,name,title,difficulty,
+    rating,pp,grade,tier,played_at,won,source
+FROM performances
             WHERE ${where}
             ORDER BY pp DESC,played_at ASC,id ASC
             LIMIT ? OFFSET ?`,
@@ -478,18 +478,19 @@ export class Ranking extends DurableObject<Env> {
             ),
             total,
             performances: rows.map((r, i) => ({
-                rank: offset + i + 1,
-                handle: String(r.handle),
-                name: String(r.name),
-                title: String(r.title),
-                difficulty: String(r.difficulty),
-                rating: Number(r.rating),
-                pp: Number(r.pp),
-                grade: String(r.grade),
-                tier: String(r.tier),
-                playedAt: Number(r.played_at),
-                won: Boolean(r.won),
-            })),
+    rank: offset + i + 1,
+    handle: String(r.handle),
+    name: String(r.name),
+    title: String(r.title),
+    difficulty: String(r.difficulty),
+    rating: Number(r.rating),
+    appendApplied: String(r.difficulty).toUpperCase() === 'APPEND' && String(r.source) !== '39s',
+    pp: Number(r.pp),
+    grade: String(r.grade),
+    tier: String(r.tier),
+    playedAt: Number(r.played_at),
+    won: Boolean(r.won),
+})),
         }
     }
 
