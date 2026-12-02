@@ -4,7 +4,7 @@ import type { GameplayResult } from './types.ts'
 
 export const REGISTERED_USERS = [
     '163292',
-    '',
+    '409518',
     '663833',
     '570154',
     '283420',
