@@ -242,12 +242,8 @@ export class Ranking extends DurableObject<Env> {
                         )
                         : oldScores
 
-                    const weighted = weightedPP(scores)
-
-                    const index = Math.trunc(
-                        weighted /
-                        RANKING_SETTINGS.divisor,
-                    )
+                                        const weighted = weightedPP(scores)
+                    const index = Math.trunc(weighted)
 
                     const plays =
                         Number(old?.plays ?? 0) + 1
