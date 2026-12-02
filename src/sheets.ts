@@ -1848,12 +1848,16 @@ export type RefreshSummary = {
     errors: string[]
 }
 
+
+export type RefreshTask =
+    | { type: 'custom' }
+    | { type: 'official'; tier: RankedTier }
+
 export async function refreshDailyAssets(
     env: Env,
+    task: RefreshTask,
 ): Promise<RefreshSummary> {
-    console.log(
-        '[Refresh] Starting R2 refresh on SONOLUS_ASSETS_BUCKET...',
-    )
+    console.log(`[Refresh] Starting ${task.type} refresh...`)
 
     const summary: RefreshSummary = {
         levels: null,
@@ -1864,102 +1868,55 @@ export async function refreshDailyAssets(
         errors: [],
     }
 
-    try {
-        const rows = await customRows()
+    if (task.type === 'custom') {
+        try {
+            const rows = await customRows()
 
-        const customCharts = buildCustomLevels(rows)
+            const customCharts = buildCustomLevels(rows)
+            await writeBucketJson(env, R2_LEVEL_LIST_KEY, customCharts)
+            summary.levels = customCharts.length
 
-        await writeBucketJson(
-            env,
-            R2_LEVEL_LIST_KEY,
-            customCharts,
-        )
+            const playlists = buildPlaylists(rows)
+            await writeBucketJson(env, R2_PLAYLISTS_KEY, playlists)
+            summary.playlists = playlists.length
 
-        summary.levels = customCharts.length
+            const constantsMap = buildConstantsMap(rows)
+            await writeBucketJson(env, R2_CONSTANTS_KEY, constantsMap)
+            summary.constants = Object.keys(constantsMap).length
 
-        const playlists = buildPlaylists(rows)
+            const allCustomRanked = buildAllCustomRanked(rows)
+            await writeBucketJson(env, R2_RANKED_CUSTOM_KEY, allCustomRanked)
+            summary.rankedCustom = allCustomRanked.length
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error)
+            console.error('[Refresh] Failed custom tab step:', msg)
+            summary.errors.push(`custom: ${msg}`)
+        }
 
-        await writeBucketJson(
-            env,
-            R2_PLAYLISTS_KEY,
-            playlists,
-        )
-
-        summary.playlists = playlists.length
-
-        const constantsMap = buildConstantsMap(rows)
-
-        await writeBucketJson(
-            env,
-            R2_CONSTANTS_KEY,
-            constantsMap,
-        )
-
-        summary.constants =
-            Object.keys(constantsMap).length
-
-        const allCustomRanked =
-            buildAllCustomRanked(rows)
-
-        await writeBucketJson(
-            env,
-            R2_RANKED_CUSTOM_KEY,
-            allCustomRanked,
-        )
-
-        summary.rankedCustom = allCustomRanked.length
-
-    } catch (error) {
-        const msg = error instanceof Error
-            ? error.message
-            : String(error)
-
-        console.error(
-            '[Refresh] Failed custom tab step:',
-            msg,
-        )
-
-        summary.errors.push(`custom: ${msg}`)
+        return summary
     }
 
     try {
-        const metaRows = await fetchSheet(
-            CUSTOM_SHEET_ID,
-            METADATA_TAB,
+        const metaRows = await fetchSheet(CUSTOM_SHEET_ID, METADATA_TAB)
+        const constants = await get39sConstants(metaRows, env)
+
+        const charts = officialRankedPoolFromSheet(
+            metaRows,
+            task.tier,
+            constants,
         )
 
-        const constants =
-            await get39sConstants(metaRows, env)
+        await writeBucketJson(
+            env,
+            rankedTierKey(task.tier),
+            charts,
+        )
 
-        for (const tier of
-            Object.keys(RANKED_TIERS) as RankedTier[]
-        ) {
-            const charts = officialRankedPoolFromSheet(
-                metaRows,
-                tier,
-                constants,
-            )
-
-            await writeBucketJson(
-                env,
-                rankedTierKey(tier),
-                charts,
-            )
-
-            summary.rankedTiers[tier] = charts.length
-        }
-
+        summary.rankedTiers[task.tier] = charts.length
     } catch (error) {
-        const msg = error instanceof Error
-            ? error.message
-            : String(error)
-
-        console.error(
-            '[Refresh] Failed METADATA_RAW step:',
-            msg,
-        )
-
-        summary.errors.push(`metadata: ${msg}`)
+        const msg = error instanceof Error ? error.message : String(error)
+        console.error(`[Refresh] Failed ${task.tier} pool refresh:`, msg)
+        summary.errors.push(`${task.tier}: ${msg}`)
     }
 
     return summary
