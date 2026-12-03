@@ -6,13 +6,11 @@ const CUSTOM_SHEET_ID = '1Fpp_sJbGjuKxUAcWhZOM1YqHJJrUHTWE56lO4dthhak'
 const INDEX_SHEET_ID = '1mBDbWoTsZlg-tgdnX7DBCSX1bx6EdEFIaKW6Gb4SkC8'
 const INDEX_SHEET_TAB = 'index'
 const METADATA_TAB = 'METADATA_RAW'
-const RANKING_CONSTANTS_TAB = 'CHART_METADATA_RAW'
 
 const R2_LEVEL_LIST_KEY = 'server/level-list/index.json'
 const R2_PLAYLISTS_KEY = 'server/playlists/index.json'
 const R2_CONSTANTS_KEY = 'server/constants/index.json'
 const R2_METADATA_ROWS_KEY = 'ranked-match/metadata-raw.json'
-const R2_39S_CONSTANTS_KEY = 'ranked-match/39s-constants.json'
 const REFRESH_CACHE_MS = 2 * 60 * 60 * 1000
 const rankedTierKey = (tier: RankedTier) =>
     `ranked-match/${tier.toUpperCase()}/pool.json`
@@ -427,6 +425,38 @@ async function writeBucketJson<T>(
     })
 }
 
+function projectMetadataRows(rows: string[][]): string[][] {
+    const headerIndex = rows.findIndex(row =>
+        row.some(cell => rankingCompactHeader(cell) === 'id') &&
+        row.some(cell => rankingCompactHeader(cell) === 'musicvocalids'),
+    )
+
+    if (headerIndex < 0) throw new Error('METADATA_RAW header not found.')
+
+    const headers = rows[headerIndex]!
+    const keys = headers.map(rankingCompactHeader)
+
+    const required = new Set([
+        'id',
+        'musicvocalids',
+        ...Array.from({length: 12}, (_, i) => `v${i + 2}musicvocaltype`),
+        ...OFFICIAL_DIFFS.flatMap(diff => [
+            `${diff}playlevel`,
+            `${diff}levellinksbuga`,
+            `${diff}totalnotecount`,
+            `${diff}judgment`,
+            `${diff}judgmenten`,
+            `${diff}constant`,
+        ]),
+    ])
+
+    const selected = keys
+        .map((key, index) => required.has(key) ? index : -1)
+        .filter(index => index >= 0)
+
+    return rows.map(row => selected.map(index => row[index] ?? ''))
+}
+
 async function getMetadataRows(
     env?: Env,
     forceRefresh = false,
@@ -441,7 +471,9 @@ async function getMetadataRows(
         if (cached) return cached
     }
 
-    const rows = await fetchSheet(CUSTOM_SHEET_ID, METADATA_TAB)
+    const rows = projectMetadataRows(
+        await fetchSheet(CUSTOM_SHEET_ID, METADATA_TAB),
+    )
 
     if (env) {
         await writeBucketJson(env, R2_METADATA_ROWS_KEY, rows)
