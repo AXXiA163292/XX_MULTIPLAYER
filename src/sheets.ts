@@ -1,4 +1,3 @@
-
 import type { CustomSongsMode, RankedVocalType } from './forms.ts'
 import type { Env, LevelItem } from './types.ts'
 
@@ -1965,7 +1964,7 @@ export async function refreshDailyAssets(
 
         if (task.type === 'prepare') {
     try {
-        await getMetadataRows(env, true)
+        await getMetadataRows(env)
         console.log('[Refresh] Compact metadata cache prepared.')
     } catch (error) {
         const msg = error instanceof Error ? error.message : String(error)
