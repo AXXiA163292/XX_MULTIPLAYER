@@ -494,6 +494,117 @@ FROM performances
         }
     }
 
+    async bestPerformances(
+    handle: string,
+    seasonId?: string,
+) {
+    const season = seasonId
+        ? seasonById(seasonId)
+        : seasonAt()
+
+    if (!season) {
+        throw new Error('Invalid season')
+    }
+
+    const generation = this.generation(season.id).generation
+    const sql = this.ctx.storage.sql
+
+    const player = sql.exec(
+        `SELECT handle,name,weighted,idx,wins,scores
+        FROM players
+        WHERE season=? AND generation=? AND handle=?`,
+        season.id,
+        generation,
+        handle,
+    ).toArray()[0]
+
+    if (!player) return null
+
+    const ahead = Number(sql.exec(
+        `SELECT COUNT(*) AS n
+        FROM players
+        WHERE season=? AND generation=?
+        AND (
+            idx>?
+            OR (idx=? AND weighted>?)
+            OR (idx=? AND weighted=? AND wins>?)
+            OR (idx=? AND weighted=? AND wins=? AND handle<?)
+        )`,
+        season.id,
+        generation,
+        Number(player.idx),
+        Number(player.idx),
+        Number(player.weighted),
+        Number(player.idx),
+        Number(player.weighted),
+        Number(player.wins),
+        Number(player.idx),
+        Number(player.weighted),
+        Number(player.wins),
+        handle,
+    ).toArray()[0]?.n ?? 0)
+
+    const scores = JSON.parse(String(player.scores)) as number[]
+
+    const rows = sql.exec(
+        `SELECT title,difficulty,rating,pp,grade,source,played_at
+        FROM performances
+        WHERE season=? AND generation=? AND handle=?
+        ORDER BY pp DESC,played_at ASC,id ASC`,
+        season.id,
+        generation,
+        handle,
+    ).toArray()
+
+    const used = new Set<number>()
+    const performances = []
+
+    for (const score of scores.slice(0, 39)) {
+        const value = Number(score)
+
+        let rowIndex = rows.findIndex((row, index) =>
+            !used.has(index) &&
+            Math.abs(Number(row.pp) - value) < 1e-8,
+        )
+
+        if (rowIndex < 0) {
+            rowIndex = rows.findIndex(row =>
+                Math.abs(Number(row.pp) - value) < 1e-8,
+            )
+        }
+
+        if (rowIndex < 0) continue
+
+        used.add(rowIndex)
+
+        const row = rows[rowIndex]!
+
+        performances.push({
+            rank: performances.length + 1,
+            pp: value,
+            title: String(row.title),
+            difficulty: String(row.difficulty),
+            rating: Number(row.rating),
+            appendApplied:
+                String(row.difficulty).toUpperCase() === 'APPEND' &&
+                String(row.source) !== '39s',
+            grade: String(row.grade),
+            playedAt: Number(row.played_at),
+        })
+    }
+
+    return {
+        season,
+        generation,
+        handle: String(player.handle),
+        name: String(player.name),
+        rank: ahead + 1,
+        index: Number(player.idx),
+        totalPP: Number(player.weighted),
+        performances,
+    }
+    }
+
     async resetCurrentSeason() {
         const season = seasonAt()
 
