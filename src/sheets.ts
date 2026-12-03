@@ -47,12 +47,12 @@ export type RankedCustomChart = SheetChart & {
     playLevel: number
     isAppend: boolean
 }
-
 export type SheetChart = {
     id: string
     url: string
     address: string
     name: string
+    displayTitle?: string
     playLevel?: number
     constant?: number
     constantSource?: '39s' | 'custom' | 'rating' | 'judgment'
@@ -61,7 +61,7 @@ export type SheetChart = {
     noteCount?: number
     musicVocalIds?: number[]
     sekaiVocalVersion?: number
-    metadataVersion?: 2
+    metadataVersion?: 3
 }
 
 export type EditionData = {
@@ -437,18 +437,19 @@ function projectMetadataRows(rows: string[][]): string[][] {
     const keys = headers.map(rankingCompactHeader)
 
     const required = new Set([
-        'id',
-        'musicvocalids',
-        ...Array.from({length: 12}, (_, i) => `v${i + 2}musicvocaltype`),
-        ...OFFICIAL_DIFFS.flatMap(diff => [
-            `${diff}playlevel`,
-            `${diff}levellinksbuga`,
-            `${diff}totalnotecount`,
-            `${diff}judgment`,
-            `${diff}judgmenten`,
-            `${diff}constant`,
-        ]),
-    ])
+    'id',
+    'displaytitle',
+    'musicvocalids',
+    ...Array.from({length: 12}, (_, i) => `v${i + 2}musicvocaltype`),
+    ...OFFICIAL_DIFFS.flatMap(diff => [
+        `${diff}playlevel`,
+        `${diff}levellinksbuga`,
+        `${diff}totalnotecount`,
+        `${diff}judgment`,
+        `${diff}judgmenten`,
+        `${diff}constant`,
+    ]),
+])
 
     const selected = keys
         .map((key, index) => required.has(key) ? index : -1)
@@ -462,30 +463,35 @@ async function getMetadataRows(
     forceRefresh = false,
 ): Promise<string[][]> {
     if (!forceRefresh) {
-        const cached = await readBucketJson<string[][]>(
-            env,
-            R2_METADATA_ROWS_KEY,
-            REFRESH_CACHE_MS,
+    const cached = await readBucketJson<string[][]>(
+        env,
+        R2_METADATA_ROWS_KEY,
+        REFRESH_CACHE_MS,
+    )
+
+    if (
+        cached &&
+        cached.some(row =>
+            row.some(cell => rankingCompactHeader(cell) === 'displaytitle'),
         )
+    ) {
+        try {
+            const compact = projectMetadataRows(cached)
 
-        if (cached) {
-            try {
-                const compact = projectMetadataRows(cached)
-
-                if (compact[0]?.length !== cached[0]?.length && env) {
-                    await writeBucketJson(
-                        env,
-                        R2_METADATA_ROWS_KEY,
-                        compact,
-                    ).catch(console.warn)
-                }
-
-                return compact
-            } catch {
-                console.warn('[Ranking] Invalid cached metadata. Fetching METADATA_RAW again.')
+            if (compact[0]?.length !== cached[0]?.length && env) {
+                await writeBucketJson(
+                    env,
+                    R2_METADATA_ROWS_KEY,
+                    compact,
+                ).catch(console.warn)
             }
+
+            return compact
+        } catch {
+            console.warn('[Ranking] Invalid cached metadata. Fetching METADATA_RAW again.')
         }
     }
+}
 
     const rows = projectMetadataRows(
         await fetchSheet(CUSTOM_SHEET_ID, METADATA_TAB),
@@ -1440,7 +1446,8 @@ function officialRankedPoolFromSheet(
     const compactHeaders = headers.map(rankingCompactHeader)
 
     const idCol = compactHeaders.indexOf('id')
-    const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
+const displayTitleCol = compactHeaders.indexOf('displaytitle')
+const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
 
     const vocalTypeCols = Array.from(
         {length: 12},
@@ -1483,6 +1490,9 @@ function officialRankedPoolFromSheet(
         const cells = values[rowIdx]!
         const rawId = idCol >= 0 ? normalizeId(cells[idCol]) : ''
         const rowId = rawId || String(rowIdx)
+        const displayTitle = displayTitleCol >= 0
+    ? normalizeId(cells[displayTitleCol])
+    : ''
 
         let vocalMetadata: {
             musicVocalIds: number[]
@@ -1581,23 +1591,24 @@ function officialRankedPoolFromSheet(
                     : undefined
 
             pool.push({
-                ...chart,
-                playLevel: level,
-                constant,
-                constantSource: judgmentValue !== null
-                    ? 'judgment'
-                    : hasSheetConstant
-                        ? '39s'
-                        : 'rating',
-                judgment: judgment || null,
-                difficulty: OFFICIAL_DIFF_NAMES[diff],
-                noteCount,
-                musicVocalIds: vocalMetadata.musicVocalIds,
-                metadataVersion: 2,
-                ...(vocalMetadata.sekaiVocalVersion
-                    ? {sekaiVocalVersion: vocalMetadata.sekaiVocalVersion}
-                    : {}),
-            })
+    ...chart,
+    ...(displayTitle ? {displayTitle} : {}),
+    playLevel: level,
+    constant,
+    constantSource: judgmentValue !== null
+        ? 'judgment'
+        : hasSheetConstant
+            ? '39s'
+            : 'rating',
+    judgment: judgment || null,
+    difficulty: OFFICIAL_DIFF_NAMES[diff],
+    noteCount,
+    musicVocalIds: vocalMetadata.musicVocalIds,
+    metadataVersion: 3,
+    ...(vocalMetadata.sekaiVocalVersion
+        ? {sekaiVocalVersion: vocalMetadata.sekaiVocalVersion}
+        : {}),
+})
         }
     }
 
@@ -1693,7 +1704,7 @@ async function getRankedTierOfficialPool(
     if (
         cached &&
         cached.every(c =>
-            c.metadataVersion === 2 &&
+            c.metadataVersion === 3 &&
             Object.prototype.hasOwnProperty.call(c, 'judgment') &&
             (
                 c.constantSource === 'judgment' ||
