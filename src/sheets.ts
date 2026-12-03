@@ -62,6 +62,7 @@ export type SheetChart = {
     noteCount?: number
     musicVocalIds?: number[]
     sekaiVocalVersion?: number
+    metadataVersion?: 2
 }
 
 export type EditionData = {
@@ -468,7 +469,23 @@ async function getMetadataRows(
             REFRESH_CACHE_MS,
         )
 
-        if (cached) return cached
+        if (cached) {
+            try {
+                const compact = projectMetadataRows(cached)
+
+                if (compact[0]?.length !== cached[0]?.length && env) {
+                    await writeBucketJson(
+                        env,
+                        R2_METADATA_ROWS_KEY,
+                        compact,
+                    ).catch(console.warn)
+                }
+
+                return compact
+            } catch {
+                console.warn('[Ranking] Invalid cached metadata. Fetching METADATA_RAW again.')
+            }
+        }
     }
 
     const rows = projectMetadataRows(
@@ -481,7 +498,6 @@ async function getMetadataRows(
 
     return rows
 }
-
 function buildCustomLevels(rows: Row[]): SheetChart[] {
     return rows
         .filter(row =>
@@ -1276,13 +1292,6 @@ const OFFICIAL_DIFF_ALIASES: Record<
     ap: ['ap', 'append'],
 }
 
-type Chart39s = {
-    constant?: number
-    noteCount?: number
-}
-
-type Chart39sMap = Record<string, Chart39s>
-
 const rankingCompactHeader = (value: string) =>
     normalizeId(value)
         .toLowerCase()
@@ -1560,35 +1569,61 @@ function applyRankedVocalType(
 }
 
 
-function officialRankedPoolFromSheet(values: string[][],tier: RankedTier,constants: Chart39sMap): SheetChart[] {
-    const headerIndex = values.findIndex(row => {
-        for (const cell of row) {
-            const h = normalizeId(cell).toLowerCase()
-            if (h === 'hrlevellinksbuga' || h === 'hr' || h === 'hrplaylevel') return true
-        }
-        return false
-    })
+function officialRankedPoolFromSheet(
+    values: string[][],
+    tier: RankedTier,
+): SheetChart[] {
+    const headerIndex = values.findIndex(row =>
+        row.some(cell => rankingCompactHeader(cell) === 'id') &&
+        row.some(cell => rankingCompactHeader(cell) === 'musicvocalids'),
+    )
 
-    if (headerIndex < 0) throw new Error('METADATA_RAW header row not found.')
+    if (headerIndex < 0) {
+        throw new Error('METADATA_RAW header row not found.')
+    }
 
-    const headers = values[headerIndex]!.map(cell => normalizeId(cell).toLowerCase())
+    const headers = values[headerIndex]!.map(cell =>
+        normalizeId(cell).toLowerCase(),
+    )
+
     const compactHeaders = headers.map(rankingCompactHeader)
 
-    const idCol = ['id','musicid','songid'].map(x => compactHeaders.indexOf(x)).find(x => x >= 0) ?? -1
+    const idCol = compactHeaders.indexOf('id')
+    const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
 
-    const noteCols = Object.fromEntries(OFFICIAL_DIFFS.map(diff => [
-        diff,
-        compactHeaders.findIndex(h => h === diff + 'totalnotecount' || h === diff + 'notecount'),
-    ])) as Record<OfficialDiff,number>
+    const vocalTypeCols = Array.from(
+        {length: 12},
+        (_, index) => compactHeaders.indexOf(`v${index + 2}musicvocaltype`),
+    )
 
-    const musicVocalIdsCol = headers.indexOf('musicvocalids')
-    const vocalTypeCols = Array.from({length:12},(_,index) => headers.indexOf(`v${index+2}musicvocaltype`))
     const cols = resolveOfficialColumns(headers)
 
-    const judgmentCols = Object.fromEntries(OFFICIAL_DIFFS.map(diff => [
-        diff,
-        compactHeaders.indexOf(diff + 'judgment'),
-    ])) as Record<OfficialDiff,number>
+    const noteCols = Object.fromEntries(
+        OFFICIAL_DIFFS.map(diff => [
+            diff,
+            compactHeaders.indexOf(diff + 'totalnotecount'),
+        ]),
+    ) as Record<OfficialDiff, number>
+
+    const judgmentCols = Object.fromEntries(
+        OFFICIAL_DIFFS.map(diff => [
+            diff,
+            {
+                native: compactHeaders.indexOf(`${diff}judgment`),
+                english: compactHeaders.indexOf(`${diff}judgmenten`),
+            },
+        ]),
+    ) as Record<OfficialDiff, {
+        native: number
+        english: number
+    }>
+
+    const constantCols = Object.fromEntries(
+        OFFICIAL_DIFFS.map(diff => [
+            diff,
+            compactHeaders.indexOf(`${diff}constant`),
+        ]),
+    ) as Record<OfficialDiff, number>
 
     const rules = RANKED_TIERS[tier]
     const pool: SheetChart[] = []
@@ -1597,7 +1632,6 @@ function officialRankedPoolFromSheet(values: string[][],tier: RankedTier,constan
         const cells = values[rowIdx]!
         const rawId = idCol >= 0 ? normalizeId(cells[idCol]) : ''
         const rowId = rawId || String(rowIdx)
-        const metadataId = rawId ? canonicalMusicId(rawId) : ''
 
         let vocalMetadata: {
             musicVocalIds: number[]
@@ -1605,19 +1639,24 @@ function officialRankedPoolFromSheet(values: string[][],tier: RankedTier,constan
         } | undefined
 
         for (const diff of OFFICIAL_DIFFS) {
-            const {levelCol,linkCol} = cols[diff]
+            const {levelCol, linkCol} = cols[diff]
+
             if (levelCol < 0 || linkCol < 0) continue
 
             const level = Number(normalizeId(cells[levelCol]))
+
             if (!Number.isFinite(level)) continue
 
             const range = diff === 'ap' ? rules.append : rules.main
-            if (!inRange(level,range)) continue
+
+            if (!inRange(level, range)) continue
 
             const link = stripTrailingSlash(normalizeId(cells[linkCol]))
+
             if (!link || link === '-') continue
 
-            const chart = chartFromUrl(`${rowId}-${diff}`,link)
+            const chart = chartFromUrl(`${rowId}-${diff}`, link)
+
             if (!chart) continue
 
             if (!vocalMetadata) {
@@ -1626,7 +1665,8 @@ function officialRankedPoolFromSheet(values: string[][],tier: RankedTier,constan
                     : []
 
                 const sekaiVocalVersionIndex = vocalTypeCols.findIndex(col =>
-                    col >= 0 && normalizeId(cells[col]).toLowerCase().includes('sekai')
+                    col >= 0 &&
+                    normalizeId(cells[col]).toLowerCase().includes('sekai'),
                 )
 
                 const sekaiVocalVersion = sekaiVocalVersionIndex >= 0
@@ -1635,41 +1675,74 @@ function officialRankedPoolFromSheet(values: string[][],tier: RankedTier,constan
 
                 vocalMetadata = {
                     musicVocalIds,
-                    ...(sekaiVocalVersion ? {sekaiVocalVersion} : {}),
+                    ...(sekaiVocalVersion
+                        ? {sekaiVocalVersion}
+                        : {}),
                 }
             }
 
-            const info = constants[metadataId + ':' + diff]
-            const judgment = judgmentCols[diff] >= 0
-                ? normalizeId(cells[judgmentCols[diff]])
+            const judgmentColumns = judgmentCols[diff]
+
+            const englishJudgment = judgmentColumns.english >= 0
+                ? normalizeId(cells[judgmentColumns.english])
                 : ''
 
+            const nativeJudgment = judgmentColumns.native >= 0
+                ? normalizeId(cells[judgmentColumns.native])
+                : ''
+
+            const judgment = englishJudgment && englishJudgment !== '-'
+                ? englishJudgment
+                : nativeJudgment
+
+            const judgmentValue = judgmentConstant(level, judgment)
+
+            const constantCol = constantCols[diff]
+
+            const rawConstant = constantCol >= 0
+                ? normalizeId(cells[constantCol]).replace(',', '.')
+                : ''
+
+            const sheetConstant = rawConstant && rawConstant !== '-'
+                ? Number(rawConstant)
+                : NaN
+
+            const hasSheetConstant =
+                Number.isFinite(sheetConstant) &&
+                sheetConstant > 0 &&
+                sheetConstant <= 50
+
+            const constant = judgmentValue ?? (
+                hasSheetConstant
+                    ? sheetConstant
+                    : level
+            )
+
             const noteCol = noteCols[diff]
+
             const sheetNotes = noteCol >= 0
                 ? Number(normalizeId(cells[noteCol]))
                 : NaN
 
-            const noteCount = info?.noteCount ?? (
+            const noteCount =
                 Number.isSafeInteger(sheetNotes) && sheetNotes > 0
                     ? sheetNotes
                     : undefined
-            )
-
-            const judgmentValue = judgmentConstant(level,judgment)
 
             pool.push({
                 ...chart,
                 playLevel: level,
-                constant: judgmentValue ?? info?.constant ?? level,
+                constant,
                 constantSource: judgmentValue !== null
                     ? 'judgment'
-                    : info?.constant !== undefined
+                    : hasSheetConstant
                         ? '39s'
                         : 'rating',
                 judgment: judgment || null,
                 difficulty: OFFICIAL_DIFF_NAMES[diff],
                 noteCount,
                 musicVocalIds: vocalMetadata.musicVocalIds,
+                metadataVersion: 2,
                 ...(vocalMetadata.sekaiVocalVersion
                     ? {sekaiVocalVersion: vocalMetadata.sekaiVocalVersion}
                     : {}),
@@ -1766,9 +1839,10 @@ async function getRankedTierOfficialPool(
         rankedTierKey(tier),
     )
 
-        if (
+    if (
         cached &&
         cached.every(c =>
+            c.metadataVersion === 2 &&
             Object.prototype.hasOwnProperty.call(c, 'judgment') &&
             (
                 c.constantSource === 'judgment' ||
@@ -1776,14 +1850,15 @@ async function getRankedTierOfficialPool(
                 c.constantSource === 'rating'
             ),
         )
-    ) return cached
+    ) {
+        return cached
+    }
 
-        const metaRows = await getMetadataRows(env)
-    const constants = await get39sConstants(metaRows, env)
+    const metaRows = await getMetadataRows(env)
+
     const charts = officialRankedPoolFromSheet(
         metaRows,
         tier,
-        constants,
     )
 
     await writeBucketJson(
@@ -1889,18 +1964,17 @@ export async function refreshDailyAssets(
     }
 
         if (task.type === 'prepare') {
-        try {
-            const metaRows = await getMetadataRows(env)
-            await get39sConstants(metaRows, env)
-            console.log('[Refresh] Metadata and constants caches prepared.')
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error)
-            console.error('[Refresh] Preparation failed:', msg)
-            summary.errors.push(`prepare: ${msg}`)
-        }
+    try {
+        await getMetadataRows(env, true)
+        console.log('[Refresh] Compact metadata cache prepared.')
+    } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error)
+        console.error('[Refresh] Preparation failed:', msg)
+        summary.errors.push(`prepare: ${msg}`)
+    }
 
-        return summary
-        }
+    return summary
+}
 
     if (task.type === 'custom') {
         try {
@@ -1931,14 +2005,12 @@ export async function refreshDailyAssets(
     }
 
     try {
-                const metaRows = await getMetadataRows(env)
-        const constants = await get39sConstants(metaRows, env)
+    const metaRows = await getMetadataRows(env)
 
-        const charts = officialRankedPoolFromSheet(
-            metaRows,
-            task.tier,
-            constants,
-        )
+    const charts = officialRankedPoolFromSheet(
+        metaRows,
+        task.tier,
+    )
 
         await writeBucketJson(
             env,
