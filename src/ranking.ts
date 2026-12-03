@@ -9,6 +9,7 @@ export const REGISTERED_USERS = [
     '283420',
     '570154',
     '616342',
+    '13336',
 ] as const
 
 export const RANKING_SETTINGS = {
