@@ -399,6 +399,7 @@ function extractComboCount(description: string): number | null {
 async function fetchLevelInfo(
     level: Sil,
     sheetConstant?: number | null,
+    displayTitle?: string | null,
 ): Promise<LevelInfo | null> {
     try {
         const base = new URL(level.address)
@@ -483,7 +484,7 @@ async function fetchLevelInfo(
                     : null
 
                 return {
-                    title: localize(item.title) || level.name,
+                    title: displayTitle?.trim() || localize(item.title) || level.name,
                     firstTag: difficulty || firstTag,
                     rating,
                     constant,
@@ -1110,7 +1111,7 @@ export class Room extends DurableObject<Env> {
             ? { address: firstPoolChart.address, name: firstPoolChart.name }
             : null
         this.st.levelInfo = this.st.level
-            ? await fetchLevelInfo(this.st.level, firstPoolChart?.constant)
+            ? await fetchLevelInfo(this.st.level, firstPoolChart?.constant, firstPoolChart?.displayTitle)
             : null
         this.st.levelOptions = []
         this.st.round = null
@@ -1438,9 +1439,10 @@ export class Room extends DurableObject<Env> {
                     (chart) => sameLevel(cmd.level, chart),
                 )
                 state.levelInfo = await fetchLevelInfo(
-                    state.level,
-                    selectedChart?.constant,
-                )
+    state.level,
+    selectedChart?.constant,
+    selectedChart?.displayTitle,
+)
                 this.pushScoreboard()
                 return
             }
@@ -1759,12 +1761,13 @@ export class Room extends DurableObject<Env> {
                     }
 
                     const info = await fetchLevelInfo(
-                        state.level,
-                        nextPick.constant ?? nextPick.playLevel,
-                    )
+    state.level,
+    nextPick.constant ?? nextPick.playLevel,
+    nextPick.displayTitle,
+)
 
                     state.levelInfo = {
-                        title: info?.title ?? nextPick.name,
+                        title: nextPick.displayTitle ?? info?.title ?? nextPick.name,
                         firstTag: nextPick.difficulty ?? info?.firstTag ?? '',
                         rating: nextPick.playLevel ?? info?.rating ?? null,
                         constant: nextPick.constant ?? nextPick.playLevel ?? info?.constant ?? null,
@@ -1969,9 +1972,9 @@ export class Room extends DurableObject<Env> {
                 }
 
                 state.level = { address: pick.address, name: pick.name }
-                const info = await fetchLevelInfo(state.level, pick.constant ?? pick.playLevel)
+                const info = await fetchLevelInfo(state.level, pick.constant ?? pick.playLevel, pick.displayTitle)
                 state.levelInfo = {
-                    title: info?.title ?? pick.name,
+                    title: pick.displayTitle ?? info?.title ?? pick.name,
                     firstTag: pick.difficulty ?? info?.firstTag ?? '',
                     rating: pick.playLevel ?? info?.rating ?? null,
                     constant: pick.constant ?? pick.playLevel ?? info?.constant ?? null,
