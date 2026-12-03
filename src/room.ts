@@ -2167,7 +2167,11 @@ export class Room extends DurableObject<Env> {
                     if (state.ultimateRoundIndex < state.poolCharts.length) {
                         const nextChart = state.poolCharts[state.ultimateRoundIndex]!
                         state.level = { address: nextChart.address, name: nextChart.name }
-                        state.levelInfo = await fetchLevelInfo(state.level, nextChart.constant)
+                        state.levelInfo = await fetchLevelInfo(
+    state.level,
+    nextChart.constant,
+    nextChart.displayTitle,
+)
                         state.levelOptions = []
                         this.sendLevel()
                     } else {
