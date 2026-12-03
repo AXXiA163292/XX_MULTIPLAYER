@@ -24,8 +24,7 @@ export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
-import { isRegistered, seasonById } from './ranking.ts'
-
+import { handleForDiscordId, isRegistered, seasonById } from './ranking.ts'
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
     SONOLUS_ASSETS_BUCKET?: R2Bucket
@@ -1076,6 +1075,41 @@ export default {
                     'Cache-Control': 'public, max-age=3600',
                 },
             })
+        }
+
+        if (path === '/api/best-performances' && req.method === 'GET') {
+    const season = url.searchParams.get('season') || undefined
+
+    if (season && !seasonById(season)) {
+        return message(400, 'Invalid season; example: 2027-WINTER.')
+    }
+
+    const requestedHandle = url.searchParams.get('handle')?.trim() || ''
+    const discordId = url.searchParams.get('discordId')?.trim() || ''
+
+    if (requestedHandle && !/^\d+$/.test(requestedHandle)) {
+        return message(400, 'Invalid handle.')
+    }
+
+    const handle = requestedHandle ||
+        (discordId ? handleForDiscordId(discordId) : null)
+
+    if (!handle) {
+        return message(404, 'No Sonolus handle is linked to this Discord account. Provide a handle instead.')
+    }
+
+    try {
+        const result = await rankingStub(env).bestPerformances(handle, season)
+
+        if (!result) {
+            return message(404, 'No ranked performances found for this user.')
+        }
+
+        return json(result)
+    } catch (error) {
+        console.error('[Ranking] Best performances read failed:', error)
+        return message(503, 'Best performances temporarily unavailable.')
+    }
         }
 
         if ((path === '/api/ranked' || path === '/api/top-performance') && req.method === 'GET') {
