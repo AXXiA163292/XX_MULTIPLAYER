@@ -83,8 +83,9 @@ export type RankReceipt = {
 }
 
 export const isRegistered = (handle: string) =>
-    (REGISTERED_USERS as readonly string[])
-        .includes(String(handle).trim())
+    REGISTERED_USERS.some(([registeredHandle]) =>
+        registeredHandle === String(handle).trim()
+    )
 
 export const isRankedTier = (tier: string) =>
     (RANKING_SETTINGS.tiers as readonly string[])
