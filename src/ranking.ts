@@ -2,15 +2,24 @@ import { calculatePP } from './pp.ts'
 import type { GameplayResult } from './types.ts'
 
 export const REGISTERED_USERS = [
-    '163292',
-    '3227470',
-    '409518',
-    '663833',
-    '283420',
-    '570154',
-    '616342',
-    '13336',
+    ['163292','690568238605533214'],
+    ['3227470',''],
+    ['409518','805205736627634206'],
+    ['663833','1223053823652659294'],
+    ['283420','1088451901886046289'],
+    ['570154','1450170494170169486'],
+    ['616342','619842965636120577'],
+    ['13336','711973124358275153'],
 ] as const
+
+export const DISCORD_USER_LINKS: readonly [handle: string, discordUserId: string][] = [
+    // ['163292', '690568238605533214'],
+]
+
+export function handleForDiscordId(discordUserId: string): string | null {
+    const id = String(discordUserId).trim()
+    return DISCORD_USER_LINKS.find(([, uid]) => uid === id)?.[0] ?? null
+}
 
 export const RANKING_SETTINGS = {
     tiers: ['diamond', 'master'] as const,
