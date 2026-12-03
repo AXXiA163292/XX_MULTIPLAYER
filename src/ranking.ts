@@ -12,13 +12,9 @@ export const REGISTERED_USERS = [
     ['13336','711973124358275153'],
 ] as const
 
-export const DISCORD_USER_LINKS: readonly [handle: string, discordUserId: string][] = [
-    // ['163292', '690568238605533214'],
-]
-
 export function handleForDiscordId(discordUserId: string): string | null {
     const id = String(discordUserId).trim()
-    return DISCORD_USER_LINKS.find(([, uid]) => uid === id)?.[0] ?? null
+    return REGISTERED_USERS.find(([, uid]) => uid === id)?.[0] ?? null
 }
 
 export const RANKING_SETTINGS = {
