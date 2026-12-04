@@ -81,6 +81,7 @@ type LevelInfo = {
     constant: number | null
     constantSource?: ConstantSource
     noteCount: number | null
+    judgment?: string | null
     difficulty: string
     coverUrl?: string | null
 }
@@ -1766,13 +1767,14 @@ export class Room extends DurableObject<Env> {
     nextPick.displayTitle,
 )
 
-                    state.levelInfo = {
+                                        state.levelInfo = {
                         title: nextPick.displayTitle ?? info?.title ?? nextPick.name,
                         firstTag: nextPick.difficulty ?? info?.firstTag ?? '',
                         rating: nextPick.playLevel ?? info?.rating ?? null,
                         constant: nextPick.constant ?? nextPick.playLevel ?? info?.constant ?? null,
                         constantSource: nextPick.constantSource ?? 'rating',
                         noteCount: nextPick.noteCount ?? info?.noteCount ?? null,
+                        judgment: nextPick.judgment ?? null,
                         difficulty: nextPick.difficulty ?? info?.difficulty ?? '',
                         coverUrl: nextPick.coverUrl ?? info?.coverUrl ?? null,
                     }
@@ -1973,13 +1975,14 @@ export class Room extends DurableObject<Env> {
 
                 state.level = { address: pick.address, name: pick.name }
                 const info = await fetchLevelInfo(state.level, pick.constant ?? pick.playLevel, pick.displayTitle)
-                state.levelInfo = {
+                                state.levelInfo = {
                     title: pick.displayTitle ?? info?.title ?? pick.name,
                     firstTag: pick.difficulty ?? info?.firstTag ?? '',
                     rating: pick.playLevel ?? info?.rating ?? null,
                     constant: pick.constant ?? pick.playLevel ?? info?.constant ?? null,
                     constantSource: pick.constantSource ?? 'rating',
                     noteCount: pick.noteCount ?? info?.noteCount ?? null,
+                    judgment: pick.judgment ?? null,
                     difficulty: pick.difficulty ?? info?.difficulty ?? '',
                     coverUrl: pick.coverUrl ?? info?.coverUrl ?? null,
                 }
@@ -2208,7 +2211,7 @@ export class Room extends DurableObject<Env> {
         if (!Object.keys(s.results).length || !round.rankingParticipants.some(p => isRegistered(p.handle) && p.started)) return null
         return {
             id: round.state, startedAt: round.rankingStartedAt, endedAt: Date.now(), tier: s.settings.tier,
-                        chart: {
+                                                chart: {
                 key: songKeyOf(s.level),
                 title: info.title,
                 difficulty: info.difficulty,
@@ -2216,6 +2219,7 @@ export class Room extends DurableObject<Env> {
                 constant: info.constant,
                 constantSource: info.constantSource,
                 noteCount: info.noteCount,
+                judgment: info.judgment ?? null,
                 coverUrl: info.coverUrl ?? null,
             },
         }
