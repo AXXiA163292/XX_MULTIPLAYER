@@ -76,9 +76,48 @@ export class Ranking extends DurableObject<Env> {
                 grade TEXT NOT NULL,
                 tier TEXT NOT NULL,
                 played_at INTEGER NOT NULL,
-                won INTEGER NOT NULL
+                won INTEGER NOT NULL,
+                perfect INTEGER,
+                great INTEGER,
+                good INTEGER,
+                miss INTEGER,
+                combo INTEGER,
+                total_count INTEGER,
+                ranked_points INTEGER,
+                chart_weight REAL,
+                arc REAL,
+                aim REAL,
+                skill REAL,
+                jacket_url TEXT
             )
         `)
+
+                const performanceColumns = [
+            ['perfect', 'INTEGER'],
+            ['great', 'INTEGER'],
+            ['good', 'INTEGER'],
+            ['miss', 'INTEGER'],
+            ['combo', 'INTEGER'],
+            ['total_count', 'INTEGER'],
+            ['ranked_points', 'INTEGER'],
+            ['chart_weight', 'REAL'],
+            ['arc', 'REAL'],
+            ['aim', 'REAL'],
+            ['skill', 'REAL'],
+            ['jacket_url', 'TEXT'],
+        ] as const
+
+        for (const [column, type] of performanceColumns) {
+            try {
+                sql.exec(
+                    `ALTER TABLE performances ADD COLUMN ${column} ${type}`,
+                )
+            } catch (error) {
+                if (!String(error).toLowerCase().includes('duplicate column name')) {
+                    throw error
+                }
+            }
+        }
 
         sql.exec(`
             CREATE INDEX IF NOT EXISTS performance_rank
@@ -275,15 +314,18 @@ export class Ranking extends DurableObject<Env> {
 
                     if (perf) {
                         sql.exec(
-                            `INSERT INTO performances
+                                                        `INSERT INTO performances
                             (
                                 id,season,generation,
                                 handle,name,title,
                                 chart_key,difficulty,rating,
                                 base_constant,source,pp,
-                                grade,tier,played_at,won
+                                grade,tier,played_at,won,
+                                perfect,great,good,miss,
+                                combo,total_count,ranked_points,
+                                chart_weight,arc,aim,skill,jacket_url
                             ) VALUES
-                            (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+                            (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
                             match.id + ':' + player.handle,
                             season.id,
                             generation,
@@ -294,13 +336,24 @@ export class Ranking extends DurableObject<Env> {
                             match.chart.difficulty,
                             perf.rating,
                             perf.baseConstant,
-                            match.chart.constantSource ??
-                                'rating',
+                            match.chart.constantSource ?? 'rating',
                             perf.pp,
                             perf.grade,
                             match.tier,
                             match.endedAt,
                             outcome === 'win' ? 1 : 0,
+                            perf.perfect,
+                            perf.great,
+                            perf.good,
+                            perf.miss,
+                            perf.combo,
+                            perf.totalCount,
+                            perf.points,
+                            perf.chartWeight,
+                            perf.arc,
+                            perf.aim,
+                            perf.skill,
+                            match.chart.coverUrl ?? null,
                         )
                     }
 
@@ -546,10 +599,12 @@ FROM performances
         const scores = JSON.parse(String(player.scores)) as number[]
 
         const rows = sql.exec(
-            `SELECT id,title,difficulty,rating,pp,grade,source,played_at
-            FROM performances
-            WHERE season=? AND generation=? AND handle=?
-            ORDER BY pp DESC,played_at ASC,id ASC`,
+                        `SELECT
+                id,title,difficulty,rating,base_constant,
+                pp,grade,source,played_at,
+                perfect,great,good,miss,combo,total_count,
+                ranked_points,chart_weight,arc,aim,skill,jacket_url
+            FROM performances`,
             season.id,
             generation,
             handle,
@@ -578,18 +633,34 @@ FROM performances
 
             const row = rows[rowIndex]!
 
-            performances.push({
+                        performances.push({
                 id: String(row.id),
                 rank: performances.length + 1,
                 pp: value,
                 title: String(row.title),
                 difficulty: String(row.difficulty),
                 rating: Number(row.rating),
+                baseConstant: Number(row.base_constant),
                 appendApplied:
                     String(row.difficulty).toUpperCase() === 'APPEND' &&
                     String(row.source) !== '39s',
                 grade: String(row.grade),
                 playedAt: Number(row.played_at),
+                statsAvailable:
+                    row.perfect !== null &&
+                    row.perfect !== undefined,
+                perfect: row.perfect == null ? null : Number(row.perfect),
+                great: row.great == null ? null : Number(row.great),
+                good: row.good == null ? null : Number(row.good),
+                miss: row.miss == null ? null : Number(row.miss),
+                combo: row.combo == null ? null : Number(row.combo),
+                totalCount: row.total_count == null ? null : Number(row.total_count),
+                rankedPoints: row.ranked_points == null ? null : Number(row.ranked_points),
+                chartWeight: row.chart_weight == null ? null : Number(row.chart_weight),
+                arc: row.arc == null ? null : Number(row.arc),
+                aim: row.aim == null ? null : Number(row.aim),
+                skill: row.skill == null ? null : Number(row.skill),
+                jacketUrl: row.jacket_url ? String(row.jacket_url) : null,
             })
         }
 
