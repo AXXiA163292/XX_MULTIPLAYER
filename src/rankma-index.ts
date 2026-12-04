@@ -9,9 +9,7 @@ import {
     matchAwards,
     topScores,
     weightedPP,
-    rebuildRankingStates,
     type RankMatch,
-    type RankReceipt,
 } from './ranking.ts'
 
 export class Ranking extends DurableObject<Env> {
