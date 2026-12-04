@@ -2222,6 +2222,7 @@ export class Room extends DurableObject<Env> {
                 judgment: info.judgment ?? null,
                 coverUrl: info.coverUrl ?? null,
             },
+            participants: round.rankingParticipants.map(p => ({ ...p, result: s.results[p.id] })),
         }
     }
 
