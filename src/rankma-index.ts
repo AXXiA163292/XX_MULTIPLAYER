@@ -1,4 +1,3 @@
-
 import { DurableObject } from 'cloudflare:workers'
 import type { Env } from './types.ts'
 
@@ -10,6 +9,7 @@ import {
     matchAwards,
     topScores,
     weightedPP,
+    rebuildRankingStates,
     type RankMatch,
     type RankReceipt,
 } from './ranking.ts'
@@ -242,7 +242,7 @@ export class Ranking extends DurableObject<Env> {
                         )
                         : oldScores
 
-                                        const weighted = weightedPP(scores)
+                    const weighted = weightedPP(scores)
                     const index = Math.trunc(weighted)
 
                     const plays =
@@ -455,7 +455,7 @@ export class Ranking extends DurableObject<Env> {
 
         const rows = sql.exec(
             `SELECT
-    handle,name,title,difficulty,
+    id,handle,name,title,difficulty,
     rating,pp,grade,tier,played_at,won,source
 FROM performances
             WHERE ${where}
@@ -478,131 +478,377 @@ FROM performances
             ),
             total,
             performances: rows.map((r, i) => ({
-    rank: offset + i + 1,
-    handle: String(r.handle),
-    name: String(r.name),
-    title: String(r.title),
-    difficulty: String(r.difficulty),
-    rating: Number(r.rating),
-    appendApplied: String(r.difficulty).toUpperCase() === 'APPEND' && String(r.source) !== '39s',
-    pp: Number(r.pp),
-    grade: String(r.grade),
-    tier: String(r.tier),
-    playedAt: Number(r.played_at),
-    won: Boolean(r.won),
-})),
+                id: String(r.id),
+                rank: offset + i + 1,
+                handle: String(r.handle),
+                name: String(r.name),
+                title: String(r.title),
+                difficulty: String(r.difficulty),
+                rating: Number(r.rating),
+                appendApplied: String(r.difficulty).toUpperCase() === 'APPEND' && String(r.source) !== '39s',
+                pp: Number(r.pp),
+                grade: String(r.grade),
+                tier: String(r.tier),
+                playedAt: Number(r.played_at),
+                won: Boolean(r.won),
+            })),
         }
     }
 
     async bestPerformances(
-    handle: string,
-    seasonId?: string,
-) {
-    const season = seasonId
-        ? seasonById(seasonId)
-        : seasonAt()
+        handle: string,
+        seasonId?: string,
+    ) {
+        const season = seasonId
+            ? seasonById(seasonId)
+            : seasonAt()
 
-    if (!season) {
-        throw new Error('Invalid season')
-    }
-
-    const generation = this.generation(season.id).generation
-    const sql = this.ctx.storage.sql
-
-    const player = sql.exec(
-        `SELECT handle,name,weighted,idx,wins,scores
-        FROM players
-        WHERE season=? AND generation=? AND handle=?`,
-        season.id,
-        generation,
-        handle,
-    ).toArray()[0]
-
-    if (!player) return null
-
-    const ahead = Number(sql.exec(
-        `SELECT COUNT(*) AS n
-        FROM players
-        WHERE season=? AND generation=?
-        AND (
-            idx>?
-            OR (idx=? AND weighted>?)
-            OR (idx=? AND weighted=? AND wins>?)
-            OR (idx=? AND weighted=? AND wins=? AND handle<?)
-        )`,
-        season.id,
-        generation,
-        Number(player.idx),
-        Number(player.idx),
-        Number(player.weighted),
-        Number(player.idx),
-        Number(player.weighted),
-        Number(player.wins),
-        Number(player.idx),
-        Number(player.weighted),
-        Number(player.wins),
-        handle,
-    ).toArray()[0]?.n ?? 0)
-
-    const scores = JSON.parse(String(player.scores)) as number[]
-
-    const rows = sql.exec(
-        `SELECT title,difficulty,rating,pp,grade,source,played_at
-        FROM performances
-        WHERE season=? AND generation=? AND handle=?
-        ORDER BY pp DESC,played_at ASC,id ASC`,
-        season.id,
-        generation,
-        handle,
-    ).toArray()
-
-    const used = new Set<number>()
-    const performances = []
-
-    for (const score of scores.slice(0, 39)) {
-        const value = Number(score)
-
-        let rowIndex = rows.findIndex((row, index) =>
-            !used.has(index) &&
-            Math.abs(Number(row.pp) - value) < 1e-8,
-        )
-
-        if (rowIndex < 0) {
-            rowIndex = rows.findIndex(row =>
-                Math.abs(Number(row.pp) - value) < 1e-8,
-            )
+        if (!season) {
+            throw new Error('Invalid season')
         }
 
-        if (rowIndex < 0) continue
+        const generation = this.generation(season.id).generation
+        const sql = this.ctx.storage.sql
 
-        used.add(rowIndex)
+        const player = sql.exec(
+            `SELECT handle,name,weighted,idx,wins,scores
+            FROM players
+            WHERE season=? AND generation=? AND handle=?`,
+            season.id,
+            generation,
+            handle,
+        ).toArray()[0]
 
-        const row = rows[rowIndex]!
+        if (!player) return null
 
-        performances.push({
-            rank: performances.length + 1,
-            pp: value,
-            title: String(row.title),
-            difficulty: String(row.difficulty),
-            rating: Number(row.rating),
-            appendApplied:
-                String(row.difficulty).toUpperCase() === 'APPEND' &&
-                String(row.source) !== '39s',
-            grade: String(row.grade),
-            playedAt: Number(row.played_at),
+        const ahead = Number(sql.exec(
+            `SELECT COUNT(*) AS n
+            FROM players
+            WHERE season=? AND generation=?
+            AND (
+                idx>?
+                OR (idx=? AND weighted>?)
+                OR (idx=? AND weighted=? AND wins>?)
+                OR (idx=? AND weighted=? AND wins=? AND handle<?)
+            )`,
+            season.id,
+            generation,
+            Number(player.idx),
+            Number(player.idx),
+            Number(player.weighted),
+            Number(player.idx),
+            Number(player.weighted),
+            Number(player.wins),
+            Number(player.idx),
+            Number(player.weighted),
+            Number(player.wins),
+            handle,
+        ).toArray()[0]?.n ?? 0)
+
+        const scores = JSON.parse(String(player.scores)) as number[]
+
+        const rows = sql.exec(
+            `SELECT id,title,difficulty,rating,pp,grade,source,played_at
+            FROM performances
+            WHERE season=? AND generation=? AND handle=?
+            ORDER BY pp DESC,played_at ASC,id ASC`,
+            season.id,
+            generation,
+            handle,
+        ).toArray()
+
+        const used = new Set<number>()
+        const performances = []
+
+        for (const score of scores.slice(0, 39)) {
+            const value = Number(score)
+
+            let rowIndex = rows.findIndex((row, index) =>
+                !used.has(index) &&
+                Math.abs(Number(row.pp) - value) < 1e-8,
+            )
+
+            if (rowIndex < 0) {
+                rowIndex = rows.findIndex(row =>
+                    Math.abs(Number(row.pp) - value) < 1e-8,
+                )
+            }
+
+            if (rowIndex < 0) continue
+
+            used.add(rowIndex)
+
+            const row = rows[rowIndex]!
+
+            performances.push({
+                id: String(row.id),
+                rank: performances.length + 1,
+                pp: value,
+                title: String(row.title),
+                difficulty: String(row.difficulty),
+                rating: Number(row.rating),
+                appendApplied:
+                    String(row.difficulty).toUpperCase() === 'APPEND' &&
+                    String(row.source) !== '39s',
+                grade: String(row.grade),
+                playedAt: Number(row.played_at),
+            })
+        }
+
+        return {
+            season,
+            generation,
+            handle: String(player.handle),
+            name: String(player.name),
+            rank: ahead + 1,
+            index: Number(player.idx),
+            totalPP: Number(player.weighted),
+            performances,
+        }
+    }
+
+    async adjustPerformances(
+        seasonId: string | undefined,
+        updates: { id: string; pp: number }[],
+    ) {
+        const season = seasonId
+            ? seasonById(seasonId)
+            : seasonAt()
+
+        if (!season) {
+            throw new Error('Invalid season')
+        }
+
+        if (
+            !Array.isArray(updates) ||
+            updates.length === 0 ||
+            updates.length > 5000
+        ) {
+            throw new Error('Provide between 1 and 5000 updates')
+        }
+
+        const replacements = new Map<string, number>()
+
+        for (const entry of updates) {
+            const id = String(entry?.id ?? '').trim()
+            const pp = Number(entry?.pp)
+
+            if (
+                !id ||
+                !Number.isFinite(pp) ||
+                pp < 0 ||
+                pp > 100000 ||
+                replacements.has(id)
+            ) {
+                throw new Error('Invalid or duplicate performance update')
+            }
+
+            replacements.set(id, pp)
+        }
+
+        const generation = this.generation(season.id).generation
+
+        return this.ctx.storage.transactionSync(() => {
+            const sql = this.ctx.storage.sql
+
+            for (const id of replacements.keys()) {
+                const exists = sql.exec(
+                    `SELECT id FROM performances
+                    WHERE id=? AND season=? AND generation=?`,
+                    id,
+                    season.id,
+                    generation,
+                ).toArray()[0]
+
+                if (!exists) {
+                    throw new Error(`Unknown performance: ${id}`)
+                }
+            }
+
+            for (const [id, pp] of replacements) {
+                sql.exec(
+                    `UPDATE performances
+                    SET pp=?
+                    WHERE id=? AND season=? AND generation=?`,
+                    pp,
+                    id,
+                    season.id,
+                    generation,
+                )
+            }
+
+            const existingPlayers = sql.exec(
+                `SELECT handle,name,plays,wins,losses
+                FROM players
+                WHERE season=? AND generation=?`,
+                season.id,
+                generation,
+            ).toArray()
+
+            const namesByHandle = new Map<string, string>()
+
+            for (const row of existingPlayers) {
+                namesByHandle.set(
+                    String(row.handle),
+                    String(row.name),
+                )
+            }
+
+            const performanceRows = sql.exec(
+                `SELECT id,handle,name,pp
+                FROM performances
+                WHERE season=? AND generation=?`,
+                season.id,
+                generation,
+            ).toArray()
+
+            const performancePPById = new Map<string, number>()
+
+            for (const row of performanceRows) {
+                const id = String(row.id)
+                const handle = String(row.handle)
+                const pp = Number(row.pp)
+
+                if (!Number.isFinite(pp) || pp < 0) {
+                    throw new Error(`Invalid stored PP: ${id}`)
+                }
+
+                performancePPById.set(id, pp)
+
+                if (!namesByHandle.has(handle)) {
+                    namesByHandle.set(handle, String(row.name))
+                }
+            }
+
+            const receiptRows = sql.exec(
+                'SELECT receipt FROM receipts',
+            ).toArray()
+
+            const receipts: RankReceipt[] = []
+
+            for (const row of receiptRows) {
+                const receipt = JSON.parse(
+                    String(row.receipt),
+                ) as RankReceipt
+
+                if (
+                    receipt.season?.id === season.id &&
+                    receipt.generation === generation
+                ) {
+                    receipts.push(receipt)
+                }
+            }
+
+            receipts.sort((a, b) =>
+                a.playedAt - b.playedAt ||
+                a.id.localeCompare(b.id),
+            )
+
+            if (
+                performanceRows.length > 0 &&
+                receipts.length === 0
+            ) {
+                throw new Error(
+                    'No match receipts found. Nothing was changed.',
+                )
+            }
+
+            const referencedPerformanceIds = new Set<string>()
+
+            for (const receipt of receipts) {
+                for (const update of Object.values(receipt.players ?? {})) {
+                    if (update.completed) {
+                        referencedPerformanceIds.add(
+                            `${receipt.id}:${String(update.handle).trim()}`,
+                        )
+                    }
+                }
+            }
+
+            for (const row of performanceRows) {
+                const id = String(row.id)
+
+                if (!referencedPerformanceIds.has(id)) {
+                    throw new Error(
+                        `Performance has no matching receipt: ${id}`,
+                    )
+                }
+            }
+
+            const states = rebuildRankingStates(
+                receipts,
+                performancePPById,
+                namesByHandle,
+            )
+
+            for (const row of existingPlayers) {
+                const handle = String(row.handle)
+                const state = states.get(handle)
+
+                if (!state) {
+                    throw new Error(
+                        `No receipt history found for player ${handle}. Nothing was changed.`,
+                    )
+                }
+
+                if (
+                    state.plays !== Number(row.plays) ||
+                    state.wins !== Number(row.wins) ||
+                    state.losses !== Number(row.losses)
+                ) {
+                    throw new Error(
+                        `Receipt history mismatch for player ${handle}. Nothing was changed.`,
+                    )
+                }
+            }
+
+            for (const receipt of receipts) {
+                sql.exec(
+                    'UPDATE receipts SET receipt=? WHERE id=?',
+                    JSON.stringify(receipt),
+                    receipt.id,
+                )
+            }
+
+            sql.exec(
+                `DELETE FROM players
+                WHERE season=? AND generation=?`,
+                season.id,
+                generation,
+            )
+
+            for (const [handle, state] of states) {
+                const weighted = weightedPP(state.scores)
+                const index = Math.trunc(weighted)
+
+                sql.exec(
+                    `INSERT INTO players
+                    (
+                        season,generation,handle,name,
+                        plays,wins,losses,scores,
+                        weighted,idx
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+                    season.id,
+                    generation,
+                    handle,
+                    state.name,
+                    state.plays,
+                    state.wins,
+                    state.losses,
+                    JSON.stringify(state.scores),
+                    weighted,
+                    index,
+                )
+            }
+
+            return {
+                season,
+                generation,
+                updatedPerformances: replacements.size,
+                recalculatedPerformances: performanceRows.length,
+                recalculatedPlayers: states.size,
+            }
         })
-    }
-
-    return {
-        season,
-        generation,
-        handle: String(player.handle),
-        name: String(player.name),
-        rank: ahead + 1,
-        index: Number(player.idx),
-        totalPP: Number(player.weighted),
-        performances,
-    }
     }
 
     async resetCurrentSeason() {
