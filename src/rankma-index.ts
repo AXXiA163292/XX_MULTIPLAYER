@@ -600,14 +600,16 @@ FROM performances
 
         const rows = sql.exec(
                         `SELECT
-                id,title,difficulty,rating,base_constant,
-                pp,grade,source,played_at,
-                perfect,great,good,miss,combo,total_count,
-                ranked_points,chart_weight,arc,aim,skill,jacket_url
-            FROM performances`,
-            season.id,
-            generation,
-            handle,
+    id,title,difficulty,rating,base_constant,
+    pp,grade,source,played_at,
+    perfect,great,good,miss,combo,total_count,
+    ranked_points,chart_weight,arc,aim,skill,jacket_url
+FROM performances
+WHERE season=? AND generation=? AND handle=?
+ORDER BY pp DESC,played_at ASC,id ASC`,
+season.id,
+generation,
+handle,
         ).toArray()
 
         const used = new Set<number>()
