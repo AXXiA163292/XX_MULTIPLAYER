@@ -82,6 +82,16 @@ export type RankReceipt = {
     players: Record<string, RankUpdate>
 }
 
+export type RankingRebuildState = {
+    name: string
+    scores: number[]
+    plays: number
+    wins: number
+    losses: number
+    weighted: number
+    index: number
+}
+
 export const isRegistered = (handle: string) =>
     REGISTERED_USERS.some(([registeredHandle]) =>
         registeredHandle === String(handle).trim()
@@ -178,6 +188,95 @@ export function weightedPP(scores: number[]): number {
 
 export const indexOf = (scores: number[]) =>
     Math.trunc(weightedPP(scores))
+
+export function rebuildRankingStates(
+    receipts: RankReceipt[],
+    performancePPById: Map<string, number>,
+    namesByHandle: Map<string, string>,
+): Map<string, RankingRebuildState> {
+    const states = new Map<string, RankingRebuildState>()
+
+    for (const receipt of receipts) {
+        for (const update of Object.values(receipt.players ?? {})) {
+            const handle = String(update.handle ?? '').trim()
+
+            if (!handle) {
+                throw new Error(
+                    `Invalid player handle in receipt ${receipt.id}`,
+                )
+            }
+
+            let state = states.get(handle)
+
+            if (!state) {
+                state = {
+                    name: namesByHandle.get(handle) || handle,
+                    scores: [],
+                    plays: 0,
+                    wins: 0,
+                    losses: 0,
+                    weighted: 0,
+                    index: 0,
+                }
+
+                states.set(handle, state)
+            }
+
+            const previousIndex = state.index
+            let pp = 0
+
+            if (update.completed) {
+                const performanceId = `${receipt.id}:${handle}`
+                const storedPP = performancePPById.get(performanceId)
+
+                if (
+                    storedPP === undefined ||
+                    !Number.isFinite(storedPP) ||
+                    storedPP < 0
+                ) {
+                    throw new Error(
+                        `Missing or invalid performance: ${performanceId}`,
+                    )
+                }
+
+                pp = storedPP
+
+                const copies = Math.max(
+                    1,
+                    Math.trunc(Number(update.copies) || 1),
+                )
+
+                state.scores = topScores(
+                    state.scores,
+                    pp,
+                    copies,
+                )
+            }
+
+            state.plays++
+
+            if (update.outcome === 'win') {
+                state.wins++
+            }
+
+            if (update.outcome === 'loss') {
+                state.losses++
+            }
+
+            state.weighted = weightedPP(state.scores)
+            state.index = Math.trunc(state.weighted)
+
+            update.pp = pp
+            update.index = state.index
+            update.delta = state.index - previousIndex
+            update.plays = state.plays
+            update.wins = state.wins
+            update.losses = state.losses
+        }
+    }
+
+    return states
+}
 
 function performance(
     match: RankMatch,
@@ -326,14 +425,14 @@ export function matchAwards(match: RankMatch) {
         .filter(x => x.perf !== null || battle)
         .map(x => {
             const outcome: RankUpdate['outcome'] =
-    !battle ? 'solo' :
-    tied
-        ? x.perf && comparePerformance(x.perf, valid[0]!.perf) === 0
-            ? 'draw'
-            : 'loss'
-        : x.player.handle === winner
-            ? 'win'
-            : 'loss'
+                !battle ? 'solo' :
+                tied
+                    ? x.perf && comparePerformance(x.perf, valid[0]!.perf) === 0
+                        ? 'draw'
+                        : 'loss'
+                    : x.player.handle === winner
+                        ? 'win'
+                        : 'loss'
 
             return {
                 ...x,
