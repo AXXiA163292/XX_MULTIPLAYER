@@ -49,7 +49,7 @@ export type RankMatch = {
     startedAt: number
     endedAt: number
     tier: string
-    chart: {
+        chart: {
         key: string
         title: string
         difficulty: string
@@ -57,6 +57,7 @@ export type RankMatch = {
         constant: number | null
         constantSource?: ConstantSource
         noteCount: number | null
+        judgment?: string | null
         coverUrl?: string | null
     }
     participants: RankParticipant[]
