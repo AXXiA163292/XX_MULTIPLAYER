@@ -60,7 +60,7 @@ export class Ranking extends DurableObject<Env> {
             )
         `)
 
-        sql.exec(`
+                sql.exec(`
             CREATE TABLE IF NOT EXISTS performances (
                 id TEXT PRIMARY KEY,
                 season TEXT NOT NULL,
@@ -89,11 +89,14 @@ export class Ranking extends DurableObject<Env> {
                 arc REAL,
                 aim REAL,
                 skill REAL,
-                jacket_url TEXT
+                jacket_url TEXT,
+                play_level REAL,
+                note_count INTEGER,
+                judgment TEXT
             )
         `)
 
-                const performanceColumns = [
+        const performanceColumns = [
             ['perfect', 'INTEGER'],
             ['great', 'INTEGER'],
             ['good', 'INTEGER'],
@@ -106,6 +109,9 @@ export class Ranking extends DurableObject<Env> {
             ['aim', 'REAL'],
             ['skill', 'REAL'],
             ['jacket_url', 'TEXT'],
+            ['play_level', 'REAL'],
+            ['note_count', 'INTEGER'],
+            ['judgment', 'TEXT'],
         ] as const
 
         for (const [column, type] of performanceColumns) {
@@ -314,8 +320,8 @@ export class Ranking extends DurableObject<Env> {
                     )
 
                     if (perf) {
-                        sql.exec(
-                                                        `INSERT INTO performances
+                                                sql.exec(
+                            `INSERT INTO performances
                             (
                                 id,season,generation,
                                 handle,name,title,
@@ -324,9 +330,10 @@ export class Ranking extends DurableObject<Env> {
                                 grade,tier,played_at,won,
                                 perfect,great,good,miss,
                                 combo,total_count,ranked_points,
-                                chart_weight,arc,aim,skill,jacket_url
+                                chart_weight,arc,aim,skill,jacket_url,
+                                play_level,note_count,judgment
                             ) VALUES
-                            (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+                            (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
                             match.id + ':' + player.handle,
                             season.id,
                             generation,
@@ -355,6 +362,9 @@ export class Ranking extends DurableObject<Env> {
                             perf.aim,
                             perf.skill,
                             match.chart.coverUrl ?? null,
+                            match.chart.rating,
+                            match.chart.noteCount,
+                            match.chart.judgment ?? null,
                         )
                     }
 
@@ -599,20 +609,21 @@ FROM performances
 
         const scores = JSON.parse(String(player.scores)) as number[]
 
-        const rows = sql.exec(
-                        `SELECT
-    id,title,difficulty,rating,base_constant,
-    pp,grade,source,played_at,
-    perfect,great,good,miss,combo,total_count,
-    ranked_points,chart_weight,arc,aim,skill,jacket_url
-FROM performances
-WHERE season=? AND generation=? AND handle=?
-ORDER BY pp DESC,played_at ASC,id ASC`,
-season.id,
-generation,
-handle,
+                const rows = sql.exec(
+            `SELECT
+                id,title,difficulty,rating,base_constant,
+                pp,grade,source,played_at,
+                perfect,great,good,miss,combo,total_count,
+                ranked_points,chart_weight,arc,aim,skill,jacket_url,
+                play_level,note_count,judgment
+            FROM performances
+            WHERE season=? AND generation=? AND handle=?
+            ORDER BY pp DESC,played_at ASC,id ASC`,
+            season.id,
+            generation,
+            handle,
         ).toArray()
-
+        
         const used = new Set<number>()
         const performances = []
 
@@ -636,7 +647,7 @@ handle,
 
             const row = rows[rowIndex]!
 
-                        performances.push({
+                                    performances.push({
                 id: String(row.id),
                 rank: performances.length + 1,
                 pp: value,
@@ -644,6 +655,10 @@ handle,
                 difficulty: String(row.difficulty),
                 rating: Number(row.rating),
                 baseConstant: Number(row.base_constant),
+                constantSource: String(row.source),
+                playLevel: row.play_level == null ? null : Number(row.play_level),
+                noteCount: row.note_count == null ? null : Number(row.note_count),
+                judgment: row.judgment == null ? null : String(row.judgment),
                 appendApplied:
                     String(row.difficulty).toUpperCase() === 'APPEND' &&
                     String(row.source) !== '39s',
