@@ -15,6 +15,7 @@ const rankedTierKey = (tier: RankedTier) =>
     `ranked-match/${tier.toUpperCase()}/pool.json`
 
 const R2_RANKED_CUSTOM_KEY = 'ranked-match/CUSTOM/pool.json'
+const R2_CUSTOM_JACKETS_KEY = 'ranked-match/custom-jackets.json'
 const DAY_MS = 24 * 60 * 60 * 1000
 const SHEET_FETCH_TIMEOUT_MS = 90000
 
@@ -59,6 +60,7 @@ export type SheetChart = {
     judgment?: string | null
     difficulty?: string
     noteCount?: number
+    coverUrl?: string | null
     musicVocalIds?: number[]
     sekaiVocalVersion?: number
     metadataVersion?: 4
@@ -439,6 +441,7 @@ function projectMetadataRows(rows: string[][]): string[][] {
     const required = new Set([
     'id',
     'displaytitle',
+    'jacketurl',
     'musicvocalids',
     ...Array.from({length: 12}, (_, i) => `v${i + 2}musicvocaltype`),
     ...OFFICIAL_DIFFS.flatMap(diff => [
@@ -469,10 +472,13 @@ async function getMetadataRows(
         REFRESH_CACHE_MS,
     )
 
-    if (
+        if (
         cached &&
         cached.some(row =>
             row.some(cell => rankingCompactHeader(cell) === 'displaytitle'),
+        ) &&
+        cached.some(row =>
+            row.some(cell => rankingCompactHeader(cell) === 'jacketurl'),
         )
     ) {
         try {
@@ -1445,9 +1451,10 @@ function officialRankedPoolFromSheet(
 
     const compactHeaders = headers.map(rankingCompactHeader)
 
-    const idCol = compactHeaders.indexOf('id')
-const displayTitleCol = compactHeaders.indexOf('displaytitle')
-const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
+        const idCol = compactHeaders.indexOf('id')
+    const displayTitleCol = compactHeaders.indexOf('displaytitle')
+    const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
+    const jacketUrlCol = compactHeaders.indexOf('jacketurl')
 
     const vocalTypeCols = Array.from(
         {length: 12},
@@ -1603,8 +1610,11 @@ const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
     judgment: judgment || null,
     difficulty: OFFICIAL_DIFF_NAMES[diff],
     noteCount,
+        coverUrl: jacketUrlCol >= 0
+        ? normalizeId(cells[jacketUrlCol]) || null
+        : null,
     musicVocalIds: vocalMetadata.musicVocalIds,
-    metadataVersion: 3,
+    metadataVersion: 4,
     ...(vocalMetadata.sekaiVocalVersion
         ? {sekaiVocalVersion: vocalMetadata.sekaiVocalVersion}
         : {}),
@@ -1615,8 +1625,77 @@ const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
     return pool
 }
 
+async function getCustomJacketMap(
+    env?: Env,
+    forceRefresh = false,
+): Promise<Map<string, string>> {
+    if (!forceRefresh) {
+        const cached = await readBucketJson<Record<string, string>>(
+            env,
+            R2_CUSTOM_JACKETS_KEY,
+            REFRESH_CACHE_MS,
+        )
+
+        if (cached) {
+            return new Map(Object.entries(cached))
+        }
+    }
+
+    const values = await fetchSheet(
+        CUSTOM_SHEET_ID,
+        'CUSTOM_METADATA_RAW',
+    )
+
+    const headerIndex = values.findIndex(row => {
+        const headers = row.map(rankingCompactHeader)
+
+        return headers.includes('jacketurl') &&
+            headers.some(key =>
+                ['id', 'lvlid', 'levelid'].includes(key),
+            )
+    })
+
+    if (headerIndex < 0) {
+        throw new Error(
+            'CUSTOM_METADATA_RAW requires an ID column and jacketUrl column.',
+        )
+    }
+
+    const headers = values[headerIndex]!.map(rankingCompactHeader)
+    const jacketCol = headers.indexOf('jacketurl')
+
+    const idCols = ['id', 'lvlid', 'levelid']
+        .map(key => headers.indexOf(key))
+        .filter(index => index >= 0)
+
+    const map = new Map<string, string>()
+
+    for (const cells of values.slice(headerIndex + 1)) {
+        const jacket = normalizeId(cells[jacketCol])
+
+        if (!jacket || jacket === '-') continue
+
+        for (const col of idCols) {
+            const id = normalizeId(cells[col])
+
+            if (id) map.set(id, jacket)
+        }
+    }
+
+    if (env) {
+        await writeBucketJson(
+            env,
+            R2_CUSTOM_JACKETS_KEY,
+            Object.fromEntries(map),
+        )
+    }
+
+    return map
+}
+
 function buildAllCustomRanked(
     rows: Row[],
+    jacketById: Map<string, string> = new Map(),
 ): RankedCustomChart[] {
     const ALLOWED_CUSTOM_DIFFS = new Set([
         'hr', 'hard',
@@ -1662,6 +1741,7 @@ function buildAllCustomRanked(
 
         pool.push({
             ...chart,
+            coverUrl: jacketById.get(normalizeId(row.id)) ?? null,
             playLevel,
             constant: cc ?? playLevel,
             constantSource: cc !== null ? 'custom' : 'rating',
@@ -1702,10 +1782,11 @@ async function getRankedTierOfficialPool(
     )
 
     if (
-        cached &&
+                cached &&
         cached.every(c =>
-            c.metadataVersion === 3 &&
+            c.metadataVersion === 4 &&
             Object.prototype.hasOwnProperty.call(c, 'judgment') &&
+            Object.prototype.hasOwnProperty.call(c, 'coverUrl') &&
             (
                 c.constantSource === 'judgment' ||
                 c.constantSource === '39s' ||
@@ -1749,9 +1830,14 @@ async function getRankedCustomPool(
 
     if (
         !cached ||
-        cached.some(c => !c.constantSource)
+        cached.some(c =>
+            !c.constantSource ||
+            !Object.prototype.hasOwnProperty.call(c, 'coverUrl'),
+        )
     ) {
-        cached = buildAllCustomRanked(await customRows())
+        const rows = await customRows()
+        const jacketById = await getCustomJacketMap(env)
+        cached = buildAllCustomRanked(rows, jacketById)
 
         await writeBucketJson(
             env,
@@ -1854,7 +1940,8 @@ export async function refreshDailyAssets(
             await writeBucketJson(env, R2_CONSTANTS_KEY, constantsMap)
             summary.constants = Object.keys(constantsMap).length
 
-            const allCustomRanked = buildAllCustomRanked(rows)
+            const jacketById = await getCustomJacketMap(env, true)
+            const allCustomRanked = buildAllCustomRanked(rows, jacketById)
             await writeBucketJson(env, R2_RANKED_CUSTOM_KEY, allCustomRanked)
             summary.rankedCustom = allCustomRanked.length
         } catch (error) {
