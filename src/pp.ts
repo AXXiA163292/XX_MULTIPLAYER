@@ -1,4 +1,3 @@
-
 export const PP_SETTINGS = {
     enabled: true,
     defaultSpeed: 1,
@@ -29,7 +28,7 @@ export const PP_SETTINGS = {
         clearDivisor: 17.2,
         clearExponent: 0.55,
         failedOffset: 28.9,
-        failedDivisor: 10,
+        failedDivisor: 10.2,
         failedExponent: 0.65,
         failedMissThreshold: 13,
     },
@@ -41,7 +40,7 @@ export const PP_SETTINGS = {
     speed: {
         exponent: 1.77,
         multiplier: 1.69852,
-        constantExponent: 1 / 13.01,
+        constantExponent: 1 / 13.06,
     },
 } as const
 
@@ -56,7 +55,7 @@ export type PPInput = {
     combo: number
     difficulty?: string
     speed?: number
-    constantSource?: '39s' | 'custom' | 'rating' | 'judgment'
+    constantSource?: '39s' | 'custom' | 'rating' | 'judgment' | 'sheet'
 }
 
 export type PPResult = {
@@ -273,7 +272,7 @@ export function calculatePP(
         )
 
     const arc = calculateArc(
-        rating,
+        chartRating,
         perfect,
         input.great,
         input.good,
@@ -285,14 +284,14 @@ export function calculatePP(
     const aim = calculateAim(input.combo, nc)
 
     const skill = calculateSkill(
-        rating,
+        chartRating,
         input.great,
         input.combo,
         input.miss,
         nc,
     )
 
-    const pp = chartWeight * arc * aim * skill
+    const pp = chartWeight * arc * aim * aim * skill
 
     return {
         pp: Number.isFinite(pp) ? pp : 0,
