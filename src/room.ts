@@ -1774,7 +1774,7 @@ export class Room extends DurableObject<Env> {
                         constantSource: nextPick.constantSource ?? 'rating',
                         noteCount: nextPick.noteCount ?? info?.noteCount ?? null,
                         difficulty: nextPick.difficulty ?? info?.difficulty ?? '',
-                        coverUrl: info?.coverUrl ?? null,
+                        coverUrl: nextPick.coverUrl ?? info?.coverUrl ?? null,
                     }
 
                     // Clients must return to selecting before receiving the new level.
@@ -1981,7 +1981,7 @@ export class Room extends DurableObject<Env> {
                     constantSource: pick.constantSource ?? 'rating',
                     noteCount: pick.noteCount ?? info?.noteCount ?? null,
                     difficulty: pick.difficulty ?? info?.difficulty ?? '',
-                    coverUrl: info?.coverUrl ?? null,
+                    coverUrl: pick.coverUrl ?? info?.coverUrl ?? null,
                 }
                 state.levelOptions = []
 
@@ -2208,9 +2208,16 @@ export class Room extends DurableObject<Env> {
         if (!Object.keys(s.results).length || !round.rankingParticipants.some(p => isRegistered(p.handle) && p.started)) return null
         return {
             id: round.state, startedAt: round.rankingStartedAt, endedAt: Date.now(), tier: s.settings.tier,
-            chart: { key: songKeyOf(s.level), title: info.title, difficulty: info.difficulty,
-                rating: info.rating, constant: info.constant, constantSource: info.constantSource, noteCount: info.noteCount },
-            participants: round.rankingParticipants.map(p => ({ ...p, result: s.results[p.id] })),
+                        chart: {
+                key: songKeyOf(s.level),
+                title: info.title,
+                difficulty: info.difficulty,
+                rating: info.rating,
+                constant: info.constant,
+                constantSource: info.constantSource,
+                noteCount: info.noteCount,
+                coverUrl: info.coverUrl ?? null,
+            },
         }
     }
 
