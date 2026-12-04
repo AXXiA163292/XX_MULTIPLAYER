@@ -55,13 +55,13 @@ export type SheetChart = {
     displayTitle?: string
     playLevel?: number
     constant?: number
-    constantSource?: '39s' | 'custom' | 'rating' | 'judgment'
+    constantSource?: '39s' | 'custom' | 'rating' | 'judgment' | 'sheet'
     judgment?: string | null
     difficulty?: string
     noteCount?: number
     musicVocalIds?: number[]
     sekaiVocalVersion?: number
-    metadataVersion?: 3
+    metadataVersion?: 4
 }
 
 export type EditionData = {
