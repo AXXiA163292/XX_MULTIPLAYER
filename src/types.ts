@@ -1,7 +1,16 @@
+
 export type UserProfile = {
     id: string
     handle: string
     name: string
+    avatarType?: string
+    avatarForegroundType?: string
+    avatarForegroundColor?: string
+    avatarBackgroundType?: string
+    avatarBackgroundColor?: string
+    bannerType?: string
+    aboutMe?: string
+    favorites?: string[]
 }
 
 export type AuthSession = {
