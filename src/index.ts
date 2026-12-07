@@ -1,5 +1,4 @@
 import {
-    SERVER_DESCRIPTION,
     SERVER_TITLE,
     STAFF_CHAT_HANDLES,
     TOURNAMENT_HOST_HANDLE,
@@ -19,6 +18,11 @@ import { b64encode, randomId, signToken, verifySonolusSignature, verifyToken } f
 import { parseSettings, roomForms } from './forms.ts'
 import type { AuthSession, ChatMessage, Env, JoinSession, RoomCover, UserProfile } from './types.ts'
 import type { PostCategory, PostComment, StoredPost } from './lobby.ts'
+import {
+    DEFAULT_SITE_CONFIG,
+    normalizeSiteConfig,
+    renderSitePage,
+} from './site.ts'
 
 export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
@@ -151,7 +155,75 @@ const profileOf = (p: any): UserProfile => ({
     id: String(p.id),
     handle: String(p.handle),
     name: String(p.name ?? ''),
+    avatarType: String(p.avatarType ?? ''),
+    avatarForegroundType: String(p.avatarForegroundType ?? ''),
+    avatarForegroundColor: String(p.avatarForegroundColor ?? ''),
+    avatarBackgroundType: String(p.avatarBackgroundType ?? ''),
+    avatarBackgroundColor: String(p.avatarBackgroundColor ?? ''),
+    bannerType: String(p.bannerType ?? ''),
+    aboutMe: String(p.aboutMe ?? ''),
+    favorites: Array.isArray(p.favorites) ? p.favorites.map(String) : [],
 })
+
+async function cacheUserProfile(env: WorkerEnv, raw: any): Promise<void> {
+    const bucket = assetsBucket(env)
+    if (!bucket || typeof raw?.id !== 'string') return
+
+    const profile = profileOf(raw)
+
+    await bucket.put(
+        `users/${encodeURIComponent(profile.id)}.json`,
+        JSON.stringify(profile),
+        {
+            httpMetadata: {
+                contentType: 'application/json',
+            },
+        },
+    ).catch((error) => {
+        console.warn('[Users] Could not cache profile:', error)
+    })
+}
+
+async function cachedUserProfile(
+    env: WorkerEnv,
+    id: string,
+): Promise<UserProfile | null> {
+    const object = await getBucketObject(assetsBucket(env), [
+        `users/${encodeURIComponent(id)}.json`,
+    ])
+
+    if (!object) return null
+
+    try {
+        const profile = JSON.parse(await object.text()) as UserProfile
+
+        if (
+            profile.id !== id ||
+            typeof profile.handle !== 'string' ||
+            typeof profile.name !== 'string'
+        ) {
+            return null
+        }
+
+        return profile
+    } catch {
+        return null
+    }
+}
+
+async function readSiteConfig(env: WorkerEnv) {
+    const object = await getBucketObject(communityBucket(env), [
+        'site/config.json',
+    ])
+
+    if (!object) return DEFAULT_SITE_CONFIG
+
+    try {
+        return normalizeSiteConfig(JSON.parse(await object.text()))
+    } catch {
+        return DEFAULT_SITE_CONFIG
+    }
+}
 
 function extractSessionToken(req: Request, url?: URL): string | null {
     return (
@@ -1077,6 +1149,73 @@ export default {
             })
         }
 
+        if (path === '/api/site' && req.method === 'GET') {
+            const settings = await readSiteConfig(env)
+
+            const [rooms, allPosts] = await Promise.all([
+                roomItems(env, null).catch(() => []),
+                lobby(env).listPosts().catch(() => []),
+            ])
+
+            const posts = sortPostsPinnedFirst(allPosts)
+                .slice(0, 10)
+                .map((post) => ({
+                    title: post.item.title,
+                    author: post.item.author,
+                    time: post.item.time,
+                    category: post.category,
+                    description: post.description,
+                }))
+
+            return json({
+                settings,
+                rooms,
+                posts,
+            })
+        }
+
+        if (path === '/api/site' && req.method === 'POST') {
+            const expectedKey = env.RANKING_ADMIN_KEY
+            const receivedKey = req.headers.get('Authorization') ?? ''
+
+            if (
+                !expectedKey ||
+                receivedKey !== `Bearer ${expectedKey}`
+            ) {
+                return message(403, 'Invalid or missing admin key.')
+            }
+
+            let body: unknown
+
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid site settings.')
+            }
+
+            const settings = normalizeSiteConfig(body)
+            const bucket = communityBucket(env)
+
+            if (!bucket) {
+                return message(503, 'The community storage bucket is unavailable.')
+            }
+
+            await bucket.put(
+                'site/config.json',
+                JSON.stringify(settings),
+                {
+                    httpMetadata: {
+                        contentType: 'application/json',
+                    },
+                },
+            )
+
+            return json({
+                ok: true,
+                settings,
+            })
+        }
+
         if (path === '/api/best-performances' && req.method === 'GET') {
     const season = url.searchParams.get('season') || undefined
 
@@ -1095,7 +1234,10 @@ export default {
         (discordId ? handleForDiscordId(discordId) : null)
 
     if (!handle) {
-        return message(404, 'No Sonolus handle is linked to this Discord account. Provide a handle instead.')
+        return message(
+            404,
+            'No handle is linked to this discord account. Register on https://discord.com/channels/1434551827017371720/1569643287567015967/1576194473782681630',
+        )
     }
 
     try {
@@ -1276,13 +1418,42 @@ export default {
             )
         }
 
-        if (path === '/' || path === '/sonolus') {
+        if (path === '/sonolus') {
             return new Response('AXX! Sonolus multiplayer server')
+        }
+
+        if (path === '/') {
+            const config = await readSiteConfig(env)
+
+            const [socialCard, icon] = await Promise.all([
+                getBucketObject(assetsBucket(env), ['server/opengraph.png']),
+                getBucketObject(assetsBucket(env), ['server/icon.png']),
+            ])
+
+            return new Response(
+                renderSitePage({
+                    base: addressOf(req, env),
+                    config,
+                    hasSocialCard: Boolean(socialCard),
+                    hasIcon: Boolean(icon),
+                }),
+                {
+                    headers: {
+                        'Content-Type': 'text/html; charset=UTF-8',
+                        'Cache-Control': 'no-cache',
+                    },
+                },
+            )
         }
 
         if (path === '/sonolus/info' && req.method === 'GET') {
             const session = await sessionOf(req, env, url)
             const canChat = Boolean(session && isStaffChatHandle(session.user.handle))
+            const siteConfig = await readSiteConfig(env)
+
+            const chatUnread = canChat && session
+                ? await chatStub(env).hasUnread(session.user.handle).catch(() => false)
+                : false
 
             const bannerObject = await getBucketObject(assetsBucket(env), [
                 'server/banner.png',
@@ -1304,8 +1475,8 @@ export default {
             }
 
             return json({
-                title: SERVER_TITLE,
-                description: SERVER_DESCRIPTION,
+                title: siteConfig.title,
+                description: siteConfig.description,
                 ...(banner ? { banner } : {}),
                 buttons: [
                     { type: 'authentication' },
@@ -1335,6 +1506,8 @@ export default {
                                 title: 'Chat',
                                 icon: 'comment',
                                 itemName: 'chat',
+                                infoType: 'chat',
+                                ...(chatUnread ? { badgeCount: 1 } : {}),
                             },
                         ]
                         : []),
@@ -1359,12 +1532,47 @@ export default {
             if (!body) return new Response(null, { status: 401 })
 
             const expiration = Date.now() + 24 * 60 * 60_000
+            const user = profileOf(body.userProfile)
+
+            await cacheUserProfile(env, body.userProfile)
+
             const session = await signToken(env.SESSION_SECRET, {
-                user: profileOf(body.userProfile),
+                user,
                 exp: expiration,
             } satisfies AuthSession)
 
             return json({ session, expiration })
+        }
+
+        if (path === '/site/social-card.png' && req.method === 'GET') {
+            const object = await getBucketObject(assetsBucket(env), [
+                'server/opengraph.png',
+                'server/banner.png',
+            ])
+
+            if (!object) return new Response(null, { status: 404 })
+
+            return new Response(object.body, {
+                headers: {
+                    'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
+                    'Cache-Control': 'public, max-age=3600',
+                },
+            })
+        }
+
+        if (path === '/site/icon.png' && req.method === 'GET') {
+            const object = await getBucketObject(assetsBucket(env), [
+                'server/icon.png',
+            ])
+
+            if (!object) return new Response(null, { status: 404 })
+
+            return new Response(object.body, {
+                headers: {
+                    'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
+                    'Cache-Control': 'public, max-age=3600',
+                },
+            })
         }
 
         if (path === '/sonolus/server/banner' && req.method === 'GET') {
@@ -1388,6 +1596,8 @@ export default {
                 if (!session || !isStaffChatHandle(session.user.handle)) {
                     return json({ title: 'Chat', creates: [], searches: [], sections: [] })
                 }
+
+                await chatStub(env).markRead(session.user.handle)
 
                 const [messages, pinnedId] = await Promise.all([
                     chatStub(env).listMessages().catch(() => []),
@@ -1531,6 +1741,8 @@ export default {
                 if (!session || !isStaffChatHandle(session.user.handle)) {
                     return json({ creates: [], actions: [], topComments: [] })
                 }
+
+                await chatStub(env).markRead(session.user.handle)
 
                 const messages = await chatStub(env).listMessages().catch(() => [])
                 return json({
@@ -1988,6 +2200,8 @@ export default {
                     return message(403, 'Chat is restricted.')
                 }
 
+                await chatStub(env).markRead(session.user.handle)
+
                 const [messages, pinnedId] = await Promise.all([
                     chatStub(env).listMessages().catch(() => []),
                     chatStub(env).getPinnedId().catch(() => null),
@@ -2243,7 +2457,39 @@ export default {
             }
         }
 
-                if (path === '/sonolus/rooms/info' && req.method === 'GET') {
+        const userPath = path.match(/^\/sonolus\/users\/([^/]+)$/)
+
+        if (userPath && req.method === 'GET') {
+            let userId: string
+
+            try {
+                userId = decodeURIComponent(userPath[1]!)
+            } catch {
+                return message(400, 'Invalid user ID.')
+            }
+
+            const profile = await cachedUserProfile(env, userId)
+
+            if (!profile) {
+                return new Response(null, { status: 404 })
+            }
+
+            return json({
+                item: {
+                    name: profile.id,
+                    title: profile.name || profile.handle,
+                    handle: profile.handle,
+                    tags: [],
+                },
+                description: profile.aboutMe ?? '',
+                actions: [],
+                hasCommunity: false,
+                leaderboards: [],
+                sections: [],
+            })
+        }
+
+        if (path === '/sonolus/rooms/info' && req.method === 'GET') {
             const session = await sessionOf(req, env, url)
             const isHost = session?.user.handle === TOURNAMENT_HOST_HANDLE
 
@@ -2363,6 +2609,7 @@ export default {
             }
 
             const user = profileOf(body.userProfile)
+            await cacheUserProfile(env, body.userProfile)
             const stub = roomStub(env, name)
             const key = req.headers.get('Sonolus-Room-Key')
             const authSession = await sessionOf(req, env, url)
