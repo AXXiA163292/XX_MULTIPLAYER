@@ -95,6 +95,8 @@ type RoomState = {
     reserved: Reservation | null
     configured: boolean
     hostId: string
+    masterId: string
+    leadId: string
     hostName: string
     settings: RoomSettings
     hostHandle: string
@@ -127,6 +129,8 @@ const fresh = (): RoomState => ({
     reserved: null,
     configured: false,
     hostId: '',
+    masterId: '',
+    leadId: '',
     hostName: '',
     hostHandle: '',
     settings: {
@@ -138,6 +142,7 @@ const fresh = (): RoomState => ({
         title: '',
         visibility: 'locked',
         random: false,
+        autoStart: false,
         tier: 'master',
         customSongs: 'off',
         vocalType: 'sekai',
@@ -609,6 +614,12 @@ export class Room extends DurableObject<Env> {
                 reserved: saved?.reserved ?? null,
                 configured: saved?.configured === true,
                 hostId: typeof saved?.hostId === 'string' ? saved.hostId : '',
+                masterId: typeof saved?.masterId === 'string'
+                    ? saved.masterId
+                    : (typeof saved?.hostId === 'string' ? saved.hostId : ''),
+                leadId: typeof saved?.leadId === 'string'
+                    ? saved.leadId
+                    : (typeof saved?.hostId === 'string' ? saved.hostId : ''),
                 hostName: typeof saved?.hostName === 'string' ? saved.hostName : '',
                 hostHandle: typeof saved?.hostHandle === 'string' ? saved.hostHandle : '',
                 status: isRoomStatus(saved?.status) ? saved.status : 'selecting',
@@ -696,6 +707,7 @@ export class Room extends DurableObject<Env> {
             this.st.settings.edition ||= this.st.edition || getLiveEdition()
             this.st.settings.title ??= ''
             this.st.settings.random = this.st.settings.random === true
+            this.st.settings.autoStart = this.st.settings.autoStart === true
             if (!['public', 'private', 'locked'].includes(this.st.settings.visibility)) {
                 this.st.settings.visibility =
                     this.st.settings.type === 'casualRoom' ? 'public' : 'locked'
@@ -1098,6 +1110,8 @@ export class Room extends DurableObject<Env> {
         this.st.createdAt = Date.now()
         this.st.configured = true
         this.st.hostId = host.id
+        this.st.masterId = host.id
+        this.st.leadId = host.id
         this.st.hostName = host.name
         this.st.hostHandle = host.handle
         this.st.settings = {
@@ -1146,7 +1160,9 @@ export class Room extends DurableObject<Env> {
             name: this.st.name,
             title: getRoomTitle(this.st.settings, this.st.edition, this.st.hostName),
             subtitle: this.subtitle(),
-            master: this.st.hostName,
+            master: this.st.members.find(
+                (member) => member.id === this.effectiveMasterId(),
+            )?.name ?? this.st.hostName,
             hostId: this.st.hostId,
             hostHandle: this.st.hostHandle || this.st.members.find((member) => member.id === this.st.hostId)?.handle || '',
             visibility: this.st.settings.visibility,
@@ -1175,7 +1191,7 @@ export class Room extends DurableObject<Env> {
     private subtitle(): string {
         const s = this.st.settings
         const access = s.visibility === 'locked' ? 'Locked' : s.visibility === 'private' ? 'Private' : 'Public'
-        return `${SCORING_MODES[s.scoring]} · ${access}${s.random ? ' · Random' : ''}`
+        return `${SCORING_MODES[s.scoring]} · ${access}${s.random ? ' · Random' : ''}${s.autoStart ? ' · Auto Start' : ''}`
     }
 
     async fetch(request: Request): Promise<Response> {
@@ -1256,17 +1272,7 @@ export class Room extends DurableObject<Env> {
             })
         }
 
-        if (user.id === this.st.hostId) {
-            this.sendExcept(user.id, {
-                type: 'updateMaster',
-                master: this.st.hostId,
-            })
-
-            this.sendExcept(user.id, {
-                type: 'updateLead',
-                lead: this.st.hostId,
-            })
-        }
+        this.syncLeadership()
 
         this.pushScoreboard()
         await this.maybeSaveUltimatePicks()
@@ -1400,12 +1406,13 @@ export class Room extends DurableObject<Env> {
     private async handle(uid: string, cmd: Cmd): Promise<void> {
         const state = this.st
         if (state.rankingClosing) return
-        const isHost = uid === state.hostId
+        const isMaster = uid === this.effectiveMasterId()
+        const isLead = uid === this.effectiveLeadId()
 
         switch (cmd.type) {
             case 'updateLevel': {
                 if (
-                    !isHost ||
+                    !isLead ||
                     state.status !== 'selecting' ||
                     !isSil(cmd.level)
                 ) {
@@ -1463,7 +1470,7 @@ export class Room extends DurableObject<Env> {
                 const tournamentHost = member?.handle === TOURNAMENT_HOST_HANDLE
 
                 if (
-                    !isHost ||
+                    !isMaster ||
                     !parsed ||
                     parsed.type !== state.settings.type ||
                     (!tournamentHost && !isOpenType(parsed.type)) ||
@@ -1472,19 +1479,32 @@ export class Room extends DurableObject<Env> {
                     return this.resync(uid)
                 }
 
-                // Inside an opened room, only Room access (visibility) can be edited
-                const nextVisibility =
-                    state.settings.type === 'rankedRoom'
-                        ? 'public'
-                        : state.settings.type === 'casualRoom'
-                            ? (parsed.visibility === 'private' ? 'private' : 'public')
-                            : (parsed.visibility === 'public' ? 'public' : 'locked')
+                const previousRandom = state.settings.random
 
-                state.settings = {
+                const nextSettings: RoomSettings = {
                     ...state.settings,
-                    visibility: nextVisibility,
                     roundMode: 'tournament',
                 }
+
+                if (state.settings.type === 'tournament') {
+                    nextSettings.visibility =
+                        parsed.visibility === 'public' ? 'public' : 'locked'
+                }
+
+                if (state.settings.type === 'casualRoom') {
+                    nextSettings.visibility =
+                        parsed.visibility === 'private' ? 'private' : 'public'
+
+                    nextSettings.random = parsed.random
+                    nextSettings.autoStart = parsed.autoStart
+                }
+
+                if (state.settings.type === 'rankedRoom') {
+                    nextSettings.autoStart = parsed.autoStart
+                    nextSettings.vocalType = parsed.vocalType
+                }
+
+                state.settings = nextSettings
 
                 this.sendAll({
                     type: 'updateOptionValues',
@@ -1497,6 +1517,15 @@ export class Room extends DurableObject<Env> {
                 })
 
                 await this.syncLobby()
+
+                if (
+                    state.settings.type === 'casualRoom' &&
+                    !previousRandom &&
+                    state.settings.random
+                ) {
+                    await this.applyRandomLevel(true)
+                }
+
                 return
             }
 
@@ -1505,16 +1534,16 @@ export class Room extends DurableObject<Env> {
                     userId: uid,
                     requested: cmd.status,
                     current: state.status,
-                    isHost,
+                    isMaster,
                 })
-                return isHost
+                return isMaster
                     ? this.changeStatus(uid, cmd.status)
                     : this.resync(uid)
             }
 
             case 'removeUser': {
                 if (
-                    !isHost ||
+                    !isMaster ||
                     cmd.userId === uid ||
                     !state.members.some((member) => member.id === cmd.userId)
                 ) {
@@ -1537,7 +1566,7 @@ export class Room extends DurableObject<Env> {
             }
 
             case 'resetScoreboard': {
-                if (!isHost || (this.rankingEnabled() && state.status === 'playing')) return this.resync(uid)
+                if (!isMaster || (this.rankingEnabled() && state.status === 'playing')) return this.resync(uid)
 
                 state.history = []
                 state.results = {}
@@ -1549,7 +1578,7 @@ export class Room extends DurableObject<Env> {
             case 'addSuggestion': {
                 if (
                     state.settings.type === 'rankedRoom' ||
-                    (!isHost && state.settings.type !== 'casualRoom') ||
+                    (!isMaster && state.settings.type !== 'casualRoom') ||
                     !isSil(cmd.level)
                 ) {
                     return this.resync(uid)
@@ -1596,7 +1625,7 @@ export class Room extends DurableObject<Env> {
                         entry.level.name === cmd.suggestion?.level?.name,
                 )
 
-                if (!isHost || index < 0) {
+                if (!isMaster || index < 0) {
                     return this.resync(uid)
                 }
 
@@ -1611,7 +1640,7 @@ export class Room extends DurableObject<Env> {
             }
 
             case 'clearSuggestions': {
-                if (!isHost) return this.resync(uid)
+                if (!isMaster) return this.resync(uid)
 
                 state.suggestions = []
                 this.sendHost({ type: 'clearSuggestions' })
@@ -1630,7 +1659,7 @@ export class Room extends DurableObject<Env> {
                 const a = find(cmd.suggestionA)
                 const b = find(cmd.suggestionB)
 
-                if (!isHost || a < 0 || b < 0 || a === b) {
+                if (!isMaster || a < 0 || b < 0 || a === b) {
                     return this.resync(uid)
                 }
 
@@ -1648,8 +1677,48 @@ export class Room extends DurableObject<Env> {
                 return
             }
 
-            case 'updateLead':
-            case 'updateMaster':
+            case 'updateLead': {
+                const target = typeof cmd.lead === 'string' ? cmd.lead : ''
+
+                if (
+                    !isMaster ||
+                    !target ||
+                    !state.members.some(
+                        (member) =>
+                            member.id === target &&
+                            this.socketsOf(member.id).length > 0,
+                    )
+                ) {
+                    return this.resync(uid)
+                }
+
+                state.leadId = target
+                this.syncLeadership()
+                await this.save()
+                return
+            }
+
+            case 'updateMaster': {
+                const target = typeof cmd.master === 'string' ? cmd.master : ''
+
+                if (
+                    !isMaster ||
+                    !target ||
+                    !state.members.some(
+                        (member) =>
+                            member.id === target &&
+                            this.socketsOf(member.id).length > 0,
+                    )
+                ) {
+                    return this.resync(uid)
+                }
+
+                state.masterId = target
+                this.syncLeadership()
+                await this.save()
+                return
+            }
+
             case 'updateAutoExit':
             case 'updateIsSuggestionsLocked':
                 return this.resync(uid)
@@ -1658,7 +1727,7 @@ export class Room extends DurableObject<Env> {
                 const entry = cmd.levelOption
 
                 if (
-                    !isHost ||
+                    !isLead ||
                     state.settings.type !== 'casualRoom' ||
                     state.status !== 'selecting' ||
                     !entry ||
@@ -1681,9 +1750,12 @@ export class Room extends DurableObject<Env> {
 
             case 'updateUserStatus': {
     const wanted = cmd.status as UserStatus
-    const allowed: UserStatus[] = isHost || state.settings.type === 'rankedRoom'
-        ? ['waiting', 'ready', 'skipped']
-        : ['waiting', 'ready']
+    const allowed: UserStatus[] =
+        isMaster ||
+        state.settings.type === 'rankedRoom' ||
+        state.settings.autoStart
+            ? ['waiting', 'ready', 'skipped']
+            : ['waiting', 'ready']
 
                 if (
                     state.status !== 'preparing' ||
@@ -1803,6 +1875,31 @@ export class Room extends DurableObject<Env> {
 
                     await this.save()
                     this.diag('all-players-skipped')
+                }
+
+                const allPlayersReadyOrSkipped =
+                    activeMembers.length > 0 &&
+                    activeMembers.every(
+                        (member) =>
+                            state.statuses[member.id] === 'ready' ||
+                            state.statuses[member.id] === 'skipped',
+                    )
+
+                const atLeastOneReady = activeMembers.some(
+                    (member) => state.statuses[member.id] === 'ready',
+                )
+
+                if (
+                    state.settings.autoStart &&
+                    state.status === 'preparing' &&
+                    allPlayersReadyOrSkipped &&
+                    atLeastOneReady
+                ) {
+                    const masterId = this.effectiveMasterId()
+
+                    if (masterId) {
+                        await this.changeStatus(masterId, 'playing')
+                    }
                 }
 
                 return
@@ -2433,15 +2530,73 @@ export class Room extends DurableObject<Env> {
     private hostPresent = () =>
         this.socketsOf(this.st.hostId).length > 0
 
+    private effectiveMasterId(): string | null {
+        const active = this.st.members.filter(
+            (member) => this.socketsOf(member.id).length > 0,
+        )
+
+        if (
+            this.st.masterId &&
+            active.some((member) => member.id === this.st.masterId)
+        ) {
+            return this.st.masterId
+        }
+
+        if (this.hostPresent()) {
+            return this.st.hostId
+        }
+
+        return active.length === 1 ? active[0]!.id : null
+    }
+
+    private effectiveLeadId(): string | null {
+        const active = this.st.members.filter(
+            (member) => this.socketsOf(member.id).length > 0,
+        )
+
+        if (
+            this.st.leadId &&
+            active.some((member) => member.id === this.st.leadId)
+        ) {
+            return this.st.leadId
+        }
+
+        return this.effectiveMasterId()
+    }
+
+    private syncLeadership(): void {
+        const master = this.effectiveMasterId()
+        const lead = this.effectiveLeadId()
+
+        if (master) this.st.masterId = master
+        if (lead) this.st.leadId = lead
+
+        this.sendAll({
+            type: 'updateMaster',
+            master,
+        })
+
+        this.sendAll({
+            type: 'updateLead',
+            lead,
+        })
+    }
+
     private view(uid: string): Ev {
         const state = this.st
-        const isHost = uid === state.hostId
-        const master = this.hostPresent() ? state.hostId : null
+        const isOwner = uid === state.hostId
+        const master = this.effectiveMasterId()
+        const lead = this.effectiveLeadId()
+        const isMaster = uid === master
+        const isLead = uid === lead
 
         const activeMembers = state.members.filter(
             (member) => this.socketsOf(member.id).length > 0,
         )
-        const canEditLevelOptions = state.settings.type === 'casualRoom' && state.status === 'selecting'
+        const canEditLevelOptions =
+            isLead &&
+            state.settings.type === 'casualRoom' &&
+            state.status === 'selecting'
 
         return {
             type: 'update',
@@ -2450,17 +2605,19 @@ export class Room extends DurableObject<Env> {
             title: getRoomTitle(state.settings, state.edition, state.hostName),
             status: state.status,
             master,
-            lead: master,
+            lead,
             options: [
-                ...roomFormsForType(
-                    state.settings.type,
-                    this.hostIsTournament(),
-                    state.editionOptions,
-                ),
-                ...(isHost ? [closeRoomForm] : []),
+                ...(isMaster
+                    ? roomFormsForType(
+                        state.settings.type,
+                        this.hostIsTournament(),
+                        state.editionOptions,
+                    )
+                    : []),
+                ...(isOwner ? [closeRoomForm] : []),
             ],
             optionValues: serializeSettings(state.settings),
-            level: isHost ||
+            level: isLead ||
                 isOpenType(state.settings.type) ||
                 state.status !== 'selecting'
                 ? state.level
@@ -2470,8 +2627,8 @@ export class Room extends DurableObject<Env> {
                 : [],
             autoExit: 'off',
             isSuggestionsLocked: state.settings.type === 'rankedRoom' ||
-                (state.settings.type !== 'casualRoom' && !isHost),
-            suggestions: isHost || state.settings.type === 'casualRoom'
+                (state.settings.type !== 'casualRoom' && !isMaster),
+            suggestions: isMaster || state.settings.type === 'casualRoom'
                 ? state.suggestions
                 : [],
             scoreboardDescription: '',
@@ -2804,6 +2961,8 @@ return {
 
         if (announce) this.pushScoreboard()
 
+        this.syncLeadership()
+
         await this.save()
         await this.maybeFinishRound(true)
         await this.save()
@@ -2853,7 +3012,7 @@ return {
     }
 
     private sendHost(event: Ev) {
-        this.sendTo(this.st.hostId, event)
+        this.sendTo(this.effectiveMasterId() ?? this.st.hostId, event)
     }
 
     private resync(uid: string) {
@@ -2871,7 +3030,9 @@ return {
             name: this.st.name,
             title: getRoomTitle(this.st.settings, this.st.edition, this.st.hostName),
             subtitle: this.subtitle(),
-            master: this.st.hostName,
+            master: this.st.members.find(
+                (member) => member.id === this.effectiveMasterId(),
+            )?.name ?? this.st.hostName,
             hostId: this.st.hostId,
             visibility: this.st.settings.visibility,
         })
