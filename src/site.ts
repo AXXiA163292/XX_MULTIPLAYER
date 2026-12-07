@@ -75,9 +75,8 @@ export function renderSitePage(args: {
         ? `${base}/site/social-card.png`
         : `${base}/sonolus/server/banner`
 
-    const iconUrl = args.hasIcon
-        ? `${base}/site/icon.png`
-        : ''
+    const iconUrl = `${base}/site/icon.png`
+    const bannerUrl = `${base}/sonolus/server/banner`
 
     const description = config.description.replace(/\s+/g, ' ').trim()
 
@@ -90,7 +89,7 @@ export function renderSitePage(args: {
 <meta property="og:image:height" content="675">`
         : ''
 
-    const favicon = iconUrl
+    const favicon = args.hasIcon
         ? `<link rel="icon" type="image/png" href="${escapeHtml(iconUrl)}">`
         : ''
 
@@ -122,8 +121,7 @@ ${favicon}
 :root{
     color-scheme:light;
     --paper:#fffafb;
-    --surface:#ffffff;
-    --surface-pink:#f8eaf0;
+    --surface:#fff;
     --pink:#a34e79;
     --pink-dark:#783553;
     --pink-light:#e9c6d6;
@@ -140,19 +138,17 @@ ${favicon}
     text-rendering:optimizeLegibility;
 }
 
-*{
-    box-sizing:border-box;
-}
+*{box-sizing:border-box}
 
 html{
     scroll-behavior:smooth;
+    scroll-padding-top:95px;
 }
 
 body{
     margin:0;
     min-height:100vh;
-    background:
-        linear-gradient(180deg,#fffafb 0%,#fff7fa 55%,#fcf3f7 100%);
+    background:linear-gradient(180deg,#fffafb 0%,#fff7fa 55%,#fcf3f7 100%);
 }
 
 a{
@@ -160,13 +156,8 @@ a{
     text-decoration:none;
 }
 
-button,input,textarea{
-    font:inherit;
-}
-
-button,a{
-    -webkit-tap-highlight-color:transparent;
-}
+button,input,textarea{font:inherit}
+button,a{-webkit-tap-highlight-color:transparent}
 
 .shell{
     width:min(1080px,calc(100% - 48px));
@@ -176,40 +167,53 @@ button,a{
 /* Header */
 
 .topbar{
+    position:sticky;
+    top:0;
+    z-index:1000;
+    width:100%;
     height:76px;
+    padding:0 24px;
+    border-bottom:1px solid var(--line);
+    background:#fffafbF2;
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+}
+
+.topbar-inner{
+    width:100%;
+    max-width:1080px;
+    height:100%;
     display:flex;
     align-items:center;
     justify-content:space-between;
     gap:20px;
-    border-bottom:1px solid var(--line);
+    margin:0 auto;
 }
 
 .brand{
     display:inline-flex;
     align-items:center;
-    gap:11px;
+    gap:12px;
+    min-width:0;
     font-family:var(--display);
-    font-size:19px;
+    font-size:18px;
     font-weight:800;
-    letter-spacing:-.7px;
+    letter-spacing:-.6px;
+    white-space:nowrap;
 }
 
-.brand-mark{
-    width:39px;
-    height:39px;
-    display:grid;
-    place-items:center;
+.brand-icon{
+    width:40px;
+    height:40px;
+    flex:0 0 40px;
+    object-fit:contain;
     border-radius:8px;
-    background:var(--pink);
-    color:white;
-    font-size:15px;
-    letter-spacing:-1px;
 }
 
 .nav{
     display:flex;
     align-items:center;
-    gap:12px;
+    gap:9px;
 }
 
 .nav-link{
@@ -225,110 +229,50 @@ button,a{
     transition:background .18s ease,color .18s ease;
 }
 
-.nav-link:hover{
-    background:var(--pink-pale);
-}
+.nav-link:hover{background:var(--pink-pale)}
 
 .nav-link.primary{
     background:var(--pink);
     color:white;
 }
 
-.nav-link.primary:hover{
-    background:var(--pink-dark);
-}
+.nav-link.primary:hover{background:var(--pink-dark)}
 
-/* Latest updates */
+/* Main content */
 
-.updates{
-    padding:43px 0 75px;
-}
+.updates{padding:30px 0 65px}
 
-.heading-banner{
-    position:relative;
+.server-banner{
+    width:100%;
+    aspect-ratio:16/5;
     overflow:hidden;
-    min-height:112px;
-    display:flex;
-    align-items:center;
-    padding:24px 35px;
-    background:var(--pink);
-    color:white;
-}
-
-.heading-banner:after{
-    content:'XX!';
-    position:absolute;
-    right:24px;
-    top:50%;
-    transform:translateY(-50%);
-    font-family:var(--display);
-    font-size:clamp(70px,13vw,132px);
-    font-weight:800;
-    letter-spacing:-10px;
-    color:#ffffff13;
-    pointer-events:none;
-}
-
-.heading-banner h1{
-    position:relative;
-    z-index:1;
-    margin:0;
-    font-family:var(--display);
-    font-size:clamp(30px,5vw,51px);
-    font-weight:800;
-    line-height:1.12;
-    letter-spacing:-2px;
-}
-
-.heading-caption{
-    display:flex;
-    align-items:center;
-    width:max-content;
-    max-width:100%;
-    margin:0 0 36px;
+    margin-bottom:35px;
+    border-radius:8px;
     background:var(--pink-pale);
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:12px;
-    font-weight:800;
-    letter-spacing:.7px;
-    text-transform:uppercase;
 }
 
-.heading-caption span{
-    padding:9px 13px;
-}
-
-.heading-caption span+span{
-    background:var(--pink-light);
-    color:var(--pink-dark);
+.server-banner img{
+    display:block;
+    width:100%;
+    height:100%;
+    object-fit:cover;
 }
 
 .section-head{
     display:flex;
-    align-items:end;
+    align-items:center;
     justify-content:space-between;
     gap:18px;
     margin-bottom:22px;
 }
 
-.section-label{
-    margin:0 0 7px;
-    color:var(--pink);
-    font-family:var(--display);
-    font-size:10px;
-    font-weight:800;
-    letter-spacing:1.7px;
-    text-transform:uppercase;
-}
-
-h2{
+.section-head h1{
     margin:0;
-    font-family:var(--display);
-    font-size:clamp(23px,3.5vw,31px);
-    font-weight:800;
-    letter-spacing:-1px;
     color:var(--pink-dark);
+    font-family:var(--display);
+    font-size:clamp(25px,4vw,34px);
+    font-weight:800;
+    letter-spacing:-1.1px;
 }
 
 .post-total{
@@ -370,7 +314,7 @@ h2{
     color:white;
 }
 
-/* Post cards */
+/* Posts */
 
 .post-list{
     display:grid;
@@ -391,10 +335,7 @@ h2{
     color:var(--ink);
     text-align:left;
     cursor:pointer;
-    transition:
-        transform .18s ease,
-        border-color .18s ease,
-        box-shadow .18s ease;
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
 }
 
 .post-card:hover{
@@ -568,9 +509,7 @@ h2{
     cursor:pointer;
 }
 
-.dialog-close:hover{
-    background:white;
-}
+.dialog-close:hover{background:white}
 
 .dialog-content{
     padding:25px 27px 30px;
@@ -613,7 +552,7 @@ h2{
     overflow-wrap:anywhere;
 }
 
-/* Join section */
+/* Community links */
 
 .join-section{
     display:flex;
@@ -628,7 +567,11 @@ h2{
 }
 
 .join-copy h2{
+    margin:0;
+    color:var(--pink-dark);
+    font-family:var(--display);
     font-size:19px;
+    font-weight:800;
     letter-spacing:-.4px;
 }
 
@@ -660,44 +603,18 @@ h2{
     transition:background .18s ease;
 }
 
-.join-button:hover{
-    background:var(--pink-dark);
-}
+.join-button:hover{background:var(--pink-dark)}
 
 .join-button.secondary{
     background:transparent;
     color:var(--pink-dark);
 }
 
-.join-button.secondary:hover{
-    background:white;
-}
-
-/* Footer */
-
-.footer{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:16px;
-    padding:22px 0 30px;
-    border-top:1px solid var(--line);
-    color:#a18b96;
-    font-size:12px;
-}
-
-.footer-brand{
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:12px;
-    font-weight:800;
-}
+.join-button.secondary:hover{background:white}
 
 /* Site editor */
 
-.editor{
-    padding:0 0 25px;
-}
+.editor{padding:0 0 25px}
 
 .editor details{
     border-top:1px solid var(--line);
@@ -735,13 +652,8 @@ h2{
     gap:0 14px;
 }
 
-.editor-field{
-    margin-top:14px;
-}
-
-.editor-field.full{
-    grid-column:1/-1;
-}
+.editor-field{margin-top:14px}
+.editor-field.full{grid-column:1/-1}
 
 .editor-field label{
     display:block;
@@ -764,9 +676,7 @@ h2{
 }
 
 .editor-field input:focus,
-.editor-field textarea:focus{
-    border-color:var(--pink);
-}
+.editor-field textarea:focus{border-color:var(--pink)}
 
 .editor-field textarea{
     min-height:90px;
@@ -792,14 +702,8 @@ h2{
     cursor:pointer;
 }
 
-.editor-submit:hover{
-    background:var(--pink-dark);
-}
-
-.editor-submit:disabled{
-    opacity:.55;
-    cursor:wait;
-}
+.editor-submit:hover{background:var(--pink-dark)}
+.editor-submit:disabled{opacity:.55;cursor:wait}
 
 #saveStatus{
     min-height:18px;
@@ -810,167 +714,66 @@ h2{
 /* Responsive */
 
 @media(max-width:760px){
-    .shell{
-        width:min(100% - 34px,620px);
-    }
-
-    .post-list{
-        grid-template-columns:1fr;
-    }
-
-    .post-card{
-        min-height:175px;
-    }
-
-    .join-section{
-        align-items:flex-start;
-        flex-direction:column;
-    }
-
-    .updates{
-        padding-top:30px;
-    }
+    .shell{width:min(100% - 34px,620px)}
+    .post-list{grid-template-columns:1fr}
+    .post-card{min-height:175px}
+    .join-section{align-items:flex-start;flex-direction:column}
+    .updates{padding-top:22px}
 }
 
 @media(max-width:520px){
-    .shell{
-        width:calc(100% - 28px);
-    }
-
-    .topbar{
-        height:68px;
-    }
-
-    .brand{
-        font-size:16px;
-    }
-
-    .brand-mark{
-        width:35px;
-        height:35px;
-    }
-
-    .nav{
-        gap:5px;
-    }
-
-    .nav-link{
-        min-height:35px;
-        padding:0 9px;
-        font-size:11px;
-    }
-
-    .heading-banner{
-        min-height:88px;
-        padding:19px 20px;
-    }
-
-    .heading-banner h1{
-        font-size:30px;
-        letter-spacing:-1.3px;
-    }
-
-    .heading-caption{
-        margin-bottom:28px;
-        font-size:10px;
-    }
-
-    .heading-caption span{
-        padding:8px 10px;
-    }
-
-    .section-head{
-        align-items:flex-start;
-        flex-direction:column;
-        gap:7px;
-    }
-
-    .post-card{
-        padding:19px;
-    }
-
-    .dialog-content{
-        padding:21px 19px 25px;
-    }
-
-    .dialog-top{
-        padding:14px 17px;
-    }
-
-    .join-section{
-        padding:20px;
-    }
-
-    .join-actions{
-        width:100%;
-    }
-
-    .join-button{
-        flex:1;
-    }
-
-    .footer{
-        align-items:flex-start;
-        flex-direction:column;
-        gap:7px;
-    }
-
-    .editor-grid{
-        grid-template-columns:1fr;
-    }
-
-    .editor-field.full{
-        grid-column:auto;
-    }
+    .shell{width:calc(100% - 28px)}
+    .topbar{height:68px;padding:0 14px}
+    .brand{gap:9px;font-size:14px}
+    .brand-icon{width:35px;height:35px;flex-basis:35px}
+    .nav{gap:3px}
+    .nav-link{min-height:35px;padding:0 8px;font-size:10px}
+    .server-banner{aspect-ratio:16/7;margin-bottom:27px}
+    .section-head{align-items:flex-start;flex-direction:column;gap:7px}
+    .post-card{padding:19px}
+    .dialog-content{padding:21px 19px 25px}
+    .dialog-top{padding:14px 17px}
+    .join-section{padding:20px}
+    .join-actions{width:100%}
+    .join-button{flex:1}
+    .editor-grid{grid-template-columns:1fr}
+    .editor-field.full{grid-column:auto}
 }
 
 @media(prefers-reduced-motion:reduce){
-    html{
-        scroll-behavior:auto;
-    }
-
-    *,
-    *:before,
-    *:after{
-        transition:none!important;
-    }
+    html{scroll-behavior:auto}
+    *,*:before,*:after{transition:none!important}
 }
 </style>
 </head>
 
 <body>
 
-<header class="shell topbar">
-    <a class="brand" href="/" aria-label="${escapeHtml(config.title)} home">
-        <span class="brand-mark">XX!</span>
-        <span id="brandTitle">${escapeHtml(config.title)}</span>
-    </a>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="/" aria-label="XX! Championship home">
+            <img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'">
+            <span>XX! Championship</span>
+        </a>
 
-    <nav class="nav" aria-label="Main navigation">
-        <a class="nav-link" href="#updates">Updates</a>
-        <a class="nav-link" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a>
-        <a class="nav-link primary" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>
-    </nav>
+        <nav class="nav" aria-label="Main navigation">
+            <a class="nav-link" href="#updates">Updates</a>
+            <a class="nav-link" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a>
+            <a class="nav-link primary" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>
+        </nav>
+    </div>
 </header>
 
 <main class="shell">
 
     <section class="updates" id="updates" aria-labelledby="updatesTitle">
 
-        <div class="heading-banner">
-            <h1 id="updatesTitle">Latest updates</h1>
-        </div>
-
-        <div class="heading-caption">
-            <span>XX! COMMUNITY</span>
-            <span>UPDATES</span>
+        <div class="server-banner">
+            <img src="${escapeHtml(bannerUrl)}" alt="XX! Championship server banner" onerror="this.parentElement.hidden=true">
         </div>
 
         <div class="section-head">
-            <div>
-                <p class="section-label">XX! Championship</p>
-                <h2>Community posts</h2>
-            </div>
+            <h1 id="updatesTitle">Latest updates</h1>
             <div class="post-total" id="postTotal">Loading posts</div>
         </div>
 
@@ -1003,11 +806,6 @@ h2{
     </section>
 
 </main>
-
-<footer class="shell footer">
-    <span class="footer-brand" id="footerTitle">${escapeHtml(config.title)}</span>
-    <span>XX! Championship · Community updates</span>
-</footer>
 
 <div class="shell editor">
     <details>
@@ -1113,7 +911,6 @@ function openPost(post){
     byId('dialogAuthor').textContent=post.author?'By '+post.author:'XX! Community';
     byId('dialogDate').textContent=formatDate(post.time);
     byId('dialogDescription').textContent=post.description||'No content available.';
-
     byId('postDialog').showModal();
 }
 
@@ -1161,7 +958,6 @@ function makePostCard(post){
     open.textContent='Read more ↗';
 
     footer.append(author,open);
-
     article.append(meta,title,description,footer);
 
     article.addEventListener('click',()=>openPost(post));
@@ -1220,10 +1016,7 @@ byId('postFilters').addEventListener('click',event=>{
     byId('postFilters')
         .querySelectorAll('button[data-filter]')
         .forEach(item=>{
-            item.setAttribute(
-                'aria-pressed',
-                String(item===button)
-            );
+            item.setAttribute('aria-pressed',String(item===button));
         });
 
     renderPosts();
@@ -1236,12 +1029,6 @@ byId('dialogClose').addEventListener('click',()=>{
 byId('postDialog').addEventListener('click',event=>{
     if(event.target===byId('postDialog')){
         byId('postDialog').close();
-    }
-});
-
-byId('postDialog').addEventListener('click',event=>{
-    if(event.target.classList.contains('dialog-inner')){
-        return;
     }
 });
 
@@ -1263,8 +1050,6 @@ async function loadSite(){
 
         document.title='Latest updates | '+title;
 
-        byId('brandTitle').textContent=title;
-        byId('footerTitle').textContent=title;
         byId('discordNav').href=discordUrl;
         byId('discordButton').href=discordUrl;
 
