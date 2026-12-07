@@ -1426,7 +1426,7 @@ export default {
             const config = await readSiteConfig(env)
 
             const [socialCard, icon] = await Promise.all([
-                getBucketObject(assetsBucket(env), ['server/opengraph.png']),
+                getBucketObject(assetsBucket(env), ['server/icon.png']),
                 getBucketObject(assetsBucket(env), ['server/icon.png']),
             ])
 
@@ -1546,8 +1546,7 @@ export default {
 
         if (path === '/site/social-card.png' && req.method === 'GET') {
             const object = await getBucketObject(assetsBucket(env), [
-                'server/opengraph.png',
-                'server/banner.png',
+                'server/icon.png',
             ])
 
             if (!object) return new Response(null, { status: 404 })
