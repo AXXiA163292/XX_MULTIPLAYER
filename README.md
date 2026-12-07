@@ -1,51 +1,148 @@
-# XX! — AXX!A Sonolus Server
 
-Multiplayer server for Sonolus (**XX!**), built with Cloudflare Workers, Durable Objects (`Room` and `Lobby`), and R2 (`POSTS_BUCKET` / `sonolus-assets`).
+# XX! Championship
 
-## Deploy
+XX! Championship is a community-driven Project SEKAI: Colorful Stage! multiplayer server for Sonolus.
 
-1. Install dependencies.
-2. Log in to Cloudflare.
-3. Set `SESSION_SECRET` and deploy.
+It brings together competitive matches, seasonal tournaments, custom rooms, ranked play, player rankings, community announcements, and championship results in one place.
 
-Commands:
+## Links
+
+- Sonolus Server: https://xx.axxia163292.workers.dev
+- Server Website: https://xx.axxia163292.workers.dev
+- Discord Community: https://discord.gg/xxsrG9G6f
+
+## Features
+
+### Multiplayer
+
+Play with other Sonolus players in real-time multiplayer rooms.
+
+- Custom Rooms for casual play and private sessions.
+- Ranked Match rooms for competitive battles.
+- Tournament Rooms for organized championship rounds.
+- Live room status, player lists, selected charts, and results.
+- PP-based or Ranked Match scoring, depending on the room mode.
+
+### Ranked Match
+
+Compete in ranked battles and build your seasonal ranking.
+
+- Ranked tiers from Master to Beginner.
+- Official and custom chart pools.
+- Chart difficulties from Hard to Append.
+- Chart constants and rating information.
+- Match outcomes, wins, losses, and player performance records.
+- Seasonal player rankings and performance leaderboards.
+
+Ranked Match scoring uses chart PP and match results. Battle points are calculated from Perfect, Great, and Good judgments, with Perfect count and combo used as tiebreakers.
+
+### XX! Championship
+
+The server supports organized championship formats.
+
+- Group Stage rooms.
+- Final rooms with Upper and Lower Brackets.
+- Tournament rounds and warmups.
+- Rewinds and freeplay rounds.
+- Preconfigured championship chart pools.
+- Round history and accumulated tournament scores.
+
+### Community
+
+The server also provides a community hub outside Sonolus.
+
+- Announcements and news.
+- Community posts.
+- Published tournament results.
+- Post likes and comments.
+- A dedicated community website.
+- Staff Chat for authorized staff members.
+- Discord community access.
+
+### Charts and Content
+
+Chart information and custom content are managed through Google Sheets and cached in Cloudflare R2.
+
+- Custom level catalog.
+- Playlists and chart metadata.
+- Ranked Match chart pools.
+- Chart constants, difficulty, and note count.
+- Championship editions and chart selections.
+
+## Technology
+
+XX! Championship runs on Cloudflare Workers.
+
+- TypeScript server.
+- Cloudflare Durable Objects for multiplayer rooms, lobby, chat, and ranking data.
+- Cloudflare R2 for community content and cached server assets.
+- Sonolus server API integration.
+- Google Sheets content synchronization.
+- Cloudflare observability, invocation logs, and traces.
+
+## Project Structure
+
+- `src/index.ts` — Worker entry point, Sonolus API, website routes, community posts, server catalog, and refresh endpoints.
+- `src/room.ts` — Multiplayer room state, tournament rounds, match results, and scoring.
+- `src/lobby.ts` — Lobby state, community posts, and shared server data.
+- `src/chat.ts` — Staff Chat persistence and messaging.
+- `src/rankma-index.ts` — Ranked Match data storage and player ranking records.
+- `src/ranking.ts` — Ranked Match PP, seasonal ranking, battle outcomes, and performance calculations.
+- `src/pp.ts` — PP calculation.
+- `src/scoring.ts` — Match scoring, result comparison, and tournament score rules.
+- `src/sheets.ts` — Google Sheets import, chart metadata, custom levels, playlists, and ranked chart pools.
+- `src/forms.ts` — Sonolus room creation forms and settings.
+- `src/config.ts` — Server settings, scoring modes, tiers, staff handles, and championship configuration.
+- `src/crypto.ts` — Sonolus signature verification and session token handling.
+- `src/types.ts` — Shared TypeScript types.
+- `src/site.ts` — Community website rendering and configuration.
+
+## Setup
+
+Requirements:
+
+- Node.js
+- npm
+- A Cloudflare account
+- Cloudflare Workers and Durable Objects
+- Cloudflare R2 buckets named `community` and `sonolus-assets`
+
+Install dependencies:
 
     npm install
+
+Log in to Cloudflare:
+
     npx wrangler login
+
+Configure the session secret:
+
     npx wrangler secret put SESSION_SECRET
-    npx wrangler deploy
 
-## Sonolus
+Run locally:
 
-Add the server in Sonolus:
+    npm run dev
 
-`Servers -> Add -> https://xx-multiplayer.axxia163292.workers.dev`
+Check TypeScript:
 
-Sign in and open **Rooms** or **Levels**.
+    npm run check
 
-## Endpoints
+Deploy:
 
-- `GET /sonolus/info` — Server info, dynamic Staff Chat button (for authorized handles), Announcements, Posts, Results, Levels, Playlists, and Rooms.
-- `GET /admin/refresh` (or `/refresh`) — Syncs custom levels, playlists, constants, and Ranked Match pools (`hr`, `ex`, `ms`, `ap` columns only) from Google Sheets into R2 (`POSTS_BUCKET`).
-- `GET /sonolus/server/banner` — Serves `server/banner.png` from R2 (`POSTS_BUCKET`).
-- `GET /chat` & `/api/chat` — Live Staff Chat UI and message API for authorized staff handles.
+    npm run deploy
 
-## Features & Rules
+## Ranked Asset Refresh
 
-- **Server Identity:** `XX!` — `https://discord.gg/xxsrG9G6f` followed by `AXX!A's server!`.
-- **Room Types:**
-  - **Custom Room (`casualRoom`):** Available to players; defaults to `<username>'s room`, supports `pp` or `rankedMatch` scoring, `public` or `private` access, and optional random level selection.
-  - **Ranked Match (`rankedRoom`):** Supports `master`, `diamond`, `platinum`, `gold`, `silver`, `bronze`, and `beginner` tiers with `off`, `on`, and `customOnly` custom song modes, pulling strictly from `hr`, `ex`, `ms`, and `ap` columns (ratings `18` to `39`).
-  - **Group Stage (`groupStage`) & Final (`final`):** Tournament modes for host `163292`, pre-selecting `G1` / `F1` on creation and supporting `Round N`, `Warmup - Round N`, `Round N - Rewind`, and `Freeplay • Round N` round types.
-- **Room Lifespan & Stability:** Empty or unjoined rooms close after 3 minutes (`EMPTY_ROOM_TTL_MS`), while active rooms stay open up to 4 hours (`MAX_ROOM_LIFESPAN_MS`) with WebSocket auto-ping/pong so AFK players are not disconnected.
-- **Rounds & Scoring:** Warmup rounds do not count toward score, and replay/rewind/freeplay songs only add score on the first valid result unless that first result was `0` due to `X` / disqualification. Wire results strip non-standard fields while internal scoring tracks `X` as `0` score.
+Ranked chart pools and related assets are refreshed through the protected `/refresh` endpoint.
 
-## Project Layout
+The GitHub Actions workflow refreshes custom charts, official chart pools for each tier, and lobby assets on a scheduled basis.
 
-- `src/index.ts` — Worker entry point, Sonolus endpoints, dynamic staff chat button, `/admin/refresh`, and catalog search/filter.
-- `src/room.ts` — `Room` Durable Object managing multiplayer state, round modes, constants, and scoring.
-- `src/lobby.ts` — `Lobby` Durable Object managing active rooms, posts, and staff chat persistence.
-- `src/sheets.ts` — Google Sheets CSV importer, R2 snapshot cache (`POSTS_BUCKET`), and `hr`/`ex`/`ms`/`ap` Ranked Match pool builder.
-- `src/scoring.ts` & `src/pp.ts` — Ranked Match points, PP calculation, tiebreakers, and replay/warmup rules.
-- `src/forms.ts` & `src/config.ts` — Room creation forms, round mode selectors, defaults, tiers, handles, and constants.
-- `src/crypto.ts` & `src/types.ts` — Sonolus signature verification, HMAC session tokens, and shared types.
+Configure the `RANKING_ADMIN_KEY` GitHub Actions secret before running the refresh workflow.
+
+## Community
+
+XX! Championship is built for the Sonolus and Project SEKAI community.
+
+Join the Discord to follow announcements, participate in events, share results, and connect with other players.
+
+https://discord.gg/xxsrG9G6f
