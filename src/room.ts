@@ -182,7 +182,7 @@ const getRoomTitle = (settings: RoomSettings, edition = '', hostName = '') => {
     const year = selectedEdition.match(/\d{4}/)?.[0] ?? String(new Date().getFullYear())
 
     if (settings.type === 'rankedRoom') {
-        return String(settings.tier || 'master').toUpperCase()
+        return 'Ranked Match'
     }
 
     if (settings.type === 'tournament') {
@@ -1191,6 +1191,10 @@ export class Room extends DurableObject<Env> {
     private subtitle(): string {
         const s = this.st.settings
         const access = s.visibility === 'locked' ? 'Locked' : s.visibility === 'private' ? 'Private' : 'Public'
+
+        if (s.type === 'rankedRoom') return (s.tier || 'master').toUpperCase()
+        if (s.type === 'casualRoom') return access
+
         return `${SCORING_MODES[s.scoring]} · ${access}${s.random ? ' · Random' : ''}${s.autoStart ? ' · Auto Start' : ''}`
     }
 
@@ -1506,7 +1510,7 @@ export class Room extends DurableObject<Env> {
 
                 state.settings = nextSettings
 
-                this.sendAll({
+                this.sendTo(uid, {
                     type: 'updateOptionValues',
                     optionValues: serializeSettings(state.settings),
                 })
@@ -2616,7 +2620,11 @@ export class Room extends DurableObject<Env> {
                     : []),
                 ...(isOwner ? [closeRoomForm] : []),
             ],
-            optionValues: serializeSettings(state.settings),
+            optionValues: isMaster
+                ? serializeSettings(state.settings)
+                : isOwner
+                    ? 'type=closeRoom'
+                    : '',
             level: isLead ||
                 isOpenType(state.settings.type) ||
                 state.status !== 'selecting'
