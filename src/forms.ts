@@ -44,6 +44,7 @@ export function isUltimateEdition(edition: string): boolean {
 function editionTimestamp(edition: string, now = new Date()): number {
     const clean = edition.trim().toUpperCase()
     const seasonal = clean.match(SEASONAL_EDITION_RE)
+
     if (seasonal) {
         const season = seasonal[1]!
         const year = Number(seasonal[2]!)
@@ -53,10 +54,12 @@ function editionTimestamp(edition: string, now = new Date()): number {
             SUMMER: 6,
             FALL: 9,
         }
+
         return Date.UTC(year, monthBySeason[season] ?? 0, 1)
     }
 
     const ultimate = clean.match(ULTIMATE_EDITION_RE)
+
     if (ultimate) {
         const year = Number(ultimate[1]!)
         return Date.UTC(year, 10, 25)
@@ -70,20 +73,25 @@ export function pickClosestEdition(
     now = new Date(),
 ): string {
     if (candidates.length === 0) return ''
+
     const targetMs = now.getTime()
 
     return [...candidates].sort((a, b) => {
         const diffA = Math.abs(editionTimestamp(a, now) - targetMs)
         const diffB = Math.abs(editionTimestamp(b, now) - targetMs)
+
         if (diffA !== diffB) return diffA - diffB
 
         const matchA = a.match(SEASONAL_EDITION_RE)
         const matchB = b.match(SEASONAL_EDITION_RE)
+
         if (matchA && matchB) {
             const yearDiff = Number(matchB[2]) - Number(matchA[2])
             if (yearDiff !== 0) return yearDiff
+
             return (SEASON_RANK[matchB[1]!] ?? 0) - (SEASON_RANK[matchA[1]!] ?? 0)
         }
+
         return b.localeCompare(a)
     })[0]!
 }
@@ -97,6 +105,7 @@ export function resolvePreselectedEdition(
     if (editions.length === 0) return ''
 
     const cleanCurrent = String(currentEdition ?? '').trim().toUpperCase()
+
     if (cleanCurrent && editions.includes(cleanCurrent)) {
         return cleanCurrent
     }
@@ -239,6 +248,14 @@ const randomOption = {
     def: false,
 }
 
+const autoStartOption = {
+    query: 'autoStart',
+    name: 'Auto Start',
+    required: false,
+    type: 'toggle' as const,
+    def: false,
+}
+
 export const closeRoomForm = {
     type: 'closeRoom',
     title: 'Close Room',
@@ -277,19 +294,19 @@ export const roomForms = (
                         customScoringOption,
                         customVisibilityOption,
                         randomOption,
+                        autoStartOption,
                     ]
                     : [
                         tierOption,
                         customSongsOption,
                         vocalTypeOption,
+                        autoStartOption,
                     ],
         }))
 }
 
 /**
- * Inside an already-opened room:
- * - Only Room access can be edited for tournament / casualRoom
- * - Ranked rooms keep their form declared but expose no editable options.
+ * Editable options inside an already-opened room.
  */
 export const roomFormsForType = (
     type: RoomType,
@@ -303,8 +320,15 @@ export const roomFormsForType = (
             options: type === 'tournament'
                 ? [tournamentVisibilityOption]
                 : type === 'casualRoom'
-                    ? [customVisibilityOption]
-                    : [],
+                    ? [
+                        customVisibilityOption,
+                        randomOption,
+                        autoStartOption,
+                    ]
+                    : [
+                        vocalTypeOption,
+                        autoStartOption,
+                    ],
         }))
 }
 
@@ -317,6 +341,7 @@ export type RoomSettings = {
     title: string
     visibility: 'public' | 'private' | 'locked'
     random: boolean
+    autoStart: boolean
     tier: string
     customSongs: CustomSongsMode
     vocalType: RankedVocalType
@@ -337,12 +362,14 @@ export const serializeSettings = (s: RoomSettings) => {
     if (s.type === 'casualRoom') {
         values.push(`title=${encodeURIComponent(s.title || '')}`)
         values.push(`random=${s.random ? '1' : '0'}`)
+        values.push(`autoStart=${s.autoStart ? '1' : '0'}`)
     }
 
     if (s.type === 'rankedRoom') {
         values.push(`tier=${encodeURIComponent(s.tier || 'master')}`)
         values.push(`customSongs=${encodeURIComponent(s.customSongs || 'off')}`)
         values.push(`vocalType=${encodeURIComponent(s.vocalType || 'sekai')}`)
+        values.push(`autoStart=${s.autoStart ? '1' : '0'}`)
     }
 
     return values.join('&')
@@ -481,6 +508,15 @@ export function parseSettings(
             : Boolean(existing?.random)
     )
 
+    const autoStart = (
+        roomType === 'casualRoom' ||
+        roomType === 'rankedRoom'
+    ) && (
+        p.has('autoStart')
+            ? isOn(p.get('autoStart'))
+            : Boolean(existing?.autoStart)
+    )
+
     const customSongs: CustomSongsMode = roomType === 'rankedRoom'
         ? normalizeCustomSongsMode(
             p.get('customSongs') ?? existing?.customSongs,
@@ -517,6 +553,7 @@ export function parseSettings(
         title,
         visibility,
         random,
+        autoStart,
         tier,
         customSongs,
         vocalType,
