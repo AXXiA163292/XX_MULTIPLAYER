@@ -59,7 +59,6 @@ type RoomUser = {
     authentication: string
     signature: string
 }
-
 type Member = {
     id: string
     name: string
@@ -697,7 +696,6 @@ export class Room extends DurableObject<Env> {
             this.st.settings.edition ||= this.st.edition || getLiveEdition()
             this.st.settings.title ??= ''
             this.st.settings.random = this.st.settings.random === true
-
             if (!['public', 'private', 'locked'].includes(this.st.settings.visibility)) {
                 this.st.settings.visibility =
                     this.st.settings.type === 'casualRoom' ? 'public' : 'locked'
@@ -2274,6 +2272,7 @@ export class Room extends DurableObject<Env> {
             levelTag: info?.firstTag,
             levelRating: info?.rating ?? undefined,
             levelConstant: info?.constant ?? undefined,
+            constantSource: info?.constantSource,
             noteCount: info?.noteCount ?? undefined,
             difficulty: info?.difficulty || info?.firstTag || undefined,
             roundKind: kind,
