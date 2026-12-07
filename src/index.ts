@@ -622,12 +622,33 @@ const RANKED_TIERS_UPPER = new Set([
     'MASTER',
 ])
 
+const EDITION_COVER_PREFIX: Record<string, string> = {
+    WINTER: 'W',
+    SPRING: 'P',
+    SUMMER: 'S',
+    FALL: 'F',
+    ULTIMATE: 'U',
+}
+
+function editionCoverCode(edition?: string): string | null {
+    const match = String(edition ?? '')
+        .trim()
+        .toUpperCase()
+        .match(/^(WINTER|SPRING|SUMMER|FALL|ULTIMATE)\s+(\d{4})$/)
+
+    if (!match) return null
+
+    const prefix = EDITION_COVER_PREFIX[match[1]!]
+    return prefix ? `${prefix}${match[2]!.slice(-2)}` : null
+}
+
 async function resolveRoomCover(
     env: WorkerEnv,
     summary: {
         type?: string
         tier?: string
         hostHandle?: string
+        edition?: string
         level?: { address: string; name: string } | null
         coverUrl?: string | null
     },
@@ -678,8 +699,12 @@ async function resolveRoomCover(
     }
 
     if (type === 'tournament') {
+        const editionCode = editionCoverCode(summary.edition)
+
         return {
-            url: '/sonolus/rooms/cover/xx',
+            url: editionCode
+                ? `/sonolus/rooms/cover/${editionCode}`
+                : '/sonolus/rooms/cover/xx',
         }
     }
 
@@ -1116,10 +1141,22 @@ export default {
             })
         }
 
-        if (path === '/sonolus/rooms/cover/xx' && req.method === 'GET') {
-            const obj = await getBucketObject(communityBucket(env), [
-                'chat/XX!.png',
-            ])
+        const tournamentCoverMatch = path.match(
+            /^\/sonolus\/rooms\/cover\/([WPSFU]\d{2}|XX)$/i,
+        )
+
+        if (tournamentCoverMatch && req.method === 'GET') {
+            const editionCode = tournamentCoverMatch[1]!.toUpperCase()
+
+            const keys = editionCode === 'XX'
+                ? ['server/XX!.png']
+                : [
+                    `server/${editionCode}.png`,
+                    'server/XX!.png',
+                ]
+
+            const obj = await getBucketObject(assetsBucket(env), keys)
+
             if (!obj) return new Response(null, { status: 404 })
             return new Response(obj.body, {
                 headers: {
@@ -1426,8 +1463,8 @@ export default {
             const config = await readSiteConfig(env)
 
             const [socialCard, icon] = await Promise.all([
-                getBucketObject(assetsBucket(env), ['server/icon.png']),
-                getBucketObject(assetsBucket(env), ['server/icon.png']),
+                getBucketObject(assetsBucket(env), ['server/XX!.png']),
+                getBucketObject(assetsBucket(env), ['server/XX!.png']),
             ])
 
             return new Response(
@@ -1546,7 +1583,7 @@ export default {
 
         if (path === '/site/social-card.png' && req.method === 'GET') {
             const object = await getBucketObject(assetsBucket(env), [
-                'server/icon.png',
+                'server/XX!.png',
             ])
 
             if (!object) return new Response(null, { status: 404 })
@@ -1561,7 +1598,7 @@ export default {
 
         if (path === '/site/icon.png' && req.method === 'GET') {
             const object = await getBucketObject(assetsBucket(env), [
-                'server/icon.png',
+                'server/XX!.png',
             ])
 
             if (!object) return new Response(null, { status: 404 })
