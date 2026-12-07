@@ -1,4 +1,3 @@
-
 import {
     DEFAULT_OPEN_SCORING,
     DEFAULT_SCORING,
@@ -347,27 +346,24 @@ export type RoomSettings = {
     vocalType: RankedVocalType
 }
 
+/**
+ * Serialize only the options exposed in an opened room.
+ * Creation forms use their own submitted query string.
+ */
 export const serializeSettings = (s: RoomSettings) => {
-    const values = [
-        `type=${s.type}`,
-        `scoring=${s.scoring}`,
-        `visibility=${s.visibility}`,
-    ]
+    const values = [`type=${s.type}`]
 
-    if (!isOpenType(s.type)) {
-        values.push(`edition=${encodeURIComponent(s.edition || '')}`)
-        values.push(`group=${encodeURIComponent(s.group || '')}`)
+    if (s.type === 'tournament') {
+        values.push(`visibility=${encodeURIComponent(s.visibility)}`)
     }
 
     if (s.type === 'casualRoom') {
-        values.push(`title=${encodeURIComponent(s.title || '')}`)
+        values.push(`visibility=${encodeURIComponent(s.visibility)}`)
         values.push(`random=${s.random ? '1' : '0'}`)
         values.push(`autoStart=${s.autoStart ? '1' : '0'}`)
     }
 
     if (s.type === 'rankedRoom') {
-        values.push(`tier=${encodeURIComponent(s.tier || 'master')}`)
-        values.push(`customSongs=${encodeURIComponent(s.customSongs || 'off')}`)
         values.push(`vocalType=${encodeURIComponent(s.vocalType || 'sekai')}`)
         values.push(`autoStart=${s.autoStart ? '1' : '0'}`)
     }
