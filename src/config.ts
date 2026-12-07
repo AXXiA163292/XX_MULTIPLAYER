@@ -1,4 +1,3 @@
-
 import type { EditionData, SheetChart } from './sheets.ts'
 
 export const GROUP_ORDER = [
@@ -91,7 +90,7 @@ export const DEFAULT_SCORING: ScoringMode = 'pp'
 export const DEFAULT_OPEN_SCORING: ScoringMode = 'rankedMatch'
 
 export const SERVER_TITLE = 'XX!'
-export const SERVER_DESCRIPTION = "https://discord.gg/xxsrG9G6f\n\nAXX!A's server!"
+export const SERVER_DESCRIPTION = ''
 
 /** Empty tournament rooms expire after 30 minutes. Other empty rooms expire after 3 minutes. */
 export const EMPTY_ROOM_TTL_MS = 3 * 60 * 1000
