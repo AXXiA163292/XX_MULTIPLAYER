@@ -1,3 +1,5 @@
+import { calculatePP } from './pp.ts'
+import type { ConstantSource } from './ranking.ts'
 import type { ScoringMode } from './config.ts'
 import type { GameplayResult, Sil } from './types.ts'
 
@@ -10,6 +12,7 @@ export type RoundRecord = {
     levelTag?: string
     levelRating?: number
     levelConstant?: number
+    constantSource?: ConstantSource
     noteCount?: number
     difficulty?: string
     roundKind?: RoundKind
@@ -18,6 +21,11 @@ export type RoundRecord = {
     rewindEligibleUserIds?: string[]
     results: Record<string, GameplayResult>
 }
+
+type RoundScoringContext = Pick<
+    RoundRecord,
+    'levelConstant' | 'levelRating' | 'noteCount' | 'difficulty' | 'constantSource'
+>
 
 export const PP_CONFIGURED = true
 
@@ -42,10 +50,14 @@ export function formatGradeShortcut(result: GameplayResult | undefined): string 
     }
 }
 
+/**
+ * Calculate Custom Room PP with the exact same calculator and validation
+ * used by Ranked Room performances.
+ */
 export function roundPoints(
     result: GameplayResult | undefined,
     mode: ScoringMode,
-    round?: Pick<RoundRecord, 'levelConstant' | 'levelRating' | 'noteCount'>,
+    round?: RoundScoringContext,
 ): number {
     if (!result || isPlayerX(result)) return 0
 
@@ -56,35 +68,64 @@ export function roundPoints(
         return p * 3 + g * 2 + gd
     }
 
-    const baseConstant =
-        typeof round?.levelConstant === 'number' && Number.isFinite(round.levelConstant) && round.levelConstant > 0
-            ? round.levelConstant
-            : typeof round?.levelRating === 'number' && Number.isFinite(round.levelRating) && round.levelRating > 0
-                ? round.levelRating
-                : 30
+    const counts = [
+        result.perfect,
+        result.great,
+        result.good,
+        result.miss,
+        result.combo,
+        result.totalCount,
+    ]
 
-    const totalNotes = Math.max(
-        1,
-        Number(round?.noteCount) ||
-            (Number(result.perfect) || 0) +
-                (Number(result.great) || 0) +
-                (Number(result.good) || 0) +
-                (Number(result.miss) || 0),
-    )
+    if (!counts.every(n => Number.isSafeInteger(n) && n >= 0)) {
+        return 0
+    }
 
-    const p = Number(result.perfect) || 0
-    const g = Number(result.great) || 0
-    const gd = Number(result.good) || 0
-    const weightedNotes = p + g * 0.7 + gd * 0.3
-    const accuracyRatio = Math.max(0, Math.min(1, weightedNotes / totalNotes))
+    const noteCount = round?.noteCount ?? result.totalCount
 
-    const gradeBonus =
-        result.grade === 'allPerfect' ? 1.05 :
-        result.grade === 'fullCombo' ? 1.02 :
-        1.0
+    if (
+        !Number.isSafeInteger(noteCount) ||
+        noteCount <= 0 ||
+        result.totalCount !== noteCount ||
+        result.combo > noteCount ||
+        result.perfect + result.great + result.good + result.miss !== noteCount
+    ) {
+        return 0
+    }
 
-    const rawPp = baseConstant * Math.pow(accuracyRatio, 2) * gradeBonus * 10
-    return Math.round(rawPp * 10) / 10
+    if (
+        result.grade === 'allPerfect' &&
+        (result.perfect !== noteCount || result.combo !== noteCount)
+    ) {
+        return 0
+    }
+
+    if (
+        result.grade === 'fullCombo' &&
+        (result.miss !== 0 || result.combo !== noteCount)
+    ) {
+        return 0
+    }
+
+    const rating = Number(round?.levelConstant ?? round?.levelRating)
+
+    if (!Number.isFinite(rating) || rating <= 0 || rating > 50) {
+        return 0
+    }
+
+    return calculatePP({
+        rating,
+        noteCount,
+        perfect: result.perfect,
+        great: result.great,
+        good: result.good,
+        bad: 0,
+        miss: result.miss,
+        combo: result.combo,
+        difficulty: round?.difficulty,
+        constantSource: round?.constantSource,
+        speed: 1,
+    }).pp
 }
 
 /** Standings score: rounded up on PP. */
@@ -109,7 +150,7 @@ export function fmtIndividualScore(pts: number, mode: ScoringMode): string {
 export function fmtDetail(
     result: GameplayResult,
     mode: ScoringMode,
-    round?: Pick<RoundRecord, 'levelConstant' | 'levelRating' | 'noteCount'>,
+    round?: RoundScoringContext,
 ): string {
     const pts = roundPoints(result, mode, round)
     const gradeTag = formatGradeShortcut(result)
@@ -133,7 +174,7 @@ export function compareResults(
     a: GameplayResult,
     b: GameplayResult,
     mode: ScoringMode,
-    round?: Pick<RoundRecord, 'levelConstant' | 'levelRating' | 'noteCount'>,
+    round?: RoundScoringContext,
 ): number {
     const ptsDiff = roundPoints(b, mode, round) - roundPoints(a, mode, round)
     if (ptsDiff !== 0) return ptsDiff
