@@ -1,3 +1,4 @@
+
 import {
     SERVER_DESCRIPTION,
     SERVER_TITLE,
@@ -22,22 +23,13 @@ export function normalizeSiteConfig(value: unknown): SiteConfig {
         ? value as Record<string, unknown>
         : {}
 
-    const read = (
-        key: string,
-        fallback: string,
-        maxLength: number,
-    ) => String(raw[key] ?? fallback).trim().slice(0, maxLength)
+    const read = (key: string, fallback: string, maxLength: number) =>
+        String(raw[key] ?? fallback).trim().slice(0, maxLength)
 
-    let discordUrl = read(
-        'discordUrl',
-        DEFAULT_SITE_CONFIG.discordUrl,
-        300,
-    )
+    let discordUrl = read('discordUrl', DEFAULT_SITE_CONFIG.discordUrl, 300)
 
     try {
-        const parsed = new URL(discordUrl)
-
-        if (parsed.protocol !== 'https:') {
+        if (new URL(discordUrl).protocol !== 'https:') {
             discordUrl = DEFAULT_SITE_CONFIG.discordUrl
         }
     } catch {
@@ -53,7 +45,7 @@ export function normalizeSiteConfig(value: unknown): SiteConfig {
 }
 
 function escapeHtml(value: unknown): string {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;',
         '<': '&lt;',
         '>': '&gt;',
@@ -70,24 +62,11 @@ export function renderSitePage(args: {
 }): string {
     const base = args.base.replace(/\/+$/, '')
     const config = normalizeSiteConfig(args.config)
-
-    const imageUrl = args.hasSocialCard
-        ? `${base}/site/social-card.png`
-        : `${base}/sonolus/server/banner`
-
     const iconUrl = `${base}/site/icon.png`
     const bannerUrl = `${base}/sonolus/server/banner`
-
-    const description = config.description.replace(/\s+/g, ' ').trim()
-
     const sonolusHost = base.replace(/^https?:\/\//, '')
     const sonolusUrl = `https://open.sonolus.com/${sonolusHost}/`
-
-    const imageDimensions = args.hasSocialCard
-        ? `
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="675">`
-        : ''
+    const description = config.description.replace(/\s+/g, ' ').trim()
 
     const favicon = args.hasIcon
         ? `<link rel="icon" type="image/png" href="${escapeHtml(iconUrl)}">`
@@ -98,19 +77,16 @@ export function renderSitePage(args: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Latest updates | ${escapeHtml(config.title)}</title>
-<meta name="description" content="${escapeHtml(description)}">
+<title>XX!</title>
 <meta name="robots" content="index,follow">
-<meta name="theme-color" content="#a34e79">
+<meta name="theme-color" content="#eb4b9b">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="${escapeHtml(config.title)}">
-<meta property="og:title" content="Latest updates | ${escapeHtml(config.title)}">
-<meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:site_name" content="XX!">
+<meta property="og:title" content="XX!">
 <meta property="og:url" content="${escapeHtml(base)}/">
-<meta property="og:image" content="${escapeHtml(imageUrl)}">
-<meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}">
-<meta name="twitter:card" content="summary_large_image">
-${imageDimensions}
+<meta property="og:image" content="${escapeHtml(iconUrl)}">
+<meta property="og:image:secure_url" content="${escapeHtml(iconUrl)}">
+<meta name="twitter:card" content="summary">
 ${favicon}
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -121,14 +97,18 @@ ${favicon}
 :root{
     color-scheme:light;
     --paper:#fffafb;
-    --surface:#fff;
-    --pink:#a34e79;
-    --pink-dark:#783553;
-    --pink-light:#e9c6d6;
-    --pink-pale:#f6e8ee;
+    --surface:#fff0f8;
+    --pink:#eb4b9b;
+    --pink-dark:#bd2875;
+    --pink-light:#f7b7d8;
+    --pink-pale:#fff0f8;
     --ink:#382532;
     --muted:#896f7d;
-    --line:#ead9e1;
+    --line:#f4c9df;
+    --discord:#5865f2;
+    --discord-hover:#4752c4;
+    --sonolus:#46a758;
+    --sonolus-hover:#358442;
     --display:'Montserrat',sans-serif;
     --body:'Red Hat Display',sans-serif;
     font-family:var(--body);
@@ -137,582 +117,183 @@ ${favicon}
     font-synthesis:none;
     text-rendering:optimizeLegibility;
 }
-
 *{box-sizing:border-box}
-
-html{
-    scroll-behavior:smooth;
-    scroll-padding-top:95px;
-}
-
-body{
-    margin:0;
-    min-height:100vh;
-    background:linear-gradient(180deg,#fffafb 0%,#fff7fa 55%,#fcf3f7 100%);
-}
-
-a{
-    color:inherit;
-    text-decoration:none;
-}
-
+html{scroll-behavior:smooth;scroll-padding-top:95px}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#fffafb,#fff5fa 55%,#fcf0f7)}
+a{color:inherit;text-decoration:none}
 button,input,textarea{font:inherit}
 button,a{-webkit-tap-highlight-color:transparent}
-
-.shell{
-    width:min(1080px,calc(100% - 48px));
-    margin:0 auto;
-}
+.shell{width:min(1080px,calc(100% - 48px));margin:0 auto}
 
 /* Header */
-
 .topbar{
-    position:sticky;
-    top:0;
-    z-index:1000;
-    width:100%;
-    height:76px;
-    padding:0 24px;
-    border-bottom:1px solid var(--line);
-    background:#fffafbF2;
-    backdrop-filter:blur(14px);
-    -webkit-backdrop-filter:blur(14px);
+    position:sticky;top:0;z-index:1000;width:100%;height:76px;
+    padding:0 24px;background:var(--pink);color:white;
+    box-shadow:0 3px 14px #bd287522;
 }
-
 .topbar-inner{
-    width:100%;
-    max-width:1080px;
-    height:100%;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:20px;
-    margin:0 auto;
+    width:100%;max-width:1080px;height:100%;display:flex;
+    align-items:center;justify-content:space-between;gap:20px;margin:0 auto;
 }
-
 .brand{
-    display:inline-flex;
-    align-items:center;
-    gap:12px;
-    min-width:0;
-    font-family:var(--display);
-    font-size:18px;
-    font-weight:800;
-    letter-spacing:-.6px;
-    white-space:nowrap;
+    display:inline-flex;align-items:center;gap:12px;min-width:0;
+    font-family:var(--display);font-size:18px;font-weight:800;
+    letter-spacing:-.6px;white-space:nowrap;color:white;
 }
-
 .brand-icon{
-    width:40px;
-    height:40px;
-    flex:0 0 40px;
-    object-fit:contain;
-    border-radius:8px;
+    width:40px;height:40px;flex:0 0 40px;object-fit:contain;
+    border-radius:8px;background:#ffffff20;
 }
-
-.nav{
-    display:flex;
-    align-items:center;
-    gap:9px;
-}
-
+.nav{display:flex;align-items:center;gap:9px}
 .nav-link{
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    min-height:39px;
-    padding:0 14px;
-    border-radius:6px;
-    color:var(--pink-dark);
-    font-size:13px;
-    font-weight:700;
-    transition:background .18s ease,color .18s ease;
+    display:inline-flex;align-items:center;justify-content:center;
+    min-height:39px;padding:0 14px;border-radius:6px;color:white;
+    font-size:13px;font-weight:700;transition:background .18s ease;
 }
+.nav-link:hover{background:#ffffff20}
+.nav-link.discord{background:var(--discord);color:white}
+.nav-link.discord:hover{background:var(--discord-hover)}
+.nav-link.sonolus{background:var(--sonolus);color:white}
+.nav-link.sonolus:hover{background:var(--sonolus-hover)}
 
-.nav-link:hover{background:var(--pink-pale)}
-
-.nav-link.primary{
-    background:var(--pink);
-    color:white;
-}
-
-.nav-link.primary:hover{background:var(--pink-dark)}
-
-/* Main content */
-
+/* Feed */
 .updates{padding:30px 0 65px}
-
 .server-banner{
-    width:100%;
-    aspect-ratio:16/5;
-    overflow:hidden;
-    margin-bottom:35px;
-    border-radius:8px;
-    background:var(--pink-pale);
+    width:100%;aspect-ratio:16/5;overflow:hidden;margin-bottom:35px;
+    border-radius:8px;background:var(--pink-pale);
 }
-
-.server-banner img{
-    display:block;
-    width:100%;
-    height:100%;
-    object-fit:cover;
-}
-
+.server-banner img{display:block;width:100%;height:100%;object-fit:cover}
 .section-head{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:18px;
-    margin-bottom:22px;
+    display:flex;align-items:center;justify-content:space-between;
+    gap:18px;margin-bottom:22px;
 }
-
 .section-head h1{
-    margin:0;
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:clamp(25px,4vw,34px);
-    font-weight:800;
-    letter-spacing:-1.1px;
+    margin:0;color:var(--pink-dark);font-family:var(--display);
+    font-size:clamp(25px,4vw,34px);font-weight:800;letter-spacing:-1.1px;
 }
-
-.post-total{
-    color:var(--muted);
-    font-size:13px;
-    font-weight:700;
-}
-
-/* Filters */
-
-.filters{
-    display:flex;
-    gap:8px;
-    flex-wrap:wrap;
-    margin:0 0 22px;
-}
-
+.post-total{color:var(--muted);font-size:13px;font-weight:700}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
 .filter{
-    min-height:35px;
-    padding:0 14px;
-    border:1px solid var(--line);
-    border-radius:5px;
-    background:transparent;
-    color:var(--muted);
-    font-size:12px;
-    font-weight:700;
-    cursor:pointer;
-    transition:all .18s ease;
+    min-height:35px;padding:0 14px;border:1px solid var(--line);
+    border-radius:5px;background:transparent;color:var(--muted);
+    font-size:12px;font-weight:700;cursor:pointer;transition:all .18s ease;
 }
-
-.filter:hover{
-    border-color:var(--pink-light);
-    color:var(--pink-dark);
-}
-
-.filter[aria-pressed="true"]{
-    border-color:var(--pink);
-    background:var(--pink);
-    color:white;
-}
-
-/* Posts */
-
-.post-list{
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    gap:15px;
-}
-
+.filter:hover{border-color:var(--pink-light);color:var(--pink-dark)}
+.filter[aria-pressed="true"]{border-color:var(--pink);background:var(--pink);color:white}
+.post-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 .post-card{
-    width:100%;
-    min-width:0;
-    min-height:190px;
-    display:flex;
-    flex-direction:column;
-    padding:21px 22px 18px;
-    border:1px solid var(--line);
-    border-radius:7px;
-    background:var(--surface);
-    color:var(--ink);
-    text-align:left;
-    cursor:pointer;
+    width:100%;min-width:0;min-height:190px;display:flex;flex-direction:column;
+    padding:21px 22px 18px;border:1px solid var(--pink-light);
+    border-radius:7px;background:var(--pink-pale);color:var(--ink);
+    text-align:left;cursor:pointer;
     transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
 }
-
 .post-card:hover{
-    transform:translateY(-2px);
-    border-color:var(--pink-light);
-    box-shadow:0 8px 22px #8e456010;
+    transform:translateY(-2px);border-color:var(--pink);
+    box-shadow:0 8px 22px #eb4b9b18;background:#ffe5f2;
 }
-
-.post-card:focus-visible{
-    outline:3px solid var(--pink-light);
-    outline-offset:3px;
-}
-
-.post-meta{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    margin-bottom:15px;
-}
-
+.post-card:focus-visible{outline:3px solid var(--pink-light);outline-offset:3px}
+.post-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
 .category-label{
-    display:inline-flex;
-    align-items:center;
-    gap:7px;
-    color:var(--pink);
-    font-family:var(--display);
-    font-size:10px;
-    font-weight:800;
-    letter-spacing:1px;
-    text-transform:uppercase;
+    display:inline-flex;align-items:center;gap:7px;color:var(--pink);
+    font-family:var(--display);font-size:10px;font-weight:800;
+    letter-spacing:1px;text-transform:uppercase;
 }
-
-.category-label:before{
-    content:'';
-    width:7px;
-    height:7px;
-    border-radius:50%;
-    background:var(--pink);
-}
-
-.post-date{
-    color:#a18b96;
-    font-size:11px;
-    font-weight:600;
-    white-space:nowrap;
-}
-
+.category-label:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--pink)}
+.post-date{color:#a18b96;font-size:11px;font-weight:600;white-space:nowrap}
 .post-title{
-    margin:0 0 9px;
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:18px;
-    font-weight:800;
-    line-height:1.4;
-    letter-spacing:-.35px;
-    overflow-wrap:anywhere;
+    margin:0 0 9px;color:var(--pink-dark);font-family:var(--display);
+    font-size:18px;font-weight:800;line-height:1.4;letter-spacing:-.35px;overflow-wrap:anywhere;
 }
-
 .post-description{
-    display:-webkit-box;
-    -webkit-box-orient:vertical;
-    -webkit-line-clamp:3;
-    overflow:hidden;
-    margin:0;
-    color:#755f6b;
-    font-size:14px;
-    line-height:1.65;
-    white-space:pre-wrap;
-    overflow-wrap:anywhere;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+    overflow:hidden;margin:0;color:#755f6b;font-size:14px;line-height:1.65;
+    white-space:pre-wrap;overflow-wrap:anywhere;
 }
-
-.post-footer{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    margin-top:auto;
-    padding-top:18px;
-    color:#a18b96;
-    font-size:12px;
-}
-
-.post-author{
-    color:#806675;
-    font-weight:700;
-}
-
-.post-open{
-    color:var(--pink);
-    font-size:12px;
-    font-weight:800;
-}
-
+.post-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:18px;color:#a18b96;font-size:12px}
+.post-author{color:#806675;font-weight:700}
+.post-open{color:var(--pink);font-size:12px;font-weight:800}
 .empty-state{
-    grid-column:1/-1;
-    padding:45px 24px;
-    border:1px dashed var(--pink-light);
-    border-radius:7px;
-    background:#fffdfd;
-    color:var(--muted);
-    text-align:center;
+    grid-column:1/-1;padding:45px 24px;border:1px dashed var(--pink-light);
+    border-radius:7px;background:#fffdfd;color:var(--muted);text-align:center;
 }
-
 .empty-state strong{
-    display:block;
-    margin-bottom:7px;
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:15px;
-    font-weight:800;
+    display:block;margin-bottom:7px;color:var(--pink-dark);
+    font-family:var(--display);font-size:15px;font-weight:800;
 }
 
-/* Full post dialog */
-
+/* Post dialog */
 .post-dialog{
-    width:min(720px,calc(100% - 28px));
-    max-width:720px;
-    max-height:min(85vh,850px);
-    padding:0;
-    overflow:hidden;
-    border:1px solid var(--pink-light);
-    border-radius:9px;
-    background:var(--paper);
-    color:var(--ink);
+    width:min(720px,calc(100% - 28px));max-width:720px;max-height:min(85vh,850px);
+    padding:0;overflow:hidden;border:1px solid var(--pink-light);
+    border-radius:9px;background:var(--paper);color:var(--ink);
     box-shadow:0 25px 90px #3a172b35;
 }
-
-.post-dialog::backdrop{
-    background:#24131dcc;
-    backdrop-filter:blur(3px);
-}
-
-.dialog-inner{
-    display:flex;
-    flex-direction:column;
-    max-height:min(85vh,850px);
-}
-
+.post-dialog::backdrop{background:#24131dcc;backdrop-filter:blur(3px)}
+.dialog-inner{display:flex;flex-direction:column;max-height:min(85vh,850px)}
 .dialog-top{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:15px;
-    padding:17px 22px;
-    border-bottom:1px solid var(--line);
-    background:var(--pink-pale);
+    display:flex;align-items:center;justify-content:space-between;gap:15px;
+    padding:17px 22px;border-bottom:1px solid var(--line);background:var(--pink-pale);
 }
-
-.dialog-category{
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:10px;
-    font-weight:800;
-    letter-spacing:1.1px;
-    text-transform:uppercase;
-}
-
+.dialog-category{color:var(--pink-dark);font-family:var(--display);font-size:10px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase}
 .dialog-close{
-    width:34px;
-    height:34px;
-    display:grid;
-    place-items:center;
-    flex:0 0 auto;
-    border:0;
-    border-radius:5px;
-    background:#ffffffb8;
-    color:var(--pink-dark);
-    font-size:22px;
-    line-height:1;
-    cursor:pointer;
+    width:34px;height:34px;display:grid;place-items:center;flex:0 0 auto;
+    border:0;border-radius:5px;background:#ffffffb8;color:var(--pink-dark);
+    font-size:22px;line-height:1;cursor:pointer;
 }
-
 .dialog-close:hover{background:white}
-
-.dialog-content{
-    padding:25px 27px 30px;
-    overflow-y:auto;
-}
-
+.dialog-content{padding:25px 27px 30px;overflow-y:auto}
 .dialog-title{
-    margin:0 0 12px;
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:clamp(22px,4vw,31px);
-    font-weight:800;
-    line-height:1.3;
-    letter-spacing:-.8px;
-    overflow-wrap:anywhere;
+    margin:0 0 12px;color:var(--pink-dark);font-family:var(--display);
+    font-size:clamp(22px,4vw,31px);font-weight:800;line-height:1.3;
+    letter-spacing:-.8px;overflow-wrap:anywhere;
 }
+.dialog-meta{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:23px;color:#987f8c;font-size:12px;font-weight:600}
+.dialog-divider{height:1px;margin-bottom:22px;background:var(--line)}
+.dialog-description{margin:0;color:#55414d;font-size:15px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
 
-.dialog-meta{
-    display:flex;
-    flex-wrap:wrap;
-    gap:8px 16px;
-    margin-bottom:23px;
-    color:#987f8c;
-    font-size:12px;
-    font-weight:600;
-}
-
-.dialog-divider{
-    height:1px;
-    margin-bottom:22px;
-    background:var(--line);
-}
-
-.dialog-description{
-    margin:0;
-    color:#55414d;
-    font-size:15px;
-    line-height:1.85;
-    white-space:pre-wrap;
-    overflow-wrap:anywhere;
-}
-
-/* Community links */
-
+/* Join section */
 .join-section{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:22px;
-    margin:0 0 55px;
-    padding:23px 26px;
-    border:1px solid var(--line);
-    border-radius:7px;
-    background:var(--pink-pale);
+    display:flex;align-items:center;justify-content:space-between;gap:22px;
+    margin:0 0 55px;padding:23px 26px;border:1px solid var(--pink-light);
+    border-radius:7px;background:var(--pink-pale);
 }
-
-.join-copy h2{
-    margin:0;
-    color:var(--pink-dark);
-    font-family:var(--display);
-    font-size:19px;
-    font-weight:800;
-    letter-spacing:-.4px;
-}
-
-.join-copy p{
-    margin:6px 0 0;
-    color:#806675;
-    font-size:13px;
-    line-height:1.6;
-}
-
-.join-actions{
-    display:flex;
-    flex-wrap:wrap;
-    gap:9px;
-}
-
+.join-copy h2{margin:0;color:var(--pink-dark);font-family:var(--display);font-size:19px;font-weight:800;letter-spacing:-.4px}
+.join-copy p{margin:6px 0 0;color:#806675;font-size:13px;line-height:1.6}
+.join-actions{display:flex;flex-wrap:wrap;gap:9px}
 .join-button{
-    min-height:40px;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    padding:0 15px;
-    border:1px solid var(--pink);
-    border-radius:5px;
-    background:var(--pink);
-    color:white;
-    font-size:12px;
-    font-weight:800;
-    transition:background .18s ease;
+    min-height:40px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0 15px;border:1px solid transparent;border-radius:5px;
+    color:white;font-size:12px;font-weight:800;transition:background .18s ease;
 }
+.join-button.discord{background:var(--discord)}
+.join-button.discord:hover{background:var(--discord-hover)}
+.join-button.sonolus{background:var(--sonolus)}
+.join-button.sonolus:hover{background:var(--sonolus-hover)}
 
-.join-button:hover{background:var(--pink-dark)}
-
-.join-button.secondary{
-    background:transparent;
-    color:var(--pink-dark);
-}
-
-.join-button.secondary:hover{background:white}
-
-/* Site editor */
-
+/* Admin editor */
 .editor{padding:0 0 25px}
-
-.editor details{
-    border-top:1px solid var(--line);
-    padding-top:15px;
-}
-
-.editor summary{
-    width:max-content;
-    max-width:100%;
-    color:#987f8c;
-    font-size:12px;
-    font-weight:700;
-    cursor:pointer;
-}
-
-.editor-content{
-    max-width:620px;
-    margin-top:17px;
-    padding:21px;
-    border:1px solid var(--line);
-    border-radius:7px;
-    background:white;
-}
-
-.editor-content>p{
-    margin:0;
-    color:var(--muted);
-    font-size:13px;
-    line-height:1.6;
-}
-
-.editor-grid{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:0 14px;
-}
-
+.editor details{border-top:1px solid var(--line);padding-top:15px}
+.editor summary{width:max-content;max-width:100%;color:#987f8c;font-size:12px;font-weight:700;cursor:pointer}
+.editor-content{max-width:620px;margin-top:17px;padding:21px;border:1px solid var(--line);border-radius:7px;background:white}
+.editor-content>p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .editor-field{margin-top:14px}
 .editor-field.full{grid-column:1/-1}
-
-.editor-field label{
-    display:block;
-    margin-bottom:6px;
-    color:var(--pink-dark);
-    font-size:12px;
-    font-weight:700;
+.editor-field label{display:block;margin-bottom:6px;color:var(--pink-dark);font-size:12px;font-weight:700}
+.editor-field input,.editor-field textarea{
+    width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:5px;
+    background:#fffafb;color:var(--ink);font-size:13px;outline:none;
 }
-
-.editor-field input,
-.editor-field textarea{
-    width:100%;
-    padding:10px 11px;
-    border:1px solid var(--line);
-    border-radius:5px;
-    background:#fffafb;
-    color:var(--ink);
-    font-size:13px;
-    outline:none;
-}
-
-.editor-field input:focus,
-.editor-field textarea:focus{border-color:var(--pink)}
-
-.editor-field textarea{
-    min-height:90px;
-    resize:vertical;
-}
-
-.editor-actions{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    margin-top:17px;
-}
-
-.editor-submit{
-    min-height:38px;
-    padding:0 15px;
-    border:0;
-    border-radius:5px;
-    background:var(--pink);
-    color:white;
-    font-size:12px;
-    font-weight:800;
-    cursor:pointer;
-}
-
+.editor-field input:focus,.editor-field textarea:focus{border-color:var(--pink)}
+.editor-field textarea{min-height:90px;resize:vertical}
+.editor-actions{display:flex;align-items:center;gap:12px;margin-top:17px}
+.editor-submit{min-height:38px;padding:0 15px;border:0;border-radius:5px;background:var(--pink);color:white;font-size:12px;font-weight:800;cursor:pointer}
 .editor-submit:hover{background:var(--pink-dark)}
 .editor-submit:disabled{opacity:.55;cursor:wait}
-
-#saveStatus{
-    min-height:18px;
-    color:var(--muted);
-    font-size:12px;
-}
+#saveStatus{min-height:18px;color:var(--muted);font-size:12px}
 
 /* Responsive */
-
 @media(max-width:760px){
     .shell{width:min(100% - 34px,620px)}
     .post-list{grid-template-columns:1fr}
@@ -720,7 +301,6 @@ button,a{-webkit-tap-highlight-color:transparent}
     .join-section{align-items:flex-start;flex-direction:column}
     .updates{padding-top:22px}
 }
-
 @media(max-width:520px){
     .shell{width:calc(100% - 28px)}
     .topbar{height:68px;padding:0 14px}
@@ -739,14 +319,12 @@ button,a{-webkit-tap-highlight-color:transparent}
     .editor-grid{grid-template-columns:1fr}
     .editor-field.full{grid-column:auto}
 }
-
 @media(prefers-reduced-motion:reduce){
     html{scroll-behavior:auto}
     *,*:before,*:after{transition:none!important}
 }
 </style>
 </head>
-
 <body>
 
 <header class="topbar">
@@ -755,19 +333,16 @@ button,a{-webkit-tap-highlight-color:transparent}
             <img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'">
             <span>XX! Championship</span>
         </a>
-
         <nav class="nav" aria-label="Main navigation">
             <a class="nav-link" href="#updates">Updates</a>
-            <a class="nav-link" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a>
-            <a class="nav-link primary" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>
+            <a class="nav-link sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a>
+            <a class="nav-link discord" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>
         </nav>
     </div>
 </header>
 
 <main class="shell">
-
     <section class="updates" id="updates" aria-labelledby="updatesTitle">
-
         <div class="server-banner">
             <img src="${escapeHtml(bannerUrl)}" alt="XX! Championship server banner" onerror="this.parentElement.hidden=true">
         </div>
@@ -785,12 +360,8 @@ button,a{-webkit-tap-highlight-color:transparent}
         </div>
 
         <div class="post-list" id="postList" aria-live="polite">
-            <div class="empty-state">
-                <strong>Loading updates</strong>
-                Fetching the latest community posts.
-            </div>
+            <div class="empty-state"><strong>Loading updates</strong>Fetching the latest community posts.</div>
         </div>
-
     </section>
 
     <section class="join-section" aria-label="Join the community">
@@ -798,52 +369,41 @@ button,a{-webkit-tap-highlight-color:transparent}
             <h2>XX! Community</h2>
             <p>Follow the latest news and join the conversation.</p>
         </div>
-
         <div class="join-actions">
-            <a class="join-button" id="discordButton" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Join Discord ↗</a>
-            <a class="join-button secondary" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Open in Sonolus ↗</a>
+            <a class="join-button discord" id="discordButton" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Join Discord ↗</a>
+            <a class="join-button sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Open in Sonolus ↗</a>
         </div>
     </section>
-
 </main>
 
 <div class="shell editor">
     <details>
         <summary>Edit public site information</summary>
-
         <div class="editor-content">
             <p>Use the server admin key to update the title, description and Discord invite shown on this page.</p>
-
             <form id="siteEditor">
                 <div class="editor-grid">
-
                     <div class="editor-field full">
                         <label for="adminKey">Admin key</label>
                         <input id="adminKey" type="password" autocomplete="current-password" required>
                     </div>
-
                     <div class="editor-field">
                         <label for="editTitle">Site title</label>
                         <input id="editTitle" maxlength="60" required value="${escapeHtml(config.title)}">
                     </div>
-
                     <div class="editor-field">
                         <label for="editTagline">Tagline</label>
                         <input id="editTagline" maxlength="100" value="${escapeHtml(config.tagline)}">
                     </div>
-
                     <div class="editor-field full">
                         <label for="editDescription">Description</label>
                         <textarea id="editDescription" maxlength="500">${escapeHtml(config.description)}</textarea>
                     </div>
-
                     <div class="editor-field full">
                         <label for="editDiscord">Discord invite URL</label>
                         <input id="editDiscord" type="url" maxlength="300" value="${escapeHtml(config.discordUrl)}">
                     </div>
-
                 </div>
-
                 <div class="editor-actions">
                     <button class="editor-submit" id="saveButton" type="submit">Save changes</button>
                     <span id="saveStatus" role="status" aria-live="polite"></span>
@@ -855,31 +415,24 @@ button,a{-webkit-tap-highlight-color:transparent}
 
 <dialog class="post-dialog" id="postDialog" aria-labelledby="dialogTitle">
     <div class="dialog-inner">
-
         <div class="dialog-top">
             <span class="dialog-category" id="dialogCategory">Community post</span>
             <button class="dialog-close" id="dialogClose" type="button" aria-label="Close">×</button>
         </div>
-
         <div class="dialog-content">
             <h2 class="dialog-title" id="dialogTitle"></h2>
-
             <div class="dialog-meta">
                 <span id="dialogAuthor"></span>
                 <time id="dialogDate"></time>
             </div>
-
             <div class="dialog-divider"></div>
-
             <p class="dialog-description" id="dialogDescription"></p>
         </div>
-
     </div>
 </dialog>
 
 <script>
 const byId=id=>document.getElementById(id);
-
 let allPosts=[];
 let activeFilter='all';
 
@@ -891,18 +444,10 @@ const categoryNames={
 
 function formatDate(value){
     const time=typeof value==='number'?value:Number(value);
-
     if(!Number.isFinite(time)||time<=0)return '';
-
     const date=new Date(time);
-
     if(Number.isNaN(date.getTime()))return '';
-
-    return new Intl.DateTimeFormat(undefined,{
-        day:'numeric',
-        month:'long',
-        year:'numeric'
-    }).format(date);
+    return new Intl.DateTimeFormat(undefined,{day:'numeric',month:'long',year:'numeric'}).format(date);
 }
 
 function openPost(post){
@@ -931,11 +476,7 @@ function makePostCard(post){
     const date=document.createElement('time');
     date.className='post-date';
     date.textContent=formatDate(post.time);
-
-    if(date.textContent&&typeof post.time==='number'){
-        date.dateTime=new Date(post.time).toISOString();
-    }
-
+    if(date.textContent&&typeof post.time==='number')date.dateTime=new Date(post.time).toISOString();
     meta.append(category,date);
 
     const title=document.createElement('h3');
@@ -959,146 +500,96 @@ function makePostCard(post){
 
     footer.append(author,open);
     article.append(meta,title,description,footer);
-
     article.addEventListener('click',()=>openPost(post));
-
     article.addEventListener('keydown',event=>{
         if(event.key==='Enter'||event.key===' '){
             event.preventDefault();
             openPost(post);
         }
     });
-
     return article;
 }
 
 function renderPosts(){
     const list=byId('postList');
-
-    const visible=activeFilter==='all'
-        ?allPosts
-        :allPosts.filter(post=>post.category===activeFilter);
-
+    const visible=activeFilter==='all'?allPosts:allPosts.filter(post=>post.category===activeFilter);
     list.replaceChildren();
-
-    byId('postTotal').textContent=
-        visible.length+' '+(visible.length===1?'post':'posts');
+    byId('postTotal').textContent=visible.length+' '+(visible.length===1?'post':'posts');
 
     if(!visible.length){
         const empty=document.createElement('div');
         empty.className='empty-state';
-
         const heading=document.createElement('strong');
-        heading.textContent=activeFilter==='all'
-            ?'Nothing published yet'
-            :'No posts in this category';
-
+        heading.textContent=activeFilter==='all'?'Nothing published yet':'No posts in this category';
         const message=document.createElement('span');
-        message.textContent=activeFilter==='all'
-            ?'New community updates will appear here.'
-            :'Try another category to see more updates.';
-
+        message.textContent=activeFilter==='all'?'New community updates will appear here.':'Try another category to see more updates.';
         empty.append(heading,message);
         list.append(empty);
         return;
     }
-
     visible.forEach(post=>list.append(makePostCard(post)));
 }
 
 byId('postFilters').addEventListener('click',event=>{
     const button=event.target.closest('button[data-filter]');
-
     if(!button)return;
-
     activeFilter=button.dataset.filter||'all';
-
-    byId('postFilters')
-        .querySelectorAll('button[data-filter]')
-        .forEach(item=>{
-            item.setAttribute('aria-pressed',String(item===button));
-        });
-
+    byId('postFilters').querySelectorAll('button[data-filter]').forEach(item=>{
+        item.setAttribute('aria-pressed',String(item===button));
+    });
     renderPosts();
 });
 
-byId('dialogClose').addEventListener('click',()=>{
-    byId('postDialog').close();
-});
-
+byId('dialogClose').addEventListener('click',()=>byId('postDialog').close());
 byId('postDialog').addEventListener('click',event=>{
-    if(event.target===byId('postDialog')){
-        byId('postDialog').close();
-    }
+    if(event.target===byId('postDialog'))byId('postDialog').close();
 });
 
 async function loadSite(){
     const list=byId('postList');
-
     try{
         const response=await fetch('/api/site',{cache:'no-store'});
-
-        if(!response.ok){
-            throw new Error('Could not load community posts.');
-        }
-
+        if(!response.ok)throw new Error('Could not load community posts.');
         const data=await response.json();
         const settings=data.settings||{};
-
         const title=settings.title||${JSON.stringify(DEFAULT_SITE_CONFIG.title)};
         const discordUrl=settings.discordUrl||${JSON.stringify(DEFAULT_SITE_CONFIG.discordUrl)};
-
-        document.title='Latest updates | '+title;
-
+        document.title='XX!';
         byId('discordNav').href=discordUrl;
         byId('discordButton').href=discordUrl;
-
         allPosts=Array.isArray(data.posts)?data.posts.slice():[];
-
         renderPosts();
-
         byId('editTitle').value=title;
         byId('editTagline').value=settings.tagline||'';
         byId('editDescription').value=settings.description||'';
         byId('editDiscord').value=discordUrl;
-
-    }catch(error){
+    }catch{
         list.replaceChildren();
-
         const empty=document.createElement('div');
         empty.className='empty-state';
-
         const heading=document.createElement('strong');
         heading.textContent='Updates are unavailable';
-
         const message=document.createElement('span');
         message.textContent='The community feed could not be loaded. Please try again later.';
-
         empty.append(heading,message);
         list.append(empty);
-
         byId('postTotal').textContent='';
     }
 }
 
 byId('siteEditor').addEventListener('submit',async event=>{
     event.preventDefault();
-
     const status=byId('saveStatus');
     const button=byId('saveButton');
-
     status.textContent='Saving…';
     button.disabled=true;
-
     const key=byId('adminKey').value.trim();
-
     const settings={
         title:byId('editTitle').value,
         tagline:byId('editTagline').value,
         description:byId('editDescription').value,
         discordUrl:byId('editDiscord').value
     };
-
     try{
         const response=await fetch('/api/site',{
             method:'POST',
@@ -1108,21 +599,12 @@ byId('siteEditor').addEventListener('submit',async event=>{
             },
             body:JSON.stringify(settings)
         });
-
         const result=await response.json().catch(()=>({}));
-
-        if(!response.ok){
-            throw new Error(result.message||'Could not save site settings.');
-        }
-
+        if(!response.ok)throw new Error(result.message||'Could not save site settings.');
         status.textContent='Saved.';
         await loadSite();
-
     }catch(error){
-        status.textContent=error instanceof Error
-            ?error.message
-            :'Could not save site settings.';
-
+        status.textContent=error instanceof Error?error.message:'Could not save site settings.';
     }finally{
         button.disabled=false;
     }
@@ -1130,7 +612,6 @@ byId('siteEditor').addEventListener('submit',async event=>{
 
 loadSite();
 </script>
-
 </body>
 </html>`
 }
