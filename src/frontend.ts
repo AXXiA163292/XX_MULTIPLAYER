@@ -217,7 +217,7 @@ color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor
 .player-handle{margin-left:5px;color:var(--muted);font-size:9px}
 .stat{font-variant-numeric:tabular-nums}
 .pp-stat{color:var(--accent);font-family:var(--display);font-weight:800;font-variant-numeric:tabular-nums}
-.player-summary{margin-bottom:15px}
+.player-summary{margin-top:15px}
 .player-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px}
 .summary-stat{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
 .summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
@@ -394,12 +394,12 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </section>
 <section class="page hidden" id="rankedPage">
 <div class="page-heading"><div class="ranked-header-row"><div><h1>Ranked Match</h1><p>Season rankings and ranked performances.</p></div><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select></div></div>
-<section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 <div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
 <section class="panel">
 <div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div>
 <div id="rankContent"><div class="empty-state"><strong>Loading ranking</strong></div></div>
 </section>
+<section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 </section>
 <section class="page hidden" id="settingsPage">
 <div class="page-heading"><div><h1>Settings</h1><p>Account and display preferences.</p></div></div>
@@ -450,6 +450,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 (function(){
 'use strict';
 var $=id=>document.getElementById(id);
+var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
 var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
@@ -492,6 +493,44 @@ return Number.isFinite(n)?n.toFixed(digits===undefined?1:digits):'—';
 function intText(value){
 var n=Number(value);
 return Number.isFinite(n)?String(Math.round(n)):'—';
+}
+function extractUrl(candidate){
+if(!candidate)return '';
+if(typeof candidate==='string')return candidate.trim();
+if(typeof candidate==='object'){
+if(typeof candidate.url==='string')return candidate.url.trim();
+if(typeof candidate.src==='string')return candidate.src.trim();
+if(typeof candidate.href==='string')return candidate.href.trim();
+}
+return '';
+}
+function resolveJacketUrl(p){
+if(!p||typeof p!=='object')return UNKNOWN_JACKET;
+var candidates=[
+p.jacketUrl,
+p.coverUrl,
+p.jacket,
+p.cover,
+p.artworkUrl,
+p.thumbnailUrl,
+p.iconUrl,
+p.image,
+p.level&&p.level.cover,
+p.level&&p.level.jacket,
+p.level&&p.level.coverUrl,
+p.level&&p.level.jacketUrl,
+p.song&&p.song.cover,
+p.song&&p.song.jacket,
+p.song&&p.song.coverUrl,
+p.song&&p.song.jacketUrl
+];
+for(var i=0;i<candidates.length;i++){
+var val=extractUrl(candidates[i]);
+if(!val)continue;
+if(/^https?:\/\//i.test(val)||val.startsWith('/'))return val;
+return SITE_BASE+'/'+val.replace(/^\/+/,'');
+}
+return UNKNOWN_JACKET;
 }
 function resolvePerfPlayerName(p,fallbackHandle){
 var h=String((p&&(p.handle||p.playerHandle||p.userHandle))||fallbackHandle||'').trim();
@@ -934,10 +973,14 @@ if(g==='FAIL'||g==='FAILED'||g==='D'||g==='F')return 'grade-fail';
 return '';
 }
 function attachJacket(img,p){
-img.src=UNKNOWN_JACKET;
+var src=resolveJacketUrl(p);
+img.src=src;
 img.alt='';
 img.loading='lazy';
-img.onerror=()=>img.remove();
+img.onerror=function(){
+if(src!==UNKNOWN_JACKET&&this.src!==UNKNOWN_JACKET)this.src=UNKNOWN_JACKET;
+else this.remove();
+};
 }
 function addPerformanceDetails(body,p,colSpan){
 var tr=make('tr','performance-detail-row');
