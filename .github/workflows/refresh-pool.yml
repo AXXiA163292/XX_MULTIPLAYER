@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Refresh all ranked assets
         env:
-          WORKER_URL: https://xx-multiplayer.axxia163292.workers.dev
+          WORKER_URL: https://xx.axxia163292.workers.dev
           RANKING_ADMIN_KEY: ${{ secrets.RANKING_ADMIN_KEY }}
         run: |
           set -euo pipefail
