@@ -1,20 +1,64 @@
+
 import { calculatePP } from './pp.ts'
 import type { GameplayResult } from './types.ts'
 
-export const REGISTERED_USERS = [
-    ['163292','690568238605533214'],
-    ['3227470',''],
-    ['409518','805205736627634206'],
-    ['663833','1223053823652659294'],
-    ['283420','1088451901886046289'],
-    ['570154','1450170494170169486'],
-    ['616342','619842965636120577'],
-    ['13336','711973124358275153'],
-] as const
+export type RegisteredUser = {
+    handle: string
+    discordId: string
+}
 
-export function handleForDiscordId(discordUserId: string): string | null {
+export const DEFAULT_REGISTERED_USERS: RegisteredUser[] = [
+    { handle: '163292', discordId: '690568238605533214' },
+    { handle: '3227470', discordId: '' },
+    { handle: '409518', discordId: '805205736627634206' },
+    { handle: '663833', discordId: '1223053823652659294' },
+    { handle: '283420', discordId: '1088451901886046289' },
+    { handle: '570154', discordId: '1450170494170169486' },
+    { handle: '616342', discordId: '619842965636120577' },
+    { handle: '13336', discordId: '711973124358275153' },
+]
+
+export const REGISTERED_USERS = DEFAULT_REGISTERED_USERS.map(
+    user => [user.handle, user.discordId] as const,
+)
+
+export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
+    if (!Array.isArray(value)) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+
+    const result: RegisteredUser[] = []
+    const handles = new Set<string>()
+    const discordIds = new Set<string>()
+
+    for (const entry of value) {
+        if (!entry || typeof entry !== 'object') continue
+
+        const item = entry as Record<string, unknown>
+        const handle = String(item.handle ?? '').trim()
+        const discordId = String(item.discordId ?? '').trim()
+
+        if (!handle || !/^[0-9]+$/.test(handle)) continue
+        if (handle.length > 24 || discordId.length > 32) continue
+        if (discordId && !/^[0-9]+$/.test(discordId)) continue
+        if (handles.has(handle)) continue
+        if (discordId && discordIds.has(discordId)) continue
+
+        handles.add(handle)
+        if (discordId) discordIds.add(discordId)
+
+        result.push({ handle, discordId })
+    }
+
+    return result
+}
+
+export function handleForDiscordId(
+    discordUserId: string,
+    users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
+): string | null {
     const id = String(discordUserId).trim()
-    return REGISTERED_USERS.find(([, uid]) => uid === id)?.[0] ?? null
+    if (!id) return null
+
+    return users.find(user => user.discordId === id)?.handle ?? null
 }
 
 export const RANKING_SETTINGS = {
@@ -49,7 +93,7 @@ export type RankMatch = {
     startedAt: number
     endedAt: number
     tier: string
-        chart: {
+    chart: {
         key: string
         title: string
         difficulty: string
@@ -84,10 +128,10 @@ export type RankReceipt = {
     players: Record<string, RankUpdate>
 }
 
-export const isRegistered = (handle: string) =>
-    REGISTERED_USERS.some(([registeredHandle]) =>
-        registeredHandle === String(handle).trim()
-    )
+export const isRegistered = (
+    handle: string,
+    users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
+) => users.some(user => user.handle === String(handle).trim())
 
 export const isRankedTier = (tier: string) =>
     (RANKING_SETTINGS.tiers as readonly string[])
@@ -100,7 +144,6 @@ export function seasonById(id: string): Season | null {
     if (!m) return null
 
     const year = Number(m[1])
-
     if (year < 2020 || year > 2200) return null
 
     const name = m[2]!
@@ -136,7 +179,6 @@ export function seasonAt(time = Date.now()): Season {
         'AUTUMN',
     ]) {
         const season = seasonById(`${year}-${name}`)!
-
         if (time < season.endsAt) return season
     }
 
@@ -153,9 +195,7 @@ export function topScores(
     )
 
     if (Number.isFinite(pp) && pp >= 0) {
-        for (let i = 0; i < copies; i++) {
-            values.push(pp)
-        }
+        for (let i = 0; i < copies; i++) values.push(pp)
     }
 
     return values
@@ -170,10 +210,7 @@ export function weightedPP(scores: number[]): number {
         .slice(0, RANKING_SETTINGS.topCount)
         .reduce(
             (sum, pp, i) =>
-                sum + pp * Math.pow(
-                    RANKING_SETTINGS.weight,
-                    i,
-                ),
+                sum + pp * Math.pow(RANKING_SETTINGS.weight, i),
             0,
         )
 }
@@ -251,7 +288,7 @@ function performance(
         speed: 1,
     })
 
-        return {
+    return {
         pp: result.pp,
         rating: result.chartRating,
         baseConstant: rating,
@@ -283,7 +320,10 @@ const comparePerformance = (a: Perf, b: Perf) =>
     b.perfect - a.perfect ||
     b.combo - a.combo
 
-export function matchAwards(match: RankMatch) {
+export function matchAwards(
+    match: RankMatch,
+    registeredUsers: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
+) {
     const unique = [
         ...new Map(
             match.participants.map(p => [p.handle, p]),
@@ -308,13 +348,12 @@ export function matchAwards(match: RankMatch) {
 
     const registered = all.filter(
         x =>
-            isRegistered(x.player.handle) &&
+            isRegistered(x.player.handle, registeredUsers) &&
             x.player.started,
     )
 
     const battle =
-        registered.length >=
-            RANKING_SETTINGS.minBattlePlayers &&
+        registered.length >= RANKING_SETTINGS.minBattlePlayers &&
         valid.length > 0
 
     const tied =
