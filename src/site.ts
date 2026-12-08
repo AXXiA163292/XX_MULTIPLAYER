@@ -91,7 +91,7 @@ export function renderSitePage(args: {
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#a34e79">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="XX!">
+<meta property="og:site_name" content="AXX!A&#39;s server">
 <meta property="og:title" content="XX!">
 <meta property="og:url" content="${escapeHtml(base)}/">
 <meta property="og:image" content="${escapeHtml(imageUrl)}">
