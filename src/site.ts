@@ -1082,3 +1082,61 @@ button,a{-webkit-tap-highlight-color:transparent}
 </body>
 </html>`
 }
+
+const SITE_IMAGE_KEYS = ['server/XX!.png']
+
+export type SiteRouteDeps = {
+    base: string
+    readConfig: () => Promise<SiteConfig>
+    getImage: (keys: string[]) => Promise<R2ObjectBody | null>
+}
+
+/**
+ * Handles everything the public website and its Discord embed need:
+ * the page at "/" and the image at "/site/icon.png" (alias "/site/social-card.png").
+ * Returns null when the path is not a site route.
+ */
+export async function handleSiteRoute(
+    path: string,
+    method: string,
+    deps: SiteRouteDeps,
+): Promise<Response | null> {
+    if (method !== 'GET') return null
+
+    if (path === '/site/icon.png' || path === '/site/social-card.png') {
+        const object = await deps.getImage(SITE_IMAGE_KEYS)
+
+        if (!object) return new Response(null, { status: 404 })
+
+        return new Response(object.body, {
+            headers: {
+                'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
+                'Cache-Control': 'public, max-age=3600',
+            },
+        })
+    }
+
+    if (path === '/') {
+        const [config, image] = await Promise.all([
+            deps.readConfig(),
+            deps.getImage(SITE_IMAGE_KEYS),
+        ])
+
+        return new Response(
+            renderSitePage({
+                base: deps.base,
+                config,
+                hasSocialCard: Boolean(image),
+                hasIcon: Boolean(image),
+            }),
+            {
+                headers: {
+                    'Content-Type': 'text/html; charset=UTF-8',
+                    'Cache-Control': 'no-cache',
+                },
+            },
+        )
+    }
+
+    return null
+}
