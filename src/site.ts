@@ -29,8 +29,9 @@ export function normalizeSiteConfig(value: unknown): SiteConfig {
     let discordUrl = read('discordUrl', DEFAULT_SITE_CONFIG.discordUrl, 300)
 
     try {
-        const parsed = new URL(discordUrl)
-        if (parsed.protocol !== 'https:') discordUrl = DEFAULT_SITE_CONFIG.discordUrl
+        if (new URL(discordUrl).protocol !== 'https:') {
+            discordUrl = DEFAULT_SITE_CONFIG.discordUrl
+        }
     } catch {
         discordUrl = DEFAULT_SITE_CONFIG.discordUrl
     }
@@ -71,29 +72,55 @@ export function renderSitePage(args: {
         : ''
 
     return `<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XX! Championship</title>
+<title>XX!</title>
 <meta name="robots" content="index,follow">
-<meta name="theme-color" content="#17191e">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="XX! Championship">
-<meta property="og:title" content="XX! Championship">
+<meta property="og:site_name" content="XX!">
+<meta property="og:title" content="XX!">
 <meta property="og:description" content="${escapeHtml(config.description)}">
 <meta property="og:url" content="${escapeHtml(base)}/">
 <meta property="og:image" content="${escapeHtml(iconUrl)}">
 <meta property="og:image:secure_url" content="${escapeHtml(iconUrl)}">
-<meta property="og:image:alt" content="XX! Championship server icon">
+<meta property="og:image:alt" content="XX! server icon">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${escapeHtml(iconUrl)}">
 ${favicon}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
 <style>
 :root{
+    color-scheme:light;
+    --bg:#f7f8fa;
+    --surface:#ffffff;
+    --surface2:#f0f2f5;
+    --surface3:#e7eaf0;
+    --ink:#242832;
+    --muted:#737b89;
+    --line:#dfe3e9;
+    --accent:#a34e79;
+    --accent-soft:#f5eaf0;
+    --discord:#5865f2;
+    --discord-hover:#4752c4;
+    --sonolus:#343943;
+    --sonolus-hover:#20242c;
+    --success:#238b5b;
+    --danger:#c94c58;
+    --display:'Space Grotesk',sans-serif;
+    --body:'DM Sans',sans-serif;
+    font-family:var(--body);
+    color:var(--ink);
+    background:var(--bg);
+    font-synthesis:none;
+    text-rendering:optimizeLegibility;
+}
+html[data-theme="dark"]{
     color-scheme:dark;
     --bg:#111318;
     --surface:#191c23;
@@ -103,37 +130,30 @@ ${favicon}
     --muted:#9299a8;
     --line:#303541;
     --accent:#d9a5c1;
-    --accent-dark:#b8799b;
-    --discord:#5865f2;
-    --discord-hover:#4752c4;
-    --sonolus:#353a43;
-    --sonolus-hover:#464d59;
+    --accent-soft:#382b35;
     --success:#55bd88;
     --danger:#e06d75;
-    --display:'Space Grotesk',sans-serif;
-    --body:'DM Sans',sans-serif;
-    font-family:var(--body);
-    color:var(--ink);
-    background:var(--bg);
-    font-synthesis:none;
-    text-rendering:optimizeLegibility;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:90px}
-body{margin:0;min-height:100vh;background:var(--bg)}
+html{scroll-behavior:smooth;scroll-padding-top:85px}
+body{margin:0;min-height:100vh;background:var(--bg);padding-bottom:86px}
 button,input,textarea,select{font:inherit}
 button,a{-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 button{color:inherit}
 .shell{width:min(1120px,calc(100% - 44px));margin:0 auto}
+.hidden{display:none!important}
+
+/* Header */
+
 .topbar{
     position:sticky;
     top:0;
     z-index:1000;
-    height:72px;
+    height:68px;
     padding:0 24px;
-    background:#17191f;
-    border-bottom:1px solid #303541;
+    background:var(--surface);
+    border-bottom:1px solid var(--line);
 }
 .topbar-inner{
     width:100%;
@@ -142,150 +162,166 @@ button{color:inherit}
     display:flex;
     align-items:center;
     justify-content:space-between;
-    gap:20px;
+    gap:18px;
     margin:auto;
 }
 .brand{
     display:flex;
     align-items:center;
-    gap:11px;
+    gap:10px;
     min-width:0;
     font-family:var(--display);
-    font-size:17px;
+    font-size:19px;
     font-weight:700;
     white-space:nowrap;
 }
 .brand-icon{
-    width:39px;
-    height:39px;
-    flex:0 0 39px;
+    width:38px;
+    height:38px;
+    flex:0 0 38px;
     object-fit:contain;
     border-radius:8px;
-    background:#ffffff12;
+    background:var(--surface2);
 }
-.nav{display:flex;align-items:center;gap:5px}
-.nav-link{
+.header-actions{display:flex;align-items:center;gap:8px}
+.header-link{
+    min-height:36px;
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    min-height:38px;
-    padding:0 13px;
-    border-radius:6px;
-    color:#b6bbc6;
-    font-size:12px;
-    font-weight:700;
-    transition:background .16s,color .16s;
+    padding:0 12px;
+    border:0;
+    border-radius:5px;
+    font-size:11px;
+    font-weight:800;
+    cursor:pointer;
 }
-.nav-link:hover,.nav-link.active{background:#ffffff0d;color:white}
-.nav-link.discord{background:var(--discord);color:white}
-.nav-link.discord:hover{background:var(--discord-hover)}
-.nav-link.sonolus{background:var(--sonolus);color:white}
-.nav-link.sonolus:hover{background:var(--sonolus-hover)}
-main{min-height:65vh}
+.header-link.discord{background:var(--discord);color:white}
+.header-link.discord:hover{background:var(--discord-hover)}
+.header-link.sonolus{background:var(--sonolus);color:white}
+.header-link.sonolus:hover{background:var(--sonolus-hover)}
+.header-login{
+    min-height:36px;
+    padding:0 13px;
+    border:1px solid var(--line);
+    border-radius:5px;
+    background:var(--surface2);
+    color:var(--ink);
+    font-size:11px;
+    font-weight:800;
+    cursor:pointer;
+}
+.header-login:hover{background:var(--surface3)}
+.header-user{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-height:36px;
+    padding:0 10px;
+    border:1px solid var(--line);
+    border-radius:5px;
+    background:var(--surface2);
+    color:var(--ink);
+    font-size:11px;
+    font-weight:700;
+    cursor:pointer;
+}
+.header-user-name{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.header-user-handle{color:var(--muted);font-weight:500}
+
+/* Banner */
+
 .hero{
-    position:relative;
-    margin:22px 0 0;
+    margin:20px 0 0;
     overflow:hidden;
-    border:1px solid #303541;
-    border-radius:12px;
-    background:#191c23;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--surface);
 }
 .hero-banner{
     width:100%;
     aspect-ratio:16/5;
     max-height:310px;
     overflow:hidden;
-    background:#20242d;
+    background:var(--surface2);
 }
 .hero-banner img{display:block;width:100%;height:100%;object-fit:cover}
 .hero-content{
-    position:relative;
     display:flex;
     align-items:center;
-    gap:17px;
-    padding:20px 24px;
-    background:linear-gradient(180deg,#191c23 0%,#171a20 100%);
+    gap:15px;
+    padding:17px 21px;
+    background:var(--surface);
 }
 .hero-icon{
-    width:58px;
-    height:58px;
-    flex:0 0 58px;
+    width:51px;
+    height:51px;
+    flex:0 0 51px;
     object-fit:contain;
-    border:1px solid #ffffff20;
-    border-radius:10px;
-    background:#ffffff0b;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:var(--surface2);
 }
 .hero-title{
     margin:0;
     font-family:var(--display);
-    font-size:clamp(20px,3vw,27px);
+    font-size:25px;
     font-weight:700;
     letter-spacing:-.7px;
 }
-.hero-tagline{margin:5px 0 0;color:var(--muted);font-size:13px}
-.page{padding:27px 0 65px}
+.hero-tagline{margin:4px 0 0;color:var(--muted);font-size:12px}
+
+/* Pages */
+
+main{min-height:65vh}
+.page{padding:27px 0 55px}
 .page-heading{
     display:flex;
     align-items:flex-end;
     justify-content:space-between;
     gap:16px;
-    margin-bottom:22px;
+    margin-bottom:21px;
 }
 .page-heading h1{
     margin:0;
     font-family:var(--display);
-    font-size:27px;
+    font-size:26px;
     font-weight:700;
     letter-spacing:-.7px;
 }
-.page-heading p{margin:6px 0 0;color:var(--muted);font-size:13px}
-.muted{color:var(--muted)}
-.tabs{
-    display:flex;
-    gap:5px;
-    margin:0 0 22px;
-    padding:5px;
+.page-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.panel{
+    padding:20px;
     border:1px solid var(--line);
     border-radius:8px;
     background:var(--surface);
 }
-.tab{
-    flex:1;
-    min-height:39px;
-    border:0;
-    border-radius:5px;
-    background:transparent;
-    color:var(--muted);
-    font-size:12px;
-    font-weight:700;
-    cursor:pointer;
-}
-.tab:hover{background:#ffffff08;color:white}
-.tab.active{background:var(--surface3);color:white}
-.panel{
-    padding:21px;
-    border:1px solid var(--line);
-    border-radius:9px;
-    background:var(--surface);
-}
-.panel+.panel{margin-top:15px}
+.panel+.panel{margin-top:14px}
 .panel-heading{
     display:flex;
     align-items:center;
     justify-content:space-between;
     gap:14px;
-    margin-bottom:17px;
+    margin-bottom:16px;
 }
 .panel-heading h2{
     margin:0;
     font-family:var(--display);
-    font-size:17px;
+    font-size:16px;
     font-weight:700;
 }
-.panel-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
-.filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:17px}
+.panel-heading p{margin:4px 0 0;color:var(--muted);font-size:11px}
+.panel-heading-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.status{min-height:16px;color:var(--muted);font-size:11px}
+.status.success{color:var(--success)}
+.status.error{color:var(--danger)}
+
+/* Posts */
+
+.filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
 .filter{
-    min-height:33px;
+    min-height:32px;
     padding:0 12px;
     border:1px solid var(--line);
     border-radius:5px;
@@ -295,27 +331,27 @@ main{min-height:65vh}
     font-weight:700;
     cursor:pointer;
 }
-.filter:hover{border-color:#666d7c;color:white}
-.filter.active{border-color:var(--accent-dark);background:#b8799b20;color:#edc4d9}
+.filter:hover{border-color:var(--accent);color:var(--ink)}
+.filter.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .post-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 .post-card{
     display:flex;
     flex-direction:column;
     min-width:0;
-    min-height:190px;
-    padding:19px;
+    min-height:185px;
+    padding:18px;
     border:1px solid var(--line);
     border-radius:7px;
-    background:var(--surface2);
-    transition:border-color .16s,background .16s;
+    background:var(--surface);
+    transition:border-color .15s,background .15s;
 }
-.post-card:hover{border-color:#626a7a;background:#252a34}
-.post-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.post-card:hover{border-color:var(--accent);background:var(--surface2)}
+.post-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .category-label{
     color:var(--accent);
     font-size:10px;
     font-weight:800;
-    letter-spacing:.8px;
+    letter-spacing:.7px;
     text-transform:uppercase;
 }
 .post-date{color:var(--muted);font-size:10px;white-space:nowrap}
@@ -333,19 +369,19 @@ main{min-height:65vh}
     -webkit-line-clamp:3;
     overflow:hidden;
     margin:0;
-    color:#aeb4c0;
-    font-size:13px;
-    line-height:1.65;
+    color:var(--muted);
+    font-size:12px;
+    line-height:1.7;
     white-space:pre-wrap;
     overflow-wrap:anywhere;
 }
 .post-image{
     width:100%;
-    max-height:210px;
-    margin:0 0 14px;
-    border-radius:6px;
+    max-height:220px;
+    margin:0 0 13px;
+    border-radius:5px;
     object-fit:cover;
-    background:#111318;
+    background:var(--surface2);
 }
 .post-footer{
     display:flex;
@@ -353,124 +389,169 @@ main{min-height:65vh}
     justify-content:space-between;
     gap:10px;
     margin-top:auto;
-    padding-top:16px;
+    padding-top:15px;
 }
-.post-author{color:var(--muted);font-size:11px;font-weight:600}
-.post-open{color:var(--accent);font-size:11px;font-weight:800}
-.post-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.post-author{color:var(--muted);font-size:10px;font-weight:600}
+.post-open{padding:0;border:0;background:transparent;color:var(--accent);font-size:11px;font-weight:800;cursor:pointer}
+.post-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}
 .empty-state{
     grid-column:1/-1;
-    padding:38px 20px;
+    padding:35px 20px;
     border:1px dashed var(--line);
     border-radius:7px;
     color:var(--muted);
     text-align:center;
-    font-size:13px;
+    font-size:12px;
 }
-.empty-state strong{display:block;margin-bottom:6px;color:var(--ink);font-family:var(--display);font-size:15px}
+.empty-state strong{display:block;margin-bottom:5px;color:var(--ink);font-family:var(--display);font-size:14px}
+
+/* Buttons */
+
 .button{
-    min-height:36px;
+    min-height:35px;
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    gap:7px;
-    padding:0 13px;
+    gap:6px;
+    padding:0 12px;
     border:1px solid var(--line);
     border-radius:5px;
-    background:var(--surface3);
-    color:white;
+    background:var(--surface2);
+    color:var(--ink);
     font-size:11px;
     font-weight:700;
     cursor:pointer;
 }
-.button:hover{background:#3a414e}
+.button:hover{background:var(--surface3)}
 .button:disabled{opacity:.5;cursor:wait}
-.button.primary{border-color:var(--accent-dark);background:var(--accent-dark);color:#171318}
-.button.primary:hover{background:#d49ab8}
-.button.danger{border-color:#7b3e46;background:#512b32;color:#ffc1c4}
-.button.danger:hover{background:#69353e}
+.button.primary{border-color:var(--accent);background:var(--accent);color:white}
+.button.primary:hover{filter:brightness(.93)}
+.button.danger{border-color:#d58b91;background:#fae9ea;color:#9e303b}
+.button.small{min-height:28px;padding:0 9px;font-size:10px}
 .button.discord{border:0;background:var(--discord);color:white}
 .button.discord:hover{background:var(--discord-hover)}
 .button.sonolus{border:0;background:var(--sonolus);color:white}
 .button.sonolus:hover{background:var(--sonolus-hover)}
-.button.small{min-height:29px;padding:0 9px;font-size:10px}
+
+/* Community links */
+
 .join-section{
     display:flex;
     align-items:center;
     justify-content:space-between;
-    gap:20px;
-    margin-top:24px;
-    padding:20px;
+    gap:18px;
+    margin-top:22px;
+    padding:19px;
     border:1px solid var(--line);
     border-radius:8px;
     background:var(--surface);
 }
-.join-section h2{margin:0;font-family:var(--display);font-size:16px}
-.join-section p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.join-section h2{margin:0;font-family:var(--display);font-size:15px}
+.join-section p{margin:4px 0 0;color:var(--muted);font-size:11px}
 .join-actions{display:flex;gap:8px;flex-wrap:wrap}
-.table-wrap{width:100%;overflow-x:auto}
-.data-table{width:100%;border-collapse:collapse;white-space:nowrap}
-.data-table th{
-    padding:11px 12px;
-    border-bottom:1px solid var(--line);
+
+/* Rankings */
+
+.rank-tabs{display:flex;gap:5px;margin-bottom:16px;padding:4px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
+.rank-tab{
+    flex:1;
+    min-height:35px;
+    border:0;
+    border-radius:5px;
+    background:transparent;
     color:var(--muted);
-    text-align:left;
-    font-size:10px;
-    font-weight:800;
-    letter-spacing:.5px;
-    text-transform:uppercase;
+    font-size:11px;
+    font-weight:700;
+    cursor:pointer;
 }
-.data-table td{
-    padding:13px 12px;
-    border-bottom:1px solid #30354199;
-    font-size:12px;
-}
-.data-table tbody tr:last-child td{border-bottom:0}
-.data-table tbody tr:hover{background:#ffffff05}
-.rank-number{color:var(--accent);font-family:var(--display);font-weight:700}
-.player-name{font-weight:700}
-.player-handle{margin-left:5px;color:var(--muted);font-size:10px}
-.stat{font-variant-numeric:tabular-nums}
+.rank-tab.active{background:var(--surface3);color:var(--ink)}
 .rank-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rank-controls input,.rank-controls select{
     min-height:35px;
     padding:0 10px;
     border:1px solid var(--line);
     border-radius:5px;
-    background:var(--surface2);
+    outline:none;
+    background:var(--surface);
     color:var(--ink);
     font-size:11px;
 }
-.pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:17px}
-.pagination span{color:var(--muted);font-size:11px}
-.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rank-controls input:focus,.rank-controls select:focus{border-color:var(--accent)}
+.table-wrap{width:100%;overflow-x:auto}
+.data-table{width:100%;border-collapse:collapse;white-space:nowrap}
+.data-table th{
+    padding:10px 11px;
+    border-bottom:1px solid var(--line);
+    color:var(--muted);
+    text-align:left;
+    font-size:9px;
+    font-weight:800;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+}
+.data-table td{
+    padding:11px;
+    border-bottom:1px solid var(--line);
+    font-size:11px;
+}
+.data-table tbody tr:last-child td{border-bottom:0}
+.data-table tbody tr:hover{background:var(--surface2)}
+.data-table tr.is-me{background:var(--accent-soft)}
+.data-table tr.is-me td:first-child{box-shadow:inset 3px 0 var(--accent)}
+.rank-number{color:var(--accent);font-family:var(--display);font-weight:700}
+.player-name{font-weight:700}
+.player-handle{margin-left:5px;color:var(--muted);font-size:9px}
+.stat{font-variant-numeric:tabular-nums}
+.pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
+.pagination span{color:var(--muted);font-size:10px}
+.player-summary{margin-bottom:15px}
+.player-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.summary-stat{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
+.summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
+.summary-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:19px}
+.player-summary-name{margin:0 0 13px;font-family:var(--display);font-size:17px}
+.highlight-label{display:inline-block;margin-left:6px;padding:3px 6px;border-radius:4px;background:var(--accent-soft);color:var(--accent);font-size:9px;font-weight:800}
+
+/* Settings and admin */
+
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .field{min-width:0}
 .field.full{grid-column:1/-1}
-.field label{display:block;margin-bottom:7px;color:#c7cbd4;font-size:11px;font-weight:700}
+.field label{display:block;margin-bottom:6px;color:var(--ink);font-size:11px;font-weight:700}
 .field input,.field textarea,.field select{
     width:100%;
-    min-height:39px;
-    padding:10px 11px;
+    min-height:38px;
+    padding:9px 10px;
     border:1px solid var(--line);
     border-radius:5px;
     outline:none;
-    background:var(--surface2);
+    background:var(--surface);
     color:var(--ink);
     font-size:12px;
 }
-.field textarea{min-height:95px;resize:vertical}
-.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent-dark)}
-.field-help{margin:6px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
-.form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
-.status{min-height:17px;color:var(--muted);font-size:11px}
-.status.success{color:var(--success)}
-.status.error{color:var(--danger)}
-.admin-box{border-color:#75546a}
-.admin-status{display:flex;align-items:center;gap:8px;color:var(--success);font-size:11px;font-weight:700}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--success)}
+.field textarea{min-height:90px;resize:vertical}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}
+.form-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.theme-select{max-width:190px}
+.admin-panel{border-color:var(--accent)}
+.admin-heading-status{display:flex;align-items:center;gap:7px;color:var(--success);font-size:10px;font-weight:800}
+.admin-dot{width:7px;height:7px;border-radius:50%;background:var(--success)}
+.admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.admin-stat{padding:13px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
+.admin-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
+.admin-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:21px}
+.admin-subsection{margin-top:21px;padding-top:18px;border-top:1px solid var(--line)}
+.admin-subsection h3{margin:0 0 12px;font-family:var(--display);font-size:14px}
 .admin-post-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .admin-post-form .field.full{grid-column:1/-1}
-.image-preview{display:none;width:100%;max-height:180px;margin-top:9px;border-radius:5px;object-fit:cover}
+.image-preview{display:none;width:100%;max-height:180px;margin-top:8px;border-radius:5px;object-fit:contain;background:var(--surface2)}
+.admin-room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.admin-room{padding:11px;border:1px solid var(--line);border-radius:5px;background:var(--surface2);font-size:11px}
+.admin-room strong{display:block;margin-bottom:4px}
+.admin-room span{color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+
+/* Dialogs */
+
 .dialog{
     width:min(720px,calc(100% - 24px));
     max-height:85vh;
@@ -480,66 +561,101 @@ main{min-height:65vh}
     border-radius:9px;
     background:var(--surface);
     color:var(--ink);
-    box-shadow:0 25px 90px #0009;
+    box-shadow:0 25px 90px #0005;
 }
-.dialog::backdrop{background:#08090dcc;backdrop-filter:blur(3px)}
+.dialog::backdrop{background:#10131acc;backdrop-filter:blur(3px)}
 .dialog-inner{display:flex;flex-direction:column;max-height:85vh}
 .dialog-top{
     display:flex;
     align-items:center;
     justify-content:space-between;
     gap:12px;
-    padding:14px 19px;
+    padding:13px 18px;
     border-bottom:1px solid var(--line);
     background:var(--surface2);
 }
-.dialog-category{color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+.dialog-category{color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
 .dialog-close{
-    width:32px;
-    height:32px;
+    width:31px;
+    height:31px;
     border:0;
     border-radius:5px;
-    background:#ffffff0c;
-    color:white;
-    font-size:21px;
+    background:var(--surface3);
+    color:var(--ink);
+    font-size:20px;
     cursor:pointer;
 }
-.dialog-content{padding:23px;overflow-y:auto}
-.dialog-title{margin:0 0 10px;font-family:var(--display);font-size:25px;line-height:1.3;overflow-wrap:anywhere}
-.dialog-meta{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:18px;color:var(--muted);font-size:11px}
-.dialog-description{margin:0;color:#c4c8d1;font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
-.dialog-image{display:none;width:100%;max-height:400px;margin:0 0 18px;border-radius:6px;object-fit:contain;background:#111318}
-.site-footer{padding:20px 0 30px;border-top:1px solid var(--line);color:#777f8e;text-align:center;font-size:10px}
-.hidden{display:none!important}
+.dialog-content{padding:21px;overflow-y:auto}
+.dialog-title{margin:0 0 9px;font-family:var(--display);font-size:23px;line-height:1.3;overflow-wrap:anywhere}
+.dialog-meta{display:flex;flex-wrap:wrap;gap:8px 13px;margin-bottom:17px;color:var(--muted);font-size:10px}
+.dialog-description{margin:0;color:var(--ink);font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.dialog-image{display:none;width:100%;max-height:400px;margin:0 0 16px;border-radius:6px;object-fit:contain;background:var(--surface2)}
+
+/* Fixed bottom navigation */
+
+.bottom-nav{
+    position:fixed;
+    right:0;
+    bottom:0;
+    left:0;
+    z-index:1100;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:5px;
+    padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);
+    background:var(--surface);
+    box-shadow:0 -5px 20px #0000000a;
+}
+.bottom-tab{
+    min-height:48px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    border:0;
+    border-radius:6px;
+    background:transparent;
+    color:var(--muted);
+    font-size:10px;
+    font-weight:700;
+    cursor:pointer;
+}
+.bottom-tab .tab-icon{font-size:17px;line-height:1}
+.bottom-tab.active{background:var(--accent-soft);color:var(--accent)}
+
 @media(max-width:760px){
-    .shell{width:calc(100% - 32px)}
+    .shell{width:calc(100% - 30px)}
     .post-list{grid-template-columns:1fr}
     .join-section{align-items:flex-start;flex-direction:column}
-    .settings-grid{grid-template-columns:1fr}
-    .field.full{grid-column:auto}
+    .player-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:540px){
-    .shell{width:calc(100% - 24px)}
-    .topbar{height:64px;padding:0 12px}
-    .brand{gap:7px;font-size:13px}
+    .shell{width:calc(100% - 22px)}
+    .topbar{height:61px;padding:0 11px}
+    .brand{gap:7px;font-size:17px}
     .brand-icon{width:32px;height:32px;flex-basis:32px}
-    .nav{gap:2px}
-    .nav-link{min-height:33px;padding:0 8px;font-size:10px}
-    .nav-link.sonolus,.nav-link.discord{font-size:0}
-    .nav-link.sonolus:after{content:'Sonolus';font-size:10px}
-    .nav-link.discord:after{content:'Discord';font-size:10px}
+    .header-actions{gap:5px}
+    .header-link{min-height:32px;padding:0 8px;font-size:10px}
+    .header-login{min-height:32px;padding:0 9px;font-size:10px}
+    .header-user{min-height:32px;padding:0 7px;font-size:10px}
+    .header-user-name{max-width:76px}
     .hero{margin-top:12px}
     .hero-banner{aspect-ratio:16/7}
-    .hero-content{gap:11px;padding:14px}
-    .hero-icon{width:43px;height:43px;flex-basis:43px}
-    .hero-tagline{font-size:11px}
-    .page{padding-top:22px}
+    .hero-content{gap:10px;padding:13px}
+    .hero-icon{width:42px;height:42px;flex-basis:42px}
+    .hero-title{font-size:21px}
+    .hero-tagline{font-size:10px}
+    .page{padding-top:21px}
     .page-heading h1{font-size:23px}
-    .panel{padding:15px}
-    .admin-post-form{grid-template-columns:1fr}
-    .admin-post-form .field.full{grid-column:auto}
-    .dialog-content{padding:18px}
-    .dialog-title{font-size:21px}
+    .panel{padding:14px}
+    .settings-grid,.admin-post-form{grid-template-columns:1fr}
+    .field.full,.admin-post-form .field.full{grid-column:auto}
+    .admin-room-list{grid-template-columns:1fr}
+    .dialog-content{padding:17px}
+    .dialog-title{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){
     html{scroll-behavior:auto}
@@ -547,32 +663,35 @@ main{min-height:65vh}
 }
 </style>
 </head>
+
 <body>
 <header class="topbar">
     <div class="topbar-inner">
-        <a class="brand" href="/" aria-label="XX! Championship home">
+        <a class="brand" href="/" aria-label="XX! home">
             <img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'">
-            <span>XX! Championship</span>
+            <span>XX!</span>
         </a>
-        <nav class="nav" aria-label="Main navigation">
-            <a class="nav-link active" href="#home" data-page="home">Home</a>
-            <a class="nav-link" href="#ranked" data-page="ranked">Ranked Match</a>
-            <a class="nav-link" href="#settings" data-page="settings">Settings</a>
-            <a class="nav-link sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a>
-            <a class="nav-link discord" href="${escapeHtml(config.discordUrl)}" id="discordNav" target="_blank" rel="noopener">Discord ↗</a>
-        </nav>
+        <div class="header-actions">
+            <a class="header-link discord" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord</a>
+            <a class="header-link sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus</a>
+            <button class="header-login" id="headerLogin" type="button">Log in</button>
+            <button class="header-user hidden" id="headerUser" type="button">
+                <span class="header-user-name" id="headerUserName"></span>
+                <span class="header-user-handle" id="headerUserHandle"></span>
+            </button>
+        </div>
     </div>
 </header>
 
 <main class="shell">
     <section class="hero">
         <div class="hero-banner">
-            <img src="${escapeHtml(bannerUrl)}" alt="XX! Championship banner" onerror="this.parentElement.style.display='none'">
+            <img src="${escapeHtml(bannerUrl)}" alt="XX! banner" onerror="this.parentElement.style.display='none'">
         </div>
         <div class="hero-content">
             <img class="hero-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'">
             <div>
-                <h1 class="hero-title">XX! Championship</h1>
+                <h1 class="hero-title">XX!</h1>
                 <p class="hero-tagline" id="heroTagline">${escapeHtml(config.tagline)}</p>
             </div>
         </div>
@@ -582,7 +701,7 @@ main{min-height:65vh}
         <div class="page-heading">
             <div>
                 <h1>Latest updates</h1>
-                <p id="postTotal">Community announcements, posts and results.</p>
+                <p id="postTotal">Community updates</p>
             </div>
             <button class="button primary hidden" id="createPostOpen" type="button">＋ Create post</button>
         </div>
@@ -593,7 +712,7 @@ main{min-height:65vh}
             <button class="filter" type="button" data-filter="results">Results</button>
         </div>
         <div class="post-list" id="postList">
-            <div class="empty-state"><strong>Loading updates</strong>Fetching community posts.</div>
+            <div class="empty-state"><strong>Loading updates</strong></div>
         </div>
         <section class="join-section">
             <div>
@@ -601,8 +720,8 @@ main{min-height:65vh}
                 <p>Join the community and play through Sonolus.</p>
             </div>
             <div class="join-actions">
-                <a class="button discord" id="discordButton" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Join Discord ↗</a>
-                <a class="button sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Open in Sonolus ↗</a>
+                <a class="button discord" id="discordButton" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>
+                <a class="button sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a>
             </div>
         </section>
     </section>
@@ -614,25 +733,37 @@ main{min-height:65vh}
                 <p>Season rankings and ranked performances.</p>
             </div>
         </div>
-        <div class="tabs" id="rankTabs">
-            <button class="tab active" type="button" data-rank-tab="leaderboard">Leaderboard</button>
-            <button class="tab" type="button" data-rank-tab="performances">Top performances</button>
+
+        <section class="panel player-summary hidden" id="myPlayerPanel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Your ranked profile</h2>
+                    <p id="myPlayerSubtitle"></p>
+                </div>
+                <span class="highlight-label">YOU</span>
+            </div>
+            <div id="myPlayerContent"></div>
+        </section>
+
+        <div class="rank-tabs" id="rankTabs">
+            <button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button>
+            <button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button>
         </div>
+
         <section class="panel">
             <div class="panel-heading">
                 <div>
-                    <h2 id="rankPanelTitle">Leaderboard</h2>
-                    <p id="rankPanelSubtitle">Season standings.</p>
+                    <h2 id="rankPanelTitle">Standings</h2>
+                    <p id="rankPanelSubtitle">Season leaderboard.</p>
                 </div>
-                <button class="button" id="rankRefresh" type="button">↻ Refresh</button>
+                <button class="button small" id="rankRefresh" type="button">↻ Refresh</button>
             </div>
             <div class="rank-controls">
-                <input id="rankSeason" type="text" placeholder="Season ID, e.g. 2027-WINTER" aria-label="Season ID">
-                <input id="rankHandle" type="text" inputmode="numeric" placeholder="Player handle" aria-label="Filter by player handle">
+                <input id="rankSeason" type="text" placeholder="Season ID" aria-label="Season ID">
                 <button class="button" id="rankApply" type="button">Apply</button>
             </div>
-            <div id="rankContent" style="margin-top:18px">
-                <div class="empty-state"><strong>Loading ranking</strong>Fetching ranked data.</div>
+            <div id="rankContent" style="margin-top:16px">
+                <div class="empty-state"><strong>Loading ranking</strong></div>
             </div>
             <div class="pagination hidden" id="rankPagination">
                 <button class="button small" id="rankPrevious" type="button">Previous</button>
@@ -646,97 +777,197 @@ main{min-height:65vh}
         <div class="page-heading">
             <div>
                 <h1>Settings</h1>
-                <p>Personal preferences and administrator access.</p>
+                <p>Account and display preferences.</p>
             </div>
         </div>
+
         <section class="panel">
             <div class="panel-heading">
                 <div>
-                    <h2>Player settings</h2>
-                    <p>Save your Sonolus handle for ranking lookups.</p>
+                    <h2>Appearance</h2>
+                    <p>Choose the website theme.</p>
                 </div>
             </div>
             <div class="field">
-                <label for="savedHandle">Your player handle</label>
-                <input id="savedHandle" type="text" inputmode="numeric" maxlength="24" placeholder="Enter your numeric handle">
-                <p class="field-help">This handle is saved in this browser. It is used to filter ranked performances.</p>
-            </div>
-            <div class="form-actions">
-                <button class="button primary" id="saveHandle" type="button">Save handle</button>
-                <span class="status" id="handleStatus" role="status"></span>
+                <label for="themeSelect">Theme</label>
+                <select id="themeSelect" class="theme-select">
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="system">System</option>
+                </select>
             </div>
         </section>
 
-        <section class="panel" id="adminLoginPanel">
+        <section class="panel">
             <div class="panel-heading">
                 <div>
-                    <h2>Administrator access</h2>
-                    <p>Sign in to manage posts and public site information.</p>
+                    <h2>Player login</h2>
+                    <p>Enter your Sonolus handle to load your ranked profile.</p>
                 </div>
             </div>
-            <form id="adminLoginForm">
+            <form id="playerLoginForm">
                 <div class="settings-grid">
                     <div class="field">
-                        <label for="adminHandle">Administrator handle</label>
-                        <input id="adminHandle" type="text" inputmode="numeric" value="163292" required>
+                        <label for="playerHandle">Sonolus handle</label>
+                        <input id="playerHandle" type="text" inputmode="numeric" autocomplete="username" maxlength="24" placeholder="Player handle" required>
                     </div>
-                    <div class="field">
+                    <div class="field hidden" id="adminPasswordField">
                         <label for="adminPassword">Administrator password</label>
-                        <input id="adminPassword" type="password" autocomplete="current-password" required>
+                        <input id="adminPassword" type="password" autocomplete="current-password">
                     </div>
                 </div>
                 <div class="form-actions">
-                    <button class="button primary" id="adminLoginButton" type="submit">Log in</button>
-                    <span class="status" id="adminLoginStatus" role="status"></span>
+                    <button class="button primary" id="playerLoginButton" type="submit">Log in</button>
+                    <button class="button hidden" id="playerLogout" type="button">Log out</button>
+                    <span class="status" id="playerLoginStatus" role="status"></span>
                 </div>
             </form>
         </section>
 
-        <section class="panel admin-box hidden" id="adminPanel">
+        <section class="panel admin-panel hidden" id="adminPanel">
             <div class="panel-heading">
                 <div>
-                    <h2>Administrator panel</h2>
-                    <p>Website management tools.</p>
+                    <h2>Administrator</h2>
+                    <p>Website, community and ranked data.</p>
                 </div>
-                <span class="admin-status"><span class="dot"></span> Signed in as 163292</span>
+                <span class="admin-heading-status"><span class="admin-dot"></span> Authenticated</span>
             </div>
+
+            <div class="admin-stats" id="adminStats">
+                <div class="admin-stat"><span>Rooms</span><strong>—</strong></div>
+                <div class="admin-stat"><span>Posts</span><strong>—</strong></div>
+                <div class="admin-stat"><span>Ranked players</span><strong>—</strong></div>
+                <div class="admin-stat"><span>Performances</span><strong>—</strong></div>
+            </div>
+
             <div class="form-actions">
-                <button class="button" id="adminLogout" type="button">Log out</button>
+                <button class="button" id="adminRefresh" type="button">Refresh dashboard</button>
                 <span class="status" id="adminStatus" role="status"></span>
             </div>
-            <div style="height:1px;background:var(--line);margin:19px 0"></div>
-            <h3 style="margin:0 0 15px;font-family:var(--display);font-size:15px">Public site information</h3>
-            <form id="siteSettingsForm">
-                <div class="settings-grid">
-                    <div class="field">
-                        <label for="siteTitle">Site title</label>
-                        <input id="siteTitle" maxlength="60" required>
-                    </div>
-                    <div class="field">
-                        <label for="siteTagline">Tagline</label>
-                        <input id="siteTagline" maxlength="100">
-                    </div>
-                    <div class="field full">
-                        <label for="siteDescription">Description</label>
-                        <textarea id="siteDescription" maxlength="500"></textarea>
-                    </div>
-                    <div class="field full">
-                        <label for="siteDiscord">Discord invite URL</label>
-                        <input id="siteDiscord" type="url" maxlength="300" required>
-                    </div>
+
+            <div class="admin-subsection">
+                <h3>Player lookup</h3>
+                <div class="rank-controls">
+                    <input id="adminPlayerHandle" type="text" inputmode="numeric" placeholder="Player handle">
+                    <button class="button" id="adminPlayerSearch" type="button">Search player</button>
                 </div>
-                <div class="form-actions">
-                    <button class="button primary" type="submit" id="siteSettingsSave">Save site information</button>
-                    <span class="status" id="siteSettingsStatus" role="status"></span>
+                <div id="adminPlayerResult" style="margin-top:12px"></div>
+            </div>
+
+            <div class="admin-subsection">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Ranked players</h3>
+                        <p id="adminPlayersTotal"></p>
+                    </div>
+                    <button class="button small" id="adminPlayersRefresh" type="button">Refresh</button>
                 </div>
-            </form>
+                <div id="adminPlayersTable"></div>
+            </div>
+
+            <div class="admin-subsection">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Top performances</h3>
+                        <p id="adminPerformancesTotal"></p>
+                    </div>
+                    <button class="button small" id="adminPerformancesRefresh" type="button">Refresh</button>
+                </div>
+                <div id="adminPerformancesTable"></div>
+            </div>
+
+            <div class="admin-subsection">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Active rooms</h3>
+                        <p id="adminRoomsTotal"></p>
+                    </div>
+                    <button class="button small" id="adminRoomsRefresh" type="button">Refresh</button>
+                </div>
+                <div class="admin-room-list" id="adminRooms"></div>
+            </div>
+
+            <div class="admin-subsection">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Community posts</h3>
+                        <p>Manage announcements, posts and results.</p>
+                    </div>
+                    <button class="button primary small" id="adminCreatePost" type="button">＋ Create</button>
+                </div>
+                <div id="adminPosts"></div>
+            </div>
+
+            <div class="admin-subsection">
+                <h3>Public site information</h3>
+                <form id="siteSettingsForm">
+                    <div class="settings-grid">
+                        <div class="field">
+                            <label for="siteTitle">Site title</label>
+                            <input id="siteTitle" maxlength="60">
+                        </div>
+                        <div class="field">
+                            <label for="siteTagline">Tagline</label>
+                            <input id="siteTagline" maxlength="100">
+                        </div>
+                        <div class="field full">
+                            <label for="siteDescription">Description</label>
+                            <textarea id="siteDescription" maxlength="500"></textarea>
+                        </div>
+                        <div class="field full">
+                            <label for="siteDiscord">Discord invite URL</label>
+                            <input id="siteDiscord" type="url" maxlength="300" required>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="button primary" id="siteSettingsSave" type="submit">Save information</button>
+                        <span class="status" id="siteSettingsStatus" role="status"></span>
+                    </div>
+                </form>
+            </div>
         </section>
     </section>
 </main>
 
-<footer class="site-footer">
-    XX! Championship
-</footer>
+<nav class="bottom-nav" aria-label="Main navigation">
+    <button class="bottom-tab active" type="button" data-page="home">
+        <span class="tab-icon">⌂</span>
+        <span>Home</span>
+    </button>
+    <button class="bottom-tab" type="button" data-page="ranked">
+        <span class="tab-icon">♜</span>
+        <span>Ranked</span>
+    </button>
+    <button class="bottom-tab" type="button" data-page="settings">
+        <span class="tab-icon">⚙</span>
+        <span>Settings</span>
+    </button>
+</nav>
+
+<dialog class="dialog" id="loginDialog">
+    <div class="dialog-inner">
+        <div class="dialog-top">
+            <span class="dialog-category">Player login</span>
+            <button class="dialog-close" id="loginDialogClose" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="dialog-content">
+            <form id="headerLoginForm">
+                <div class="field">
+                    <label for="headerHandle">Sonolus handle</label>
+                    <input id="headerHandle" type="text" inputmode="numeric" maxlength="24" required>
+                </div>
+                <div class="field hidden" id="headerPasswordField" style="margin-top:13px">
+                    <label for="headerPassword">Administrator password</label>
+                    <input id="headerPassword" type="password" autocomplete="current-password">
+                </div>
+                <div class="form-actions">
+                    <button class="button primary" id="headerLoginSubmit" type="submit">Log in</button>
+                    <span class="status" id="headerLoginStatus" role="status"></span>
+                </div>
+            </form>
+        </div>
+    </div>
+</dialog>
 
 <dialog class="dialog" id="postDialog">
     <div class="dialog-inner">
@@ -780,14 +1011,14 @@ main{min-height:65vh}
                         <textarea id="postEditorDescription" maxlength="2000" required></textarea>
                     </div>
                     <div class="field full">
-                        <label for="postEditorImage">Website image</label>
+                        <label for="postEditorImage">Image</label>
                         <input id="postEditorImage" type="file" accept="image/png,image/jpeg,image/webp">
-                        <p class="field-help">PNG, JPEG or WebP. This image is displayed on the website only.</p>
                         <img class="image-preview" id="postEditorPreview" alt="Image preview">
                     </div>
                 </div>
                 <div class="form-actions">
                     <button class="button primary" id="postEditorSave" type="submit">Publish post</button>
+                    <button class="button hidden" id="postImageRemove" type="button">Remove image</button>
                     <button class="button" id="postEditorCancel" type="button">Cancel</button>
                     <span class="status" id="postEditorStatus" role="status"></span>
                 </div>
@@ -800,33 +1031,32 @@ main{min-height:65vh}
 (function(){
     'use strict';
 
-    var CONFIG = {
-        discordUrl: ${JSON.stringify(config.discordUrl)},
-        title: ${JSON.stringify(config.title)},
-        description: ${JSON.stringify(config.description)},
-        tagline: ${JSON.stringify(config.tagline)}
+    var $=function(id){return document.getElementById(id);};
+
+    var state={
+        posts:[],
+        rooms:[],
+        filter:'all',
+        page:'home',
+        rankTab:'leaderboard',
+        rankPage:1,
+        rankPageCount:1,
+        rankData:null,
+        handle:'',
+        playerName:'',
+        playerData:null,
+        adminToken:'',
+        admin:false,
+        theme:'light',
+        adminPlayersData:null,
+        adminPerformancesData:null
     };
 
-    var state = {
-        posts: [],
-        filter: 'all',
-        page: 'home',
-        rankTab: 'leaderboard',
-        rankPage: 1,
-        rankPageCount: 1,
-        rankData: null,
-        adminToken: '',
-        admin: false,
-        savedHandle: ''
+    var LABELS={
+        announcements:'Announcement',
+        posts:'Post',
+        results:'Results'
     };
-
-    var LABELS = {
-        announcements: 'Announcement',
-        posts: 'Post',
-        results: 'Result'
-    };
-
-    var $ = function(id){return document.getElementById(id)};
 
     function make(tag,className,text){
         var node=document.createElement(tag);
@@ -835,15 +1065,28 @@ main{min-height:65vh}
         return node;
     }
 
-    function status(node,text,type){
+    function setStatus(node,text,type){
         node.textContent=text||'';
         node.className='status'+(type?' '+type:'');
+    }
+
+    function isNumericHandle(value){
+        var text=String(value||'').trim();
+        if(!text)return false;
+        for(var i=0;i<text.length;i++){
+            if(text.charCodeAt(i)<48||text.charCodeAt(i)>57)return false;
+        }
+        return true;
     }
 
     function dateText(value){
         var date=new Date(Number(value));
         if(isNaN(date.getTime()))return '';
-        return date.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+        return date.toLocaleDateString(undefined,{
+            year:'numeric',
+            month:'short',
+            day:'numeric'
+        });
     }
 
     function numberText(value,digits){
@@ -851,20 +1094,40 @@ main{min-height:65vh}
         return Number.isFinite(number)?number.toFixed(digits===undefined?1:digits):'—';
     }
 
-    function getToken(){
-        return state.adminToken;
-    }
-
     function api(path,options){
         options=options||{};
-        options.headers=options.headers||{};
-        options.headers.Accept='application/json';
-        if(getToken())options.headers.Authorization='Bearer '+getToken();
+        var headers=new Headers(options.headers||{});
+        headers.set('Accept','application/json');
+        if(state.adminToken)headers.set('Authorization','Bearer '+state.adminToken);
+        options.headers=headers;
+
         return fetch(path,options).then(function(response){
             return response.json().catch(function(){return {};}).then(function(data){
                 if(!response.ok)throw new Error(data.message||('Request failed ('+response.status+')'));
                 return data;
             });
+        });
+    }
+
+    function applyTheme(theme){
+        if(!['light','dark','system'].includes(theme))theme='light';
+        state.theme=theme;
+        var actual=theme;
+        if(theme==='system'){
+            actual=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+        }
+        document.documentElement.setAttribute('data-theme',actual);
+        $('themeSelect').value=theme;
+        try{localStorage.setItem('xx_theme',theme);}catch(e){}
+    }
+
+    $('themeSelect').addEventListener('change',function(){
+        applyTheme(this.value);
+    });
+
+    if(window.matchMedia){
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){
+            if(state.theme==='system')applyTheme('system');
         });
     }
 
@@ -874,22 +1137,202 @@ main{min-height:65vh}
         $('homePage').classList.toggle('hidden',page!=='home');
         $('rankedPage').classList.toggle('hidden',page!=='ranked');
         $('settingsPage').classList.toggle('hidden',page!=='settings');
-        document.querySelectorAll('[data-page]').forEach(function(link){
-            link.classList.toggle('active',link.getAttribute('data-page')===page);
+
+        document.querySelectorAll('[data-page]').forEach(function(button){
+            button.classList.toggle('active',button.getAttribute('data-page')===page);
         });
-        if(page==='ranked'&&!state.rankData)loadRanking();
-        if(page==='settings')checkAdminSession();
+
+        if(page==='ranked'){
+            loadRanking();
+            if(state.handle)loadPlayerProfile();
+        }
+        if(page==='settings'&&state.admin)loadAdminDashboard();
+        history.replaceState(null,'','#'+page);
     }
 
-    document.querySelectorAll('[data-page]').forEach(function(link){
-        link.addEventListener('click',function(event){
-            event.preventDefault();
-            var page=link.getAttribute('data-page');
-            history.replaceState(null,'','#'+page);
-            setPage(page);
+    document.querySelectorAll('[data-page]').forEach(function(button){
+        button.addEventListener('click',function(){
+            setPage(button.getAttribute('data-page'));
             window.scrollTo({top:0,behavior:'smooth'});
         });
     });
+
+    function updateHeader(){
+        var logged=Boolean(state.handle);
+        $('headerLogin').classList.toggle('hidden',logged);
+        $('headerUser').classList.toggle('hidden',!logged);
+        $('headerUserName').textContent=state.playerName||'Player';
+        $('headerUserHandle').textContent='#'+state.handle;
+        $('playerLogout').classList.toggle('hidden',!logged);
+        $('adminPanel').classList.toggle('hidden',!state.admin);
+        $('createPostOpen').classList.toggle('hidden',!state.admin);
+    }
+
+    function openLoginDialog(){
+        $('headerHandle').value=state.handle||'';
+        $('headerPassword').value='';
+        updateAdminPasswordVisibility('headerHandle','headerPasswordField');
+        setStatus($('headerLoginStatus'),'');
+        $('loginDialog').showModal();
+    }
+
+    $('headerLogin').addEventListener('click',openLoginDialog);
+    $('headerUser').addEventListener('click',function(){setPage('settings');});
+    $('loginDialogClose').addEventListener('click',function(){$('loginDialog').close();});
+
+    function updateAdminPasswordVisibility(inputId,fieldId){
+        var isAdmin=$(inputId).value.trim()==='163292';
+        $(fieldId).classList.toggle('hidden',!isAdmin);
+        var passwordField=$(fieldId).querySelector('input');
+        if(passwordField)passwordField.required=isAdmin;
+    }
+
+    $('headerHandle').addEventListener('input',function(){
+        updateAdminPasswordVisibility('headerHandle','headerPasswordField');
+    });
+    $('playerHandle').addEventListener('input',function(){
+        updateAdminPasswordVisibility('playerHandle','adminPasswordField');
+    });
+
+    function setPlayer(handle,name,data){
+        state.handle=handle;
+        state.playerName=name||'Player';
+        state.playerData=data||null;
+        try{
+            localStorage.setItem('xx_player_handle',handle);
+            localStorage.setItem('xx_player_name',state.playerName);
+        }catch(e){}
+        updateHeader();
+        $('playerHandle').value=handle;
+        $('headerHandle').value=handle;
+        $('rankPlayerHandle').value=handle;
+    }
+
+    function clearPlayer(){
+        state.handle='';
+        state.playerName='';
+        state.playerData=null;
+        try{
+            localStorage.removeItem('xx_player_handle');
+            localStorage.removeItem('xx_player_name');
+        }catch(e){}
+        updateHeader();
+        $('playerHandle').value='';
+        $('rankPlayerHandle').value='';
+        $('myPlayerPanel').classList.add('hidden');
+    }
+
+    function loginWithHandle(handle,password){
+        handle=String(handle||'').trim();
+        if(!isNumericHandle(handle))return Promise.reject(new Error('Enter a numeric Sonolus handle.'));
+
+        if(handle==='163292'){
+            if(!password)return Promise.reject(new Error('Enter the administrator password.'));
+            return fetch('/api/admin/login',{
+                method:'POST',
+                headers:{'Content-Type':'application/json','Accept':'application/json'},
+                body:JSON.stringify({handle:handle,password:password})
+            }).then(function(response){
+                return response.json().catch(function(){return {};}).then(function(data){
+                    if(!response.ok)throw new Error(data.message||'Administrator login failed.');
+                    if(!data.token)throw new Error('The server did not return a session token.');
+                    state.adminToken=data.token;
+                    state.admin=true;
+                    try{localStorage.setItem('xx_admin_token',data.token);}catch(e){}
+                    setPlayer(handle,'Admin',null);
+                    updateHeader();
+                    return checkAdminSession().then(function(){
+                        return {admin:true};
+                    });
+                });
+            });
+        }
+
+        return fetch('/api/best-performances?handle='+encodeURIComponent(handle),{
+            headers:{Accept:'application/json'}
+        }).then(function(response){
+            return response.json().catch(function(){return {};}).then(function(data){
+                if(response.status===503)throw new Error(data.message||'Player data is temporarily unavailable.');
+                if(response.ok){
+                    setPlayer(handle,data.name||'Player',data);
+                }else{
+                    setPlayer(handle,'Player',null);
+                }
+                state.admin=false;
+                updateHeader();
+                return {admin:false,data:data};
+            });
+        });
+    }
+
+    $('headerLoginForm').addEventListener('submit',function(event){
+        event.preventDefault();
+        var button=$('headerLoginSubmit');
+        button.disabled=true;
+        setStatus($('headerLoginStatus'),'Logging in...');
+        loginWithHandle($('headerHandle').value,$('headerPassword').value).then(function(){
+            $('loginDialog').close();
+            $('adminPassword').value='';
+            $('playerPasswordUnused');
+            setStatus($('playerLoginStatus'),'Logged in.','success');
+            if(state.admin)loadAdminDashboard();
+            if(state.page==='ranked'){
+                loadPlayerProfile();
+                loadRanking();
+            }
+        }).catch(function(error){
+            setStatus($('headerLoginStatus'),error.message||'Login failed.','error');
+        }).finally(function(){button.disabled=false;});
+    });
+
+    $('playerLoginForm').addEventListener('submit',function(event){
+        event.preventDefault();
+        var button=$('playerLoginButton');
+        button.disabled=true;
+        setStatus($('playerLoginStatus'),'Logging in...');
+        loginWithHandle($('playerHandle').value,$('adminPassword').value).then(function(){
+            setStatus($('playerLoginStatus'),'Logged in.','success');
+            $('adminPassword').value='';
+            if(state.admin)loadAdminDashboard();
+            if(state.page==='ranked'){
+                loadPlayerProfile();
+                loadRanking();
+            }
+        }).catch(function(error){
+            setStatus($('playerLoginStatus'),error.message||'Login failed.','error');
+        }).finally(function(){button.disabled=false;});
+    });
+
+    $('playerLogout').addEventListener('click',function(){
+        state.adminToken='';
+        state.admin=false;
+        try{localStorage.removeItem('xx_admin_token');}catch(e){}
+        clearPlayer();
+        setStatus($('playerLoginStatus'),'Logged out.','success');
+        renderPosts();
+    });
+
+    function checkAdminSession(){
+        if(!state.adminToken||state.handle!=='163292'){
+            state.admin=false;
+            updateHeader();
+            return Promise.resolve(false);
+        }
+        return api('/api/admin/session').then(function(data){
+            state.admin=data.handle==='163292';
+            updateHeader();
+            if(state.admin)loadAdminDashboard();
+            return state.admin;
+        }).catch(function(){
+            state.adminToken='';
+            state.admin=false;
+            try{localStorage.removeItem('xx_admin_token');}catch(e){}
+            updateHeader();
+            return false;
+        });
+    }
+
+    /* Posts */
 
     function renderPosts(){
         var list=$('postList');
@@ -911,13 +1354,12 @@ main{min-height:65vh}
             var card=make('article','post-card');
             var meta=make('div','post-meta');
             meta.appendChild(make('span','category-label',LABELS[post.category]||'Post'));
-            if(post.pinned)meta.appendChild(make('span','post-date','PINNED'));
-            else meta.appendChild(make('span','post-date',dateText(post.time)));
+            meta.appendChild(make('span','post-date',post.pinned?'PINNED':dateText(post.time)));
             card.appendChild(meta);
 
             if(post.image){
                 var image=make('img','post-image');
-                image.src=post.image;
+                image.src=post.image+(post.image.indexOf('?')>=0?'&':'?')+'v='+encodeURIComponent(post.time||'');
                 image.alt='';
                 image.loading='lazy';
                 image.onerror=function(){image.remove();};
@@ -928,7 +1370,7 @@ main{min-height:65vh}
             card.appendChild(make('p','post-description',post.description||''));
 
             var footer=make('div','post-footer');
-            footer.appendChild(make('span','post-author',post.author||'XX! Championship'));
+            footer.appendChild(make('span','post-author',post.author||'XX!'));
             var open=make('button','post-open','Read more');
             open.type='button';
             open.addEventListener('click',function(){openPost(post);});
@@ -952,10 +1394,44 @@ main{min-height:65vh}
                     openPost(post);
                 });
             }
-
             list.appendChild(card);
         });
     }
+
+    function loadPosts(){
+        return api('/api/site').then(function(data){
+            state.posts=Array.isArray(data.posts)?data.posts:[];
+            state.rooms=Array.isArray(data.rooms)?data.rooms:[];
+            if(data.settings){
+                $('heroTagline').textContent=data.settings.tagline||'';
+                $('discordNav').href=data.settings.discordUrl||'#';
+                $('discordButton').href=data.settings.discordUrl||'#';
+                $('siteTitle').value=data.settings.title||'';
+                $('siteTagline').value=data.settings.tagline||'';
+                $('siteDescription').value=data.settings.description||'';
+                $('siteDiscord').value=data.settings.discordUrl||'';
+            }
+            renderPosts();
+            return data;
+        }).catch(function(){
+            $('postList').textContent='';
+            var empty=make('div','empty-state');
+            empty.appendChild(make('strong','','Could not load updates'));
+            $('postList').appendChild(empty);
+            $('postTotal').textContent='';
+            throw new Error('Could not load site data.');
+        });
+    }
+
+    $('postFilters').addEventListener('click',function(event){
+        var button=event.target.closest('[data-filter]');
+        if(!button)return;
+        state.filter=button.getAttribute('data-filter')||'all';
+        document.querySelectorAll('[data-filter]').forEach(function(item){
+            item.classList.toggle('active',item===button);
+        });
+        renderPosts();
+    });
 
     function openPost(post){
         $('dialogCategory').textContent=LABELS[post.category]||'Post';
@@ -967,7 +1443,7 @@ main{min-height:65vh}
         if(date)$('dialogMeta').appendChild(make('span','',date));
         var image=$('dialogImage');
         if(post.image){
-            image.src=post.image;
+            image.src=post.image+(post.image.indexOf('?')>=0?'&':'?')+'v='+encodeURIComponent(post.time||'');
             image.style.display='block';
         }else{
             image.removeAttribute('src');
@@ -981,41 +1457,10 @@ main{min-height:65vh}
         if(event.target===$('postDialog'))$('postDialog').close();
     });
 
-    $('postFilters').addEventListener('click',function(event){
-        var button=event.target.closest('[data-filter]');
-        if(!button)return;
-        state.filter=button.getAttribute('data-filter')||'all';
-        document.querySelectorAll('[data-filter]').forEach(function(item){
-            item.classList.toggle('active',item===button);
-        });
-        renderPosts();
-    });
-
-    function loadPosts(){
-        api('/api/site').then(function(data){
-            state.posts=Array.isArray(data.posts)?data.posts:[];
-            if(data.settings){
-                CONFIG=data.settings;
-                $('heroTagline').textContent=CONFIG.tagline||'';
-                $('discordNav').href=CONFIG.discordUrl||'#';
-                $('discordButton').href=CONFIG.discordUrl||'#';
-                $('siteTitle').value=CONFIG.title||'';
-                $('siteTagline').value=CONFIG.tagline||'';
-                $('siteDescription').value=CONFIG.description||'';
-                $('siteDiscord').value=CONFIG.discordUrl||'';
-            }
-            renderPosts();
-        }).catch(function(){
-            $('postList').textContent='';
-            var empty=make('div','empty-state');
-            empty.appendChild(make('strong','','Could not load updates'));
-            empty.appendChild(document.createTextNode('Please refresh the page and try again.'));
-            $('postList').appendChild(empty);
-            $('postTotal').textContent='';
-        });
-    }
+    /* Post editor */
 
     function openPostEditor(post){
+        if(!state.admin)return;
         $('postEditorForm').reset();
         $('postEditorId').value=post?post.id:'';
         $('postEditorHeading').textContent=post?'Edit post':'Create post';
@@ -1026,20 +1471,25 @@ main{min-height:65vh}
         $('postEditorImage').value='';
         $('postEditorPreview').style.display='none';
         $('postEditorPreview').removeAttribute('src');
-        status($('postEditorStatus'),'');
+        $('postImageRemove').classList.toggle('hidden',!post||!post.image);
+        setStatus($('postEditorStatus'),'');
         $('postEditorDialog').showModal();
     }
 
     $('createPostOpen').addEventListener('click',function(){openPostEditor(null);});
+    $('adminCreatePost').addEventListener('click',function(){openPostEditor(null);});
     $('postEditorClose').addEventListener('click',function(){$('postEditorDialog').close();});
     $('postEditorCancel').addEventListener('click',function(){$('postEditorDialog').close();});
 
     $('postEditorImage').addEventListener('change',function(){
         var file=this.files&&this.files[0];
         var preview=$('postEditorPreview');
-        if(!file){preview.style.display='none';return;}
+        if(!file){
+            preview.style.display='none';
+            return;
+        }
         if(!['image/png','image/jpeg','image/webp'].includes(file.type)){
-            status($('postEditorStatus'),'Choose a PNG, JPEG or WebP image.','error');
+            setStatus($('postEditorStatus'),'Choose a PNG, JPEG or WebP image.','error');
             this.value='';
             preview.style.display='none';
             return;
@@ -1050,7 +1500,8 @@ main{min-height:65vh}
 
     $('postEditorForm').addEventListener('submit',function(event){
         event.preventDefault();
-        if(!state.admin||!getToken())return;
+        if(!state.admin)return;
+
         var id=$('postEditorId').value;
         var payload={
             category:$('postEditorCategory').value,
@@ -1059,23 +1510,23 @@ main{min-height:65vh}
         };
         var button=$('postEditorSave');
         button.disabled=true;
-        status($('postEditorStatus'),id?'Saving changes...':'Publishing post...');
-        var path=id?'/api/posts/'+encodeURIComponent(id):'/api/posts';
-        var method=id?'PATCH':'POST';
+        setStatus($('postEditorStatus'),id?'Saving changes...':'Publishing...');
 
+        var path=id?'/api/posts/'+encodeURIComponent(id):'/api/posts';
         api(path,{
-            method:method,
+            method:id?'PATCH':'POST',
             headers:{'Content-Type':'application/json'},
             body:JSON.stringify(payload)
         }).then(function(data){
-            var saved=data.post||{};
-            var postId=saved.id||id;
+            var post=data.post||{};
+            var postId=post.id||id;
             var file=$('postEditorImage').files&&$('postEditorImage').files[0];
             if(!file||!postId)return null;
+
             return fetch('/api/posts/'+encodeURIComponent(postId)+'/image',{
                 method:'PUT',
                 headers:{
-                    Authorization:'Bearer '+getToken(),
+                    Authorization:'Bearer '+state.adminToken,
                     'Content-Type':file.type
                 },
                 body:file
@@ -1085,133 +1536,218 @@ main{min-height:65vh}
                 });
             });
         }).then(function(){
-            status($('postEditorStatus'),'Saved.','success');
             return loadPosts();
         }).then(function(){
-            setTimeout(function(){$('postEditorDialog').close();},350);
+            setStatus($('postEditorStatus'),'Saved.','success');
+            setTimeout(function(){$('postEditorDialog').close();},300);
         }).catch(function(error){
-            status($('postEditorStatus'),error.message||'Could not save post.','error');
-        }).finally(function(){
-            button.disabled=false;
-        });
+            setStatus($('postEditorStatus'),error.message||'Could not save post.','error');
+        }).finally(function(){button.disabled=false;});
+    });
+
+    $('postImageRemove').addEventListener('click',function(){
+        var id=$('postEditorId').value;
+        if(!id)return;
+        var button=this;
+        button.disabled=true;
+        fetch('/api/posts/'+encodeURIComponent(id)+'/image',{
+            method:'DELETE',
+            headers:{Authorization:'Bearer '+state.adminToken,Accept:'application/json'}
+        }).then(function(response){
+            if(!response.ok)throw new Error('Could not remove image.');
+            return loadPosts();
+        }).then(function(){
+            $('postEditorPreview').style.display='none';
+            $('postImageRemove').classList.add('hidden');
+            setStatus($('postEditorStatus'),'Image removed.','success');
+        }).catch(function(error){
+            setStatus($('postEditorStatus'),error.message,'error');
+        }).finally(function(){button.disabled=false;});
     });
 
     function deletePost(post){
         if(!state.admin)return;
-        if(!confirm('Delete "'+(post.title||'this post')+'"? This also deletes its website image.'))return;
+        if(!confirm('Delete "'+(post.title||'this post')+'"?'))return;
         api('/api/posts/'+encodeURIComponent(post.id),{method:'DELETE'})
             .then(loadPosts)
             .catch(function(error){alert(error.message||'Could not delete post.');});
     }
 
-    function setAdmin(enabled){
-        state.admin=enabled;
-        $('adminPanel').classList.toggle('hidden',!enabled);
-        $('adminLoginPanel').classList.toggle('hidden',enabled);
-        $('createPostOpen').classList.toggle('hidden',!enabled);
-        renderPosts();
+    /* Player profile */
+
+    function renderPlayerProfile(data){
+        $('myPlayerPanel').classList.remove('hidden');
+        $('myPlayerSubtitle').textContent=(data.name||state.playerName)+' · #'+data.handle;
+
+        var content=$('myPlayerContent');
+        content.textContent='';
+
+        var name=make('h3','player-summary-name',data.name||'Player');
+        name.appendChild(make('span','highlight-label','#'+data.handle));
+        content.appendChild(name);
+
+        var stats=make('div','player-summary-grid');
+        [
+            ['Rank','#'+(data.rank||'—')],
+            ['Index',numberText(data.index,2)],
+            ['Total PP',numberText(data.totalPP,1)],
+            ['Performances',(data.performances||[]).length]
+        ].forEach(function(item){
+            var box=make('div','summary-stat');
+            box.appendChild(make('span','',item[0]));
+            box.appendChild(make('strong','',item[1]));
+            stats.appendChild(box);
+        });
+        content.appendChild(stats);
+
+        var performances=Array.isArray(data.performances)?data.performances:[];
+        if(performances.length){
+            var heading=make('h3','','Best performances');
+            heading.style.cssText='font-family:var(--display);font-size:13px;margin:18px 0 10px';
+            content.appendChild(heading);
+            content.appendChild(buildPerformanceTable(performances,true));
+        }else{
+            content.appendChild(make('p','muted','No saved ranked performances.'));
+        }
     }
 
-    function checkAdminSession(){
-        if(!getToken()){
-            setAdmin(false);
-            return Promise.resolve(false);
+    function loadPlayerProfile(){
+        if(!state.handle){
+            $('myPlayerPanel').classList.add('hidden');
+            return Promise.resolve();
         }
-        return api('/api/admin/session').then(function(){
-            setAdmin(true);
-            return true;
+        return fetch('/api/best-performances?handle='+encodeURIComponent(state.handle),{
+            headers:{Accept:'application/json'}
+        }).then(function(response){
+            return response.json().catch(function(){return {};}).then(function(data){
+                if(!response.ok){
+                    $('myPlayerPanel').classList.add('hidden');
+                    return null;
+                }
+                state.playerData=data;
+                state.playerName=data.name||state.playerName||'Player';
+                updateHeader();
+                renderPlayerProfile(data);
+                return data;
+            });
         }).catch(function(){
-            state.adminToken='';
-            try{localStorage.removeItem('xx_admin_token');}catch(e){}
-            setAdmin(false);
-            return false;
+            $('myPlayerPanel').classList.add('hidden');
         });
     }
 
-    $('adminLoginForm').addEventListener('submit',function(event){
-        event.preventDefault();
-        var button=$('adminLoginButton');
-        button.disabled=true;
-        status($('adminLoginStatus'),'Signing in...');
-        api('/api/admin/login',{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({
-                handle:$('adminHandle').value.trim(),
-                password:$('adminPassword').value
-            })
-        }).then(function(data){
-            if(!data.token)throw new Error('The server did not return a session.');
-            state.adminToken=data.token;
-            try{localStorage.setItem('xx_admin_token',data.token);}catch(e){}
-            $('adminPassword').value='';
-            setAdmin(true);
-            status($('adminLoginStatus'),'Signed in.','success');
-        }).catch(function(error){
-            status($('adminLoginStatus'),error.message||'Login failed.','error');
-        }).finally(function(){button.disabled=false;});
-    });
+    /* Ranking tables */
 
-    $('adminLogout').addEventListener('click',function(){
-        state.adminToken='';
-        try{localStorage.removeItem('xx_admin_token');}catch(e){}
-        setAdmin(false);
-        status($('adminLoginStatus'),'Logged out.');
-        status($('adminStatus'),'');
-    });
-
-    $('siteSettingsForm').addEventListener('submit',function(event){
-        event.preventDefault();
-        if(!state.admin)return;
-        var button=$('siteSettingsSave');
-        button.disabled=true;
-        status($('siteSettingsStatus'),'Saving...');
-        var payload={
-            title:$('siteTitle').value,
-            tagline:$('siteTagline').value,
-            description:$('siteDescription').value,
-            discordUrl:$('siteDiscord').value
-        };
-        api('/api/site',{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify(payload)
-        }).then(function(data){
-            CONFIG=data.settings||payload;
-            $('heroTagline').textContent=CONFIG.tagline||'';
-            $('discordNav').href=CONFIG.discordUrl;
-            $('discordButton').href=CONFIG.discordUrl;
-            status($('siteSettingsStatus'),'Saved.','success');
-        }).catch(function(error){
-            status($('siteSettingsStatus'),error.message||'Could not save settings.','error');
-        }).finally(function(){button.disabled=false;});
-    });
-
-    function saveHandle(){
-        var handle=$('savedHandle').value.trim();
-        if(handle&&!/^\d+$/.test(handle)){
-            status($('handleStatus'),'Enter a numeric handle.','error');
-            return;
-        }
-        state.savedHandle=handle;
-        try{
-            if(handle)localStorage.setItem('xx_player_handle',handle);
-            else localStorage.removeItem('xx_player_handle');
-        }catch(e){}
-        status($('handleStatus'),handle?'Handle saved.':'Handle cleared.','success');
-        $('rankHandle').value=handle;
+    function buildTable(headers,rows){
+        var wrap=make('div','table-wrap');
+        var table=make('table','data-table');
+        var thead=make('thead');
+        var headerRow=make('tr');
+        headers.forEach(function(label){headerRow.appendChild(make('th','',label));});
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+        var tbody=make('tbody');
+        rows.forEach(function(row){tbody.appendChild(row);});
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        return wrap;
     }
 
-    $('saveHandle').addEventListener('click',saveHandle);
+    function buildPerformanceTable(performances,showRank){
+        var headers=showRank
+            ?['#','Chart','Difficulty','Rating','PP','Grade','Combo']
+            :['#','Player','Chart','Difficulty','Rating','PP','Grade'];
+
+        var rows=performances.map(function(performance,index){
+            var tr=make('tr');
+            tr.appendChild(make('td','rank-number','#'+(performance.rank||index+1)));
+
+            if(showRank){
+                tr.appendChild(make('td','',performance.title||'Unknown'));
+                tr.appendChild(make('td','',performance.difficulty||''));
+                tr.appendChild(make('td','stat',numberText(performance.rating,1)));
+                tr.appendChild(make('td','stat',numberText(performance.pp,1)+'pp'));
+                tr.appendChild(make('td','',performance.grade||''));
+                tr.appendChild(make('td','stat',performance.combo===undefined?'—':performance.combo));
+            }else{
+                var player=make('td');
+                player.appendChild(make('span','player-name',performance.name||'Unknown'));
+                player.appendChild(make('span','player-handle','#'+performance.handle));
+                tr.appendChild(player);
+                tr.appendChild(make('td','',performance.title||'Unknown'));
+                tr.appendChild(make('td','',performance.difficulty||''));
+                tr.appendChild(make('td','stat',numberText(performance.rating,1)));
+                tr.appendChild(make('td','stat',numberText(performance.pp,1)+'pp'));
+                tr.appendChild(make('td','',performance.grade||''));
+            }
+            return tr;
+        });
+
+        return buildTable(headers,rows);
+    }
 
     function rankQuery(){
         var params=new URLSearchParams();
         var season=$('rankSeason').value.trim();
-        var handle=$('rankHandle').value.trim();
         if(season)params.set('season',season);
-        if(handle)params.set('handle',handle);
         params.set('page',String(state.rankPage));
         return params.toString();
+    }
+
+    function renderLeaderboard(data){
+        var players=Array.isArray(data.players)?data.players:[];
+        if(!players.length){
+            $('rankContent').textContent='';
+            $('rankContent').appendChild(make('div','empty-state','No ranked players found.'));
+            return;
+        }
+
+        var rows=players.map(function(player){
+            var tr=make('tr');
+            if(state.handle&&String(player.handle)===state.handle)tr.classList.add('is-me');
+            tr.appendChild(make('td','rank-number','#'+player.rank));
+            var name=make('td');
+            name.appendChild(make('span','player-name',player.name||'Unknown'));
+            name.appendChild(make('span','player-handle','#'+player.handle));
+            if(state.handle&&String(player.handle)===state.handle)name.appendChild(make('span','highlight-label','YOU'));
+            tr.appendChild(name);
+            tr.appendChild(make('td','stat',numberText(player.index,2)));
+            tr.appendChild(make('td','stat',player.plays));
+            tr.appendChild(make('td','stat',player.wins));
+            tr.appendChild(make('td','stat',player.losses));
+            return tr;
+        });
+
+        $('rankContent').textContent='';
+        $('rankContent').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses'],rows));
+    }
+
+    function renderTopPerformances(data){
+        var performances=Array.isArray(data.performances)?data.performances:[];
+        if(!performances.length){
+            $('rankContent').textContent='';
+            $('rankContent').appendChild(make('div','empty-state','No performances found.'));
+            return;
+        }
+
+        var rows=performances.map(function(performance){
+            var tr=make('tr');
+            if(state.handle&&String(performance.handle)===state.handle)tr.classList.add('is-me');
+            tr.appendChild(make('td','rank-number','#'+performance.rank));
+            var player=make('td');
+            player.appendChild(make('span','player-name',performance.name||'Unknown'));
+            player.appendChild(make('span','player-handle','#'+performance.handle));
+            if(state.handle&&String(performance.handle)===state.handle)player.appendChild(make('span','highlight-label','YOU'));
+            tr.appendChild(player);
+            tr.appendChild(make('td','',performance.title||'Unknown'));
+            tr.appendChild(make('td','',performance.difficulty||''));
+            tr.appendChild(make('td','stat',numberText(performance.rating,1)));
+            tr.appendChild(make('td','stat',numberText(performance.pp,1)+'pp'));
+            tr.appendChild(make('td','',performance.grade||''));
+            return tr;
+        });
+
+        $('rankContent').textContent='';
+        $('rankContent').appendChild(buildTable(['Rank','Player','Chart','Difficulty','Rating','PP','Grade'],rows));
     }
 
     function setRankTab(tab){
@@ -1219,8 +1755,8 @@ main{min-height:65vh}
         document.querySelectorAll('[data-rank-tab]').forEach(function(button){
             button.classList.toggle('active',button.getAttribute('data-rank-tab')===tab);
         });
-        $('rankPanelTitle').textContent=tab==='leaderboard'?'Leaderboard':'Top performances';
-        $('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season standings.':'Highest ranked performances.';
+        $('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':'Top performances';
+        $('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':'Global performance leaderboard.';
         state.rankPage=1;
         loadRanking();
     }
@@ -1242,94 +1778,24 @@ main{min-height:65vh}
         if(state.rankPage<state.rankPageCount){state.rankPage++;loadRanking();}
     });
 
-    function renderLeaderboard(data){
-        var players=Array.isArray(data.players)?data.players:[];
-        if(!players.length){
-            $('rankContent').innerHTML='';
-            $('rankContent').appendChild(make('div','empty-state','No ranked players found.'));
-            return;
-        }
-        var wrap=make('div','table-wrap');
-        var table=make('table','data-table');
-        var head=make('thead');
-        var row=make('tr');
-        ['Rank','Player','Index','Plays','Wins','Losses'].forEach(function(label){
-            row.appendChild(make('th','',label));
-        });
-        head.appendChild(row);
-        table.appendChild(head);
-        var body=make('tbody');
-        players.forEach(function(player){
-            var tr=make('tr');
-            tr.appendChild(make('td','rank-number','#'+player.rank));
-            var nameCell=make('td');
-            nameCell.appendChild(make('span','player-name',player.name||'Unknown'));
-            nameCell.appendChild(make('span','player-handle','#'+player.handle));
-            tr.appendChild(nameCell);
-            tr.appendChild(make('td','stat',numberText(player.index,2)));
-            tr.appendChild(make('td','stat',player.plays));
-            tr.appendChild(make('td','stat',player.wins));
-            tr.appendChild(make('td','stat',player.losses));
-            body.appendChild(tr);
-        });
-        table.appendChild(body);
-        wrap.appendChild(table);
-        $('rankContent').textContent='';
-        $('rankContent').appendChild(wrap);
-    }
-
-    function renderPerformances(data){
-        var performances=Array.isArray(data.performances)?data.performances:[];
-        if(!performances.length){
-            $('rankContent').textContent='';
-            $('rankContent').appendChild(make('div','empty-state','No performances found.'));
-            return;
-        }
-        var wrap=make('div','table-wrap');
-        var table=make('table','data-table');
-        var head=make('thead');
-        var row=make('tr');
-        ['Rank','Player','Chart','Difficulty','Rating','PP','Grade'].forEach(function(label){
-            row.appendChild(make('th','',label));
-        });
-        head.appendChild(row);
-        table.appendChild(head);
-        var body=make('tbody');
-        performances.forEach(function(performance){
-            var tr=make('tr');
-            tr.appendChild(make('td','rank-number','#'+performance.rank));
-            var player=make('td');
-            player.appendChild(make('span','player-name',performance.name||'Unknown'));
-            player.appendChild(make('span','player-handle','#'+performance.handle));
-            tr.appendChild(player);
-            tr.appendChild(make('td','',performance.title||'Unknown'));
-            tr.appendChild(make('td','',performance.difficulty||''));
-            tr.appendChild(make('td','stat',numberText(performance.rating,1)));
-            tr.appendChild(make('td','stat',numberText(performance.pp,1)+'pp'));
-            tr.appendChild(make('td','',performance.grade||''));
-            body.appendChild(tr);
-        });
-        table.appendChild(body);
-        wrap.appendChild(table);
-        $('rankContent').textContent='';
-        $('rankContent').appendChild(wrap);
-    }
-
     function loadRanking(){
         var endpoint=state.rankTab==='leaderboard'?'/api/ranked':'/api/top-performance';
-        var query=rankQuery();
         $('rankContent').textContent='';
         $('rankContent').appendChild(make('div','empty-state','Loading ranked data...'));
         $('rankPagination').classList.add('hidden');
-        api(endpoint+'?'+query).then(function(data){
+
+        return api(endpoint+'?'+rankQuery()).then(function(data){
             state.rankData=data;
             state.rankPageCount=Number(data.pageCount)||1;
+
             if(state.rankTab==='leaderboard')renderLeaderboard(data);
-            else renderPerformances(data);
+            else renderTopPerformances(data);
+
             $('rankPageLabel').textContent='Page '+(data.page||state.rankPage)+' of '+state.rankPageCount;
             $('rankPrevious').disabled=state.rankPage<=1;
             $('rankNext').disabled=state.rankPage>=state.rankPageCount;
             $('rankPagination').classList.toggle('hidden',state.rankPageCount<=1);
+
             if(data.season&&data.season.id&&!$('rankSeason').value){
                 $('rankSeason').placeholder=data.season.id;
             }
@@ -1342,19 +1808,251 @@ main{min-height:65vh}
         });
     }
 
+    /* Administrator dashboard */
+
+    function renderAdminStats(siteData,rankData,performanceData){
+        var stats=[
+            ['Rooms',Array.isArray(siteData.rooms)?siteData.rooms.length:0],
+            ['Posts',Array.isArray(siteData.posts)?siteData.posts.length:0],
+            ['Ranked players',rankData.total||0],
+            ['Performances',performanceData.total||0]
+        ];
+        $('adminStats').textContent='';
+        stats.forEach(function(item){
+            var box=make('div','admin-stat');
+            box.appendChild(make('span','',item[0]));
+            box.appendChild(make('strong','',item[1]));
+            $('adminStats').appendChild(box);
+        });
+    }
+
+    function renderAdminPlayers(data){
+        state.adminPlayersData=data;
+        $('adminPlayersTotal').textContent=(data.total||0)+' players · Page '+(data.page||1)+' of '+(data.pageCount||1);
+        var players=Array.isArray(data.players)?data.players:[];
+        var rows=players.map(function(player){
+            var tr=make('tr');
+            tr.appendChild(make('td','rank-number','#'+player.rank));
+            var name=make('td');
+            name.appendChild(make('span','player-name',player.name||'Unknown'));
+            name.appendChild(make('span','player-handle','#'+player.handle));
+            tr.appendChild(name);
+            tr.appendChild(make('td','stat',numberText(player.index,2)));
+            tr.appendChild(make('td','stat',player.plays));
+            tr.appendChild(make('td','stat',player.wins));
+            tr.appendChild(make('td','stat',player.losses));
+            var actionCell=make('td');
+            var inspect=make('button','button small','Inspect');
+            inspect.type='button';
+            inspect.addEventListener('click',function(){
+                $('adminPlayerHandle').value=player.handle;
+                lookupAdminPlayer();
+            });
+            actionCell.appendChild(inspect);
+            tr.appendChild(actionCell);
+            return tr;
+        });
+        $('adminPlayersTable').textContent='';
+        $('adminPlayersTable').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses',''],rows));
+    }
+
+    function renderAdminPerformances(data){
+        state.adminPerformancesData=data;
+        $('adminPerformancesTotal').textContent=(data.total||0)+' performances · Page '+(data.page||1)+' of '+(data.pageCount||1);
+        $('adminPerformancesTable').textContent='';
+        $('adminPerformancesTable').appendChild(buildPerformanceTable(data.performances||[],false));
+    }
+
+    function renderAdminRooms(rooms){
+        $('adminRoomsTotal').textContent=rooms.length+' rooms';
+        $('adminRooms').textContent='';
+        if(!rooms.length){
+            $('adminRooms').appendChild(make('div','empty-state','No active rooms.'));
+            return;
+        }
+        rooms.forEach(function(room){
+            var name=room.title||room.name||room.id||'Room';
+            var details=[];
+            if(room.subtitle)details.push(room.subtitle);
+            if(room.master)details.push('Host: '+room.master);
+            if(room.players!==undefined)details.push('Players: '+room.players);
+            if(room.status)details.push('Status: '+room.status);
+            var card=make('div','admin-room');
+            card.appendChild(make('strong','',name));
+            card.appendChild(make('span','',details.join(' · ')||room.name||'Room entry'));
+            $('adminRooms').appendChild(card);
+        });
+    }
+
+    function renderAdminPosts(posts){
+        $('adminPosts').textContent='';
+        if(!posts.length){
+            $('adminPosts').appendChild(make('div','empty-state','No posts.'));
+            return;
+        }
+        posts.forEach(function(post){
+            var row=make('div','admin-room');
+            var title=make('strong','',post.title||'Untitled');
+            var detail=make('span','',(LABELS[post.category]||'Post')+' · '+dateText(post.time));
+            var actions=make('div','post-actions');
+            var edit=make('button','button small','Edit');
+            edit.type='button';
+            edit.addEventListener('click',function(){openPostEditor(post);});
+            var remove=make('button','button danger small','Delete');
+            remove.type='button';
+            remove.addEventListener('click',function(){deletePost(post);});
+            actions.appendChild(edit);
+            actions.appendChild(remove);
+            row.appendChild(title);
+            row.appendChild(detail);
+            row.appendChild(actions);
+            $('adminPosts').appendChild(row);
+        });
+    }
+
+    function loadAdminDashboard(){
+        if(!state.admin||!state.adminToken)return Promise.resolve();
+        setStatus($('adminStatus'),'Loading dashboard...');
+        return Promise.all([
+            api('/api/site'),
+            api('/api/ranked?page=1'),
+            api('/api/top-performance?page=1')
+        ]).then(function(results){
+            var siteData=results[0];
+            renderAdminStats(siteData,results[1],results[2]);
+            renderAdminPlayers(results[1]);
+            renderAdminPerformances(results[2]);
+            renderAdminRooms(Array.isArray(siteData.rooms)?siteData.rooms:[]);
+            renderAdminPosts(Array.isArray(siteData.posts)?siteData.posts:[]);
+            if(siteData.settings){
+                $('siteTitle').value=siteData.settings.title||'';
+                $('siteTagline').value=siteData.settings.tagline||'';
+                $('siteDescription').value=siteData.settings.description||'';
+                $('siteDiscord').value=siteData.settings.discordUrl||'';
+            }
+            setStatus($('adminStatus'),'Dashboard updated.','success');
+        }).catch(function(error){
+            setStatus($('adminStatus'),error.message||'Could not load dashboard.','error');
+        });
+    }
+
+    $('adminRefresh').addEventListener('click',loadAdminDashboard);
+    $('adminPlayersRefresh').addEventListener('click',function(){
+        api('/api/ranked?page=1').then(renderAdminPlayers).catch(function(error){
+            setStatus($('adminStatus'),error.message,'error');
+        });
+    });
+    $('adminPerformancesRefresh').addEventListener('click',function(){
+        api('/api/top-performance?page=1').then(renderAdminPerformances).catch(function(error){
+            setStatus($('adminStatus'),error.message,'error');
+        });
+    });
+    $('adminRoomsRefresh').addEventListener('click',function(){
+        api('/api/site').then(function(data){
+            renderAdminRooms(Array.isArray(data.rooms)?data.rooms:[]);
+        }).catch(function(error){
+            setStatus($('adminStatus'),error.message,'error');
+        });
+    });
+
+    function lookupAdminPlayer(){
+        var handle=$('adminPlayerHandle').value.trim();
+        if(!isNumericHandle(handle)){
+            $('adminPlayerResult').textContent='Enter a numeric handle.';
+            return;
+        }
+        $('adminPlayerResult').textContent='Loading player...';
+        api('/api/best-performances?handle='+encodeURIComponent(handle)).then(function(data){
+            $('adminPlayerResult').textContent='';
+            var heading=make('h3','player-summary-name',(data.name||'Player')+' · #'+data.handle);
+            $('adminPlayerResult').appendChild(heading);
+            var stats=make('div','player-summary-grid');
+            [
+                ['Rank','#'+data.rank],
+                ['Index',numberText(data.index,2)],
+                ['Total PP',numberText(data.totalPP,1)],
+                ['Best plays',(data.performances||[]).length]
+            ].forEach(function(item){
+                var box=make('div','summary-stat');
+                box.appendChild(make('span','',item[0]));
+                box.appendChild(make('strong','',item[1]));
+                stats.appendChild(box);
+            });
+            $('adminPlayerResult').appendChild(stats);
+            if(data.performances&&data.performances.length){
+                $('adminPlayerResult').appendChild(buildPerformanceTable(data.performances,true));
+            }
+        }).catch(function(error){
+            $('adminPlayerResult').textContent=error.message||'Player not found.';
+        });
+    }
+
+    $('adminPlayerSearch').addEventListener('click',lookupAdminPlayer);
+    $('adminPlayerHandle').addEventListener('keydown',function(event){
+        if(event.key==='Enter'){
+            event.preventDefault();
+            lookupAdminPlayer();
+        }
+    });
+
+    $('siteSettingsForm').addEventListener('submit',function(event){
+        event.preventDefault();
+        if(!state.admin)return;
+        var button=$('siteSettingsSave');
+        button.disabled=true;
+        setStatus($('siteSettingsStatus'),'Saving...');
+        var payload={
+            title:$('siteTitle').value,
+            tagline:$('siteTagline').value,
+            description:$('siteDescription').value,
+            discordUrl:$('siteDiscord').value
+        };
+        api('/api/site',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(payload)
+        }).then(function(data){
+            var settings=data.settings||payload;
+            $('heroTagline').textContent=settings.tagline||'';
+            $('discordNav').href=settings.discordUrl||'#';
+            $('discordButton').href=settings.discordUrl||'#';
+            setStatus($('siteSettingsStatus'),'Saved.','success');
+        }).catch(function(error){
+            setStatus($('siteSettingsStatus'),error.message||'Could not save settings.','error');
+        }).finally(function(){button.disabled=false;});
+    });
+
+    /* Initial setup */
+
     try{
         state.adminToken=localStorage.getItem('xx_admin_token')||'';
-        state.savedHandle=localStorage.getItem('xx_player_handle')||'';
+        state.handle=localStorage.getItem('xx_player_handle')||'';
+        state.playerName=localStorage.getItem('xx_player_name')||'';
+        state.theme=localStorage.getItem('xx_theme')||'light';
     }catch(e){}
 
-    $('savedHandle').value=state.savedHandle;
-    $('rankHandle').value=state.savedHandle;
+    applyTheme(state.theme);
+    $('playerHandle').value=state.handle;
+    $('headerHandle').value=state.handle;
+    updateAdminPasswordVisibility('playerHandle','adminPasswordField');
+    updateAdminPasswordVisibility('headerHandle','headerPasswordField');
+    updateHeader();
 
     var initialPage=location.hash.replace('#','');
     if(!['home','ranked','settings'].includes(initialPage))initialPage='home';
     setPage(initialPage);
-    loadPosts();
-    checkAdminSession();
+
+    loadPosts().catch(function(){});
+    if(state.adminToken&&state.handle==='163292'){
+        checkAdminSession();
+    }else{
+        state.admin=false;
+        updateHeader();
+    }
+
+    if(state.handle&&state.handle!=='163292'){
+        loadPlayerProfile();
+    }
 })();
 </script>
 </body>
