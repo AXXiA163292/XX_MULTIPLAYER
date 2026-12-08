@@ -1,3 +1,4 @@
+
 import {
     SERVER_DESCRIPTION,
     SERVER_TITLE,
@@ -87,12 +88,12 @@ export function renderSitePage(args: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XX!</title>
+<title>AXX!A's server</title>
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#a34e79">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AXX!A&#39;s server">
-<meta property="og:title" content="XX!">
+<meta property="og:title" content="AXX!A&#39;s server">
 <meta property="og:url" content="${escapeHtml(base)}/">
 <meta property="og:image" content="${escapeHtml(imageUrl)}">
 <meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}">
