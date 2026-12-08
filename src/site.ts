@@ -859,14 +859,14 @@ button,a{-webkit-tap-highlight-color:transparent}
 
                     <div class="editor-field full">
                         <label for="editDiscord">Discord invite URL</label>
-                        <input id="editDiscord" type="url" maxlength="300" value="${escapeHtml(config.discordUrl)}">
+                        <input id="editDiscord" type="url" maxlength="300" required value="${escapeHtml(config.discordUrl)}">
                     </div>
 
                 </div>
 
                 <div class="editor-actions">
                     <button class="editor-submit" id="saveButton" type="submit">Save changes</button>
-                    <span id="saveStatus" role="status" aria-live="polite"></span>
+                    <span id="saveStatus" role="status"></span>
                 </div>
             </form>
         </div>
@@ -875,280 +875,208 @@ button,a{-webkit-tap-highlight-color:transparent}
 
 <dialog class="post-dialog" id="postDialog" aria-labelledby="dialogTitle">
     <div class="dialog-inner">
-
         <div class="dialog-top">
-            <span class="dialog-category" id="dialogCategory">Community post</span>
-            <button class="dialog-close" id="dialogClose" type="button" aria-label="Close">×</button>
+            <span class="dialog-category" id="dialogCategory"></span>
+            <button class="dialog-close" id="dialogClose" type="button" aria-label="Close">&times;</button>
         </div>
-
         <div class="dialog-content">
             <h2 class="dialog-title" id="dialogTitle"></h2>
-
-            <div class="dialog-meta">
-                <span id="dialogAuthor"></span>
-                <time id="dialogDate"></time>
-            </div>
-
+            <div class="dialog-meta" id="dialogMeta"></div>
             <div class="dialog-divider"></div>
-
             <p class="dialog-description" id="dialogDescription"></p>
         </div>
-
     </div>
 </dialog>
 
 <script>
-const byId=id=>document.getElementById(id);
-
-let allPosts=[];
-let activeFilter='all';
-
-const categoryNames={
-    announcements:'Announcement',
-    posts:'Community post',
-    results:'Result'
-};
-
-function formatDate(value){
-    const time=typeof value==='number'?value:Number(value);
-
-    if(!Number.isFinite(time)||time<=0)return '';
-
-    const date=new Date(time);
-
-    if(Number.isNaN(date.getTime()))return '';
-
-    return new Intl.DateTimeFormat(undefined,{
-        day:'numeric',
-        month:'long',
-        year:'numeric'
-    }).format(date);
-}
-
-function openPost(post){
-    byId('dialogCategory').textContent=categoryNames[post.category]||'Community';
-    byId('dialogTitle').textContent=post.title||'Untitled';
-    byId('dialogAuthor').textContent=post.author?'By '+post.author:'XX! Community';
-    byId('dialogDate').textContent=formatDate(post.time);
-    byId('dialogDescription').textContent=post.description||'No content available.';
-    byId('postDialog').showModal();
-}
-
-function makePostCard(post){
-    const article=document.createElement('article');
-    article.className='post-card';
-    article.tabIndex=0;
-    article.setAttribute('role','button');
-    article.setAttribute('aria-label','Read '+(post.title||'community post'));
-
-    const meta=document.createElement('div');
-    meta.className='post-meta';
-
-    const category=document.createElement('span');
-    category.className='category-label';
-    category.textContent=categoryNames[post.category]||'Community';
-
-    const date=document.createElement('time');
-    date.className='post-date';
-    date.textContent=formatDate(post.time);
-
-    if(date.textContent&&typeof post.time==='number'){
-        date.dateTime=new Date(post.time).toISOString();
-    }
-
-    meta.append(category,date);
-
-    const title=document.createElement('h3');
-    title.className='post-title';
-    title.textContent=post.title||'Untitled';
-
-    const description=document.createElement('p');
-    description.className='post-description';
-    description.textContent=post.description||'';
-
-    const footer=document.createElement('div');
-    footer.className='post-footer';
-
-    const author=document.createElement('span');
-    author.className='post-author';
-    author.textContent=post.author?'By '+post.author:'XX! Community';
-
-    const open=document.createElement('span');
-    open.className='post-open';
-    open.textContent='Read more ↗';
-
-    footer.append(author,open);
-    article.append(meta,title,description,footer);
-
-    article.addEventListener('click',()=>openPost(post));
-
-    article.addEventListener('keydown',event=>{
-        if(event.key==='Enter'||event.key===' '){
-            event.preventDefault();
-            openPost(post);
-        }
-    });
-
-    return article;
-}
-
-function renderPosts(){
-    const list=byId('postList');
-
-    const visible=activeFilter==='all'
-        ?allPosts
-        :allPosts.filter(post=>post.category===activeFilter);
-
-    list.replaceChildren();
-
-    byId('postTotal').textContent=
-        visible.length+' '+(visible.length===1?'post':'posts');
-
-    if(!visible.length){
-        const empty=document.createElement('div');
-        empty.className='empty-state';
-
-        const heading=document.createElement('strong');
-        heading.textContent=activeFilter==='all'
-            ?'Nothing published yet'
-            :'No posts in this category';
-
-        const message=document.createElement('span');
-        message.textContent=activeFilter==='all'
-            ?'New community updates will appear here.'
-            :'Try another category to see more updates.';
-
-        empty.append(heading,message);
-        list.append(empty);
-        return;
-    }
-
-    visible.forEach(post=>list.append(makePostCard(post)));
-}
-
-byId('postFilters').addEventListener('click',event=>{
-    const button=event.target.closest('button[data-filter]');
-
-    if(!button)return;
-
-    activeFilter=button.dataset.filter||'all';
-
-    byId('postFilters')
-        .querySelectorAll('button[data-filter]')
-        .forEach(item=>{
-            item.setAttribute('aria-pressed',String(item===button));
-        });
-
-    renderPosts();
-});
-
-byId('dialogClose').addEventListener('click',()=>{
-    byId('postDialog').close();
-});
-
-byId('postDialog').addEventListener('click',event=>{
-    if(event.target===byId('postDialog')){
-        byId('postDialog').close();
-    }
-});
-
-async function loadSite(){
-    const list=byId('postList');
-
-    try{
-        const response=await fetch('/api/site',{cache:'no-store'});
-
-        if(!response.ok){
-            throw new Error('Could not load community posts.');
-        }
-
-        const data=await response.json();
-        const settings=data.settings||{};
-
-        const title=settings.title||${JSON.stringify(DEFAULT_SITE_CONFIG.title)};
-        const discordUrl=settings.discordUrl||${JSON.stringify(DEFAULT_SITE_CONFIG.discordUrl)};
-
-        document.title='XX!';
-
-        byId('discordNav').href=discordUrl;
-        byId('discordButton').href=discordUrl;
-
-        allPosts=Array.isArray(data.posts)?data.posts.slice():[];
-
-        renderPosts();
-
-        byId('editTitle').value=title;
-        byId('editTagline').value=settings.tagline||'';
-        byId('editDescription').value=settings.description||'';
-        byId('editDiscord').value=discordUrl;
-
-    }catch(error){
-        list.replaceChildren();
-
-        const empty=document.createElement('div');
-        empty.className='empty-state';
-
-        const heading=document.createElement('strong');
-        heading.textContent='Updates are unavailable';
-
-        const message=document.createElement('span');
-        message.textContent='The community feed could not be loaded. Please try again later.';
-
-        empty.append(heading,message);
-        list.append(empty);
-
-        byId('postTotal').textContent='';
-    }
-}
-
-byId('siteEditor').addEventListener('submit',async event=>{
-    event.preventDefault();
-
-    const status=byId('saveStatus');
-    const button=byId('saveButton');
-
-    status.textContent='Saving…';
-    button.disabled=true;
-
-    const key=byId('adminKey').value.trim();
-
-    const settings={
-        title:byId('editTitle').value,
-        tagline:byId('editTagline').value,
-        description:byId('editDescription').value,
-        discordUrl:byId('editDiscord').value
+(function () {
+    var LABELS = {
+        announcements: 'Announcement',
+        posts: 'Post',
+        results: 'Result'
     };
 
-    try{
-        const response=await fetch('/api/site',{
-            method:'POST',
-            headers:{
-                'Content-Type':'application/json',
-                'Authorization':'Bearer '+key
-            },
-            body:JSON.stringify(settings)
+    var posts = [];
+    var activeFilter = 'all';
+
+    var listEl = document.getElementById('postList');
+    var totalEl = document.getElementById('postTotal');
+    var filtersEl = document.getElementById('postFilters');
+    var dialogEl = document.getElementById('postDialog');
+
+    function formatDate(time) {
+        var date = new Date(time);
+        if (isNaN(date.getTime())) return '';
+        return date.toLocaleDateString(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
+    }
+
+    function make(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+    }
+
+    function emptyState(title, text) {
+        var box = make('div', 'empty-state');
+        box.appendChild(make('strong', '', title));
+        box.appendChild(document.createTextNode(text));
+        return box;
+    }
+
+    function openPost(post) {
+        document.getElementById('dialogCategory').textContent = LABELS[post.category] || 'Post';
+        document.getElementById('dialogTitle').textContent = post.title || 'Untitled';
+
+        var meta = document.getElementById('dialogMeta');
+        meta.textContent = '';
+        if (post.author) meta.appendChild(make('span', '', post.author));
+        var date = formatDate(post.time);
+        if (date) meta.appendChild(make('span', '', date));
+
+        document.getElementById('dialogDescription').textContent = post.description || '';
+
+        if (typeof dialogEl.showModal === 'function') {
+            dialogEl.showModal();
+        } else {
+            dialogEl.setAttribute('open', '');
+        }
+    }
+
+    function render() {
+        var visible = posts.filter(function (post) {
+            return activeFilter === 'all' || post.category === activeFilter;
         });
 
-        const result=await response.json().catch(()=>({}));
+        listEl.textContent = '';
+        totalEl.textContent = visible.length + (visible.length === 1 ? ' post' : ' posts');
 
-        if(!response.ok){
-            throw new Error(result.message||'Could not save site settings.');
+        if (!visible.length) {
+            listEl.appendChild(emptyState('Nothing here yet', 'There are no posts in this category.'));
+            return;
         }
 
-        status.textContent='Saved.';
-        await loadSite();
+        visible.forEach(function (post) {
+            var card = make('button', 'post-card');
+            card.type = 'button';
 
-    }catch(error){
-        status.textContent=error instanceof Error
-            ?error.message
-            :'Could not save site settings.';
+            var meta = make('div', 'post-meta');
+            meta.appendChild(make('span', 'category-label', LABELS[post.category] || 'Post'));
+            meta.appendChild(make('span', 'post-date', formatDate(post.time)));
+            card.appendChild(meta);
 
-    }finally{
-        button.disabled=false;
+            card.appendChild(make('h3', 'post-title', post.title || 'Untitled'));
+            card.appendChild(make('p', 'post-description', post.description || ''));
+
+            var footer = make('div', 'post-footer');
+            footer.appendChild(make('span', 'post-author', post.author || ''));
+            footer.appendChild(make('span', 'post-open', 'Read more'));
+            card.appendChild(footer);
+
+            card.addEventListener('click', function () {
+                openPost(post);
+            });
+
+            listEl.appendChild(card);
+        });
     }
-});
 
-loadSite();
+    filtersEl.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('.filter') : null;
+        if (!button) return;
+
+        activeFilter = button.getAttribute('data-filter') || 'all';
+
+        var buttons = filtersEl.querySelectorAll('.filter');
+        for (var i = 0; i < buttons.length; i++) {
+            buttons[i].setAttribute(
+                'aria-pressed',
+                buttons[i] === button ? 'true' : 'false'
+            );
+        }
+
+        render();
+    });
+
+    document.getElementById('dialogClose').addEventListener('click', function () {
+        dialogEl.close();
+    });
+
+    dialogEl.addEventListener('click', function (event) {
+        if (event.target === dialogEl) dialogEl.close();
+    });
+
+    function load() {
+        fetch('/api/site', { headers: { Accept: 'application/json' } })
+            .then(function (response) {
+                if (!response.ok) throw new Error('Request failed');
+                return response.json();
+            })
+            .then(function (data) {
+                posts = Array.isArray(data.posts) ? data.posts : [];
+                render();
+            })
+            .catch(function () {
+                listEl.textContent = '';
+                totalEl.textContent = '';
+                listEl.appendChild(emptyState('Could not load updates', 'Please try again in a moment.'));
+            });
+    }
+
+    var form = document.getElementById('siteEditor');
+    var statusEl = document.getElementById('saveStatus');
+    var saveButton = document.getElementById('saveButton');
+
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        var key = document.getElementById('adminKey').value;
+        var payload = {
+            title: document.getElementById('editTitle').value,
+            tagline: document.getElementById('editTagline').value,
+            description: document.getElementById('editDescription').value,
+            discordUrl: document.getElementById('editDiscord').value
+        };
+
+        saveButton.disabled = true;
+        statusEl.textContent = 'Saving...';
+
+        fetch('/api/site', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + key
+            },
+            body: JSON.stringify(payload)
+        })
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data && data.message ? data.message : 'Could not save changes.');
+                    }
+                    return data;
+                });
+            })
+            .then(function (data) {
+                var saved = data.settings || payload;
+                document.getElementById('discordNav').href = saved.discordUrl;
+                document.getElementById('discordButton').href = saved.discordUrl;
+                statusEl.textContent = 'Saved.';
+            })
+            .catch(function (error) {
+                statusEl.textContent = error.message || 'Could not save changes.';
+            })
+            .then(function () {
+                saveButton.disabled = false;
+            });
+    });
+
+    load();
+})();
 </script>
 
 </body>
