@@ -367,7 +367,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </style>
 </head>
 <body>
-<header class="topbar" id="topbar" data-user-watermark="Λstra#283420Λstra#283420Λstra#283420Λstra#283420Λstra#283420Λstra#283420">
+<header class="topbar" id="topbar" data-user-watermark="">
 <div class="topbar-inner">
 <a class="brand" href="/" aria-label="XX! home"><img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'"><span>XX!</span></a>
 <div class="header-actions" id="headerActions">
@@ -450,6 +450,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 (function(){
 'use strict';
 var $=id=>document.getElementById(id);
+var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
 var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
@@ -504,7 +505,7 @@ for(var i=0;i<candidates.length;i++){
 var val=String(candidates[i]||'').trim();
 if(!val)continue;
 if(/^https?:\/\//i.test(val)||val.startsWith('/'))return val;
-return '${escapeHtml(base)}/'+val.replace(/^\/+/,'');
+return SITE_BASE+'/'+val.replace(/^\/+/,'');
 }
 return UNKNOWN_JACKET;
 }
@@ -563,14 +564,15 @@ window.scrollTo({top:0,behavior:'smooth'});
 }));
 
 function buildWatermarkText(label){
-var base=String(label||'Λstra#283420').trim()||'Λstra#283420';
+var base=String(label||'').trim();
+if(!base)return '';
 return base.repeat(12);
 }
 function updateHeader(){
 var logged=!!state.handle;
 $('headerLogin').classList.toggle('hidden',logged);
 var effectiveName=(state.playerName&&state.playerName!=='Admin')?state.playerName:(state.playerNames[state.handle]||'Player');
-var tag=logged?effectiveName+'#'+state.handle:'Λstra#283420';
+var tag=logged?effectiveName+'#'+state.handle:'';
 $('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
 $('playerLogout').classList.toggle('hidden',!logged);
 $('adminPanel').classList.toggle('hidden',!state.admin);
