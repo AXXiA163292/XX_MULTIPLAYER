@@ -1,4 +1,3 @@
-
 import {
     SERVER_DESCRIPTION,
     SERVER_TITLE,
@@ -29,9 +28,7 @@ export function normalizeSiteConfig(value: unknown): SiteConfig {
     let discordUrl = read('discordUrl', DEFAULT_SITE_CONFIG.discordUrl, 300)
 
     try {
-        if (new URL(discordUrl).protocol !== 'https:') {
-            discordUrl = DEFAULT_SITE_CONFIG.discordUrl
-        }
+        if (new URL(discordUrl).protocol !== 'https:') discordUrl = DEFAULT_SITE_CONFIG.discordUrl
     } catch {
         discordUrl = DEFAULT_SITE_CONFIG.discordUrl
     }
@@ -123,11 +120,17 @@ button{color:inherit}
 .hidden{display:none!important}
 .topbar{
 position:sticky;top:0;z-index:1000;height:68px;padding:0 24px;
-background:var(--pink);border-bottom:1px solid var(--pink);color:white
+background:#a34e79;border-bottom:1px solid #a34e79;color:white;overflow:hidden
+}
+.topbar:after{
+content:"Λstra#283420";position:absolute;right:110px;top:50%;
+transform:translateY(-50%);font-family:var(--display);
+font-size:clamp(25px,5vw,48px);font-weight:800;
+color:#ffffff20;white-space:nowrap;pointer-events:none
 }
 .topbar-inner{
-width:100%;max-width:1120px;height:100%;display:flex;align-items:center;
-justify-content:space-between;gap:18px;margin:auto
+position:relative;z-index:1;width:100%;max-width:1120px;height:100%;
+display:flex;align-items:center;justify-content:space-between;gap:18px;margin:auto
 }
 .brand{display:flex;align-items:center;gap:10px;min-width:0;font-family:var(--display);font-size:19px;font-weight:700;white-space:nowrap}
 .brand-icon{width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:8px;background:#ffffff20}
@@ -199,7 +202,7 @@ main{min-height:65vh}
 .rank-controls input,.rank-controls select{min-height:35px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:11px}
 .table-wrap{width:100%;overflow-x:auto}
 .data-table{width:100%;border-collapse:collapse;white-space:nowrap}
-.data-table th{padding:10px 11px;border-bottom:1px solid var(--line);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
+.data-table th{position:sticky;top:0;z-index:2;padding:10px 11px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
 .data-table td{padding:11px;border-bottom:1px solid var(--line);font-size:11px}
 .data-table tbody tr:last-child td{border-bottom:0}
 .data-table tbody tr:hover{background:var(--surface2)}
@@ -215,8 +218,36 @@ main{min-height:65vh}
 .summary-stat{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
 .summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
 .summary-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:19px}
-.player-summary-name{margin:0 0 13px;font-family:var(--display);font-size:17px}
+.player-summary-name{margin:0 0 13px;font-family:var(--display);font-size:18px}
 .highlight-label{display:inline-block;margin-left:6px;padding:3px 6px;border-radius:4px;background:var(--accent-soft);color:var(--accent);font-size:9px;font-weight:800}
+.performance-scroll{max-height:505px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
+.performance-table{table-layout:fixed}
+.performance-table th:nth-child(1),.performance-table td:nth-child(1){width:48px}
+.performance-table th:nth-child(2),.performance-table td:nth-child(2){width:75px}
+.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:85px}
+.performance-table tbody tr.performance-row{cursor:pointer}
+.performance-song{display:flex;align-items:center;gap:10px;min-width:0;white-space:normal}
+.performance-jacket{width:38px;height:38px;flex:0 0 38px;border-radius:4px;object-fit:cover;background:var(--surface3)}
+.performance-song-title{font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.performance-rating{font-family:var(--display);font-weight:800;font-variant-numeric:tabular-nums}
+.diff-easy{color:#56a98e}
+.diff-normal{color:#c4a52f}
+.diff-hard{color:#e28b42}
+.diff-expert{color:#e45b68}
+.diff-master{color:#a487dc}
+.diff-append{color:#dc82b5}
+.performance-detail-row td{padding:15px;background:var(--surface2)}
+.performance-detail{display:flex;align-items:center;gap:18px;white-space:normal}
+.performance-detail-jacket{width:112px;height:112px;flex:0 0 112px;border-radius:7px;object-fit:cover;background:var(--surface3)}
+.performance-detail-main{min-width:0;flex:1}
+.performance-detail-title{margin:0 0 8px;font-family:var(--display);font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.performance-detail-rating{font-family:var(--display);font-size:30px;font-weight:800;line-height:1.2}
+.performance-detail-meta{margin-top:5px;color:var(--muted);font-size:10px}
+.performance-judgments{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:14px}
+.judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
+.judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase}
+.judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px}
+.performance-extra{display:flex;flex-wrap:wrap;gap:7px 15px;margin-top:11px;color:var(--muted);font-size:10px}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .field{min-width:0}
 .field.full{grid-column:1/-1}
@@ -262,7 +293,7 @@ main{min-height:65vh}
 position:fixed;right:0;bottom:0;left:0;z-index:1100;display:grid;
 grid-template-columns:repeat(3,1fr);gap:5px;
 padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));
-border-top:1px solid var(--pink);background:var(--pink);box-shadow:0 -5px 20px #0000000a
+border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 }
 .bottom-tab{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:6px;background:transparent;color:#ffffffb8;font-size:10px;font-weight:700;cursor:pointer}
 .bottom-tab .tab-icon{font-size:17px;line-height:1}
@@ -277,6 +308,7 @@ border-top:1px solid var(--pink);background:var(--pink);box-shadow:0 -5px 20px #
 .shell{width:calc(100% - 22px)}.topbar{height:61px;padding:0 11px}
 .brand{gap:7px;font-size:17px}.brand-icon{width:32px;height:32px;flex-basis:32px}
 .header-actions{gap:5px}.header-link,.header-login,.header-user{min-height:32px;padding:0 8px;font-size:10px}
+.topbar:after{right:80px;font-size:28px}
 .hero{margin-top:12px}.hero-banner{aspect-ratio:16/7}
 .hero-content{gap:10px;padding:13px}.hero-icon{width:42px;height:42px;flex-basis:42px}
 .hero-title{font-size:21px}.hero-tagline{font-size:10px}
@@ -285,6 +317,11 @@ border-top:1px solid var(--pink);background:var(--pink);box-shadow:0 -5px 20px #
 .field.full,.admin-post-form .field.full{grid-column:auto}
 .admin-room-list{grid-template-columns:1fr}.dialog-content{padding:17px}
 .dialog-title{font-size:20px}
+.performance-detail{align-items:flex-start;gap:11px}
+.performance-detail-jacket{width:88px;height:88px;flex-basis:88px}
+.performance-detail-rating{font-size:25px}
+.performance-judgments{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.judgment-stat{padding:7px 3px}.judgment-stat strong{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
 </style>
@@ -319,11 +356,11 @@ border-top:1px solid var(--pink);background:var(--pink);box-shadow:0 -5px 20px #
 </section>
 <section class="page hidden" id="rankedPage">
 <div class="page-heading"><div><h1>Ranked Match</h1><p>Season rankings and ranked performances.</p></div></div>
-<section class="panel player-summary hidden" id="myPlayerPanel"><div class="panel-heading"><div><h2>Your ranked profile</h2><p id="myPlayerSubtitle"></p></div><span class="highlight-label">YOU</span></div><div id="myPlayerContent"></div></section>
+<section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 <div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
 <section class="panel">
 <div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div>
-<div class="rank-controls"><input id="rankSeason" type="text" placeholder="Season ID" aria-label="Season ID"><button class="button" id="rankApply" type="button">Apply</button></div>
+<div class="rank-controls"><select id="rankSeason" aria-label="Ranked season"><option value="">Loading seasons...</option></select></div>
 <div id="rankContent" style="margin-top:16px"><div class="empty-state"><strong>Loading ranking</strong></div></div>
 <div class="pagination hidden" id="rankPagination"><button class="button small" id="rankPrevious" type="button">Previous</button><span id="rankPageLabel">Page 1</span><button class="button small" id="rankNext" type="button">Next</button></div>
 </section>
@@ -380,79 +417,988 @@ border-top:1px solid var(--pink);background:var(--pink);box-shadow:0 -5px 20px #
 (function(){
 'use strict';
 var $=id=>document.getElementById(id);
-var state={posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',rankPage:1,rankPageCount:1,rankData:null,handle:'',playerName:'',playerData:null,adminToken:'',admin:false,theme:'light',adminPlayersData:null,adminPerformancesData:null,registeredUsers:[],editingRegisteredHandle:''};
+var state={
+posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
+rankPage:1,rankPageCount:1,rankData:null,handle:'',playerName:'',
+playerData:null,adminToken:'',admin:false,theme:'light',
+adminPlayersData:null,adminPerformancesData:null,registeredUsers:[],
+editingRegisteredHandle:'',seasons:[],expandedPerformance:''
+};
 var LABELS={announcements:'Announcement',posts:'Post',results:'Results'};
-function make(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined&&text!==null)n.textContent=String(text);return n;}
-function setStatus(node,text,type){if(!node)return;node.textContent=text||'';node.className='status'+(type?' '+type:'');}
-function isNumericHandle(value){var t=String(value||'').trim();return !!t&&/^[0-9]+$/.test(t);}
-function dateText(value){var d=new Date(Number(value));return isNaN(d.getTime())?'':d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});}
-function numberText(value,digits){var n=Number(value);return Number.isFinite(n)?n.toFixed(digits===undefined?1:digits):'—';}
-function api(path,options){options=options||{};var headers=new Headers(options.headers||{});headers.set('Accept','application/json');if(state.adminToken)headers.set('Authorization','Bearer '+state.adminToken);options.headers=headers;return fetch(path,options).then(r=>r.json().catch(()=>({})).then(data=>{if(!r.ok)throw new Error(data.message||('Request failed ('+r.status+')'));return data;}));}
-function applyTheme(theme){if(!['light','dark','system'].includes(theme))theme='light';state.theme=theme;var actual=theme;if(theme==='system')actual=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',actual);$('themeSelect').value=theme;try{localStorage.setItem('xx_theme',theme);}catch(e){}}
+function make(tag,cls,text){
+var n=document.createElement(tag);
+if(cls)n.className=cls;
+if(text!==undefined&&text!==null)n.textContent=String(text);
+return n;
+}
+function setStatus(node,text,type){
+if(!node)return;
+node.textContent=text||'';
+node.className='status'+(type?' '+type:'');
+}
+function isNumericHandle(value){
+var t=String(value||'').trim();
+return !!t&&/^[0-9]+$/.test(t);
+}
+function dateText(value){
+var d=new Date(Number(value));
+return isNaN(d.getTime())?'':d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+}
+function numberText(value,digits){
+var n=Number(value);
+return Number.isFinite(n)?n.toFixed(digits===undefined?1:digits):'—';
+}
+function api(path,options){
+options=options||{};
+var headers=new Headers(options.headers||{});
+headers.set('Accept','application/json');
+if(state.adminToken)headers.set('Authorization','Bearer '+state.adminToken);
+options.headers=headers;
+return fetch(path,options).then(r=>r.json().catch(()=>({})).then(data=>{
+if(!r.ok)throw new Error(data.message||('Request failed ('+r.status+')'));
+return data;
+}));
+}
+function applyTheme(theme){
+if(!['light','dark','system'].includes(theme))theme='light';
+state.theme=theme;
+var actual=theme;
+if(theme==='system')actual=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+document.documentElement.setAttribute('data-theme',actual);
+$('themeSelect').value=theme;
+try{localStorage.setItem('xx_theme',theme);}catch(e){}
+}
 $('themeSelect').addEventListener('change',function(){applyTheme(this.value);});
 if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(state.theme==='system')applyTheme('system');});
-function setPage(page){if(!['home','ranked','settings'].includes(page))page='home';state.page=page;$('homePage').classList.toggle('hidden',page!=='home');$('rankedPage').classList.toggle('hidden',page!=='ranked');$('settingsPage').classList.toggle('hidden',page!=='settings');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===page));if(page==='ranked'){loadRanking();if(state.handle)loadPlayerProfile();}if(page==='settings'&&state.admin)loadAdminDashboard();history.replaceState(null,'','#'+page);}
-document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{setPage(b.getAttribute('data-page'));window.scrollTo({top:0,behavior:'smooth'});}));
-function updateHeader(){var logged=!!state.handle;$('headerLogin').classList.toggle('hidden',logged);$('headerUser').classList.toggle('hidden',!logged);$('headerUserName').textContent=state.playerName||'Player';$('headerUserHandle').textContent='#'+state.handle;$('playerLogout').classList.toggle('hidden',!logged);$('adminPanel').classList.toggle('hidden',!state.admin);$('createPostOpen').classList.toggle('hidden',!state.admin);}
-function updateAdminPasswordVisibility(inputId,fieldId){var isAdmin=$(inputId).value.trim()==='163292';$(fieldId).classList.toggle('hidden',!isAdmin);var input=$(fieldId).querySelector('input');if(input)input.required=isAdmin;}
-function openLoginDialog(){$('headerHandle').value=state.handle||'';$('headerPassword').value='';updateAdminPasswordVisibility('headerHandle','headerPasswordField');setStatus($('headerLoginStatus'),'');$('loginDialog').showModal();}
-$('headerLogin').addEventListener('click',openLoginDialog);$('headerUser').addEventListener('click',()=>setPage('settings'));$('loginDialogClose').addEventListener('click',()=>$('loginDialog').close());
+
+function setPage(page){
+if(!['home','ranked','settings'].includes(page))page='home';
+state.page=page;
+$('homePage').classList.toggle('hidden',page!=='home');
+$('rankedPage').classList.toggle('hidden',page!=='ranked');
+$('settingsPage').classList.toggle('hidden',page!=='settings');
+document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===page));
+if(page==='ranked'){
+loadSeasons().then(()=>loadRanking());
+if(state.handle)loadPlayerProfile();
+}
+if(page==='settings'&&state.admin)loadAdminDashboard();
+history.replaceState(null,'','#'+page);
+}
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{
+setPage(b.getAttribute('data-page'));
+window.scrollTo({top:0,behavior:'smooth'});
+}));
+
+function updateHeader(){
+var logged=!!state.handle;
+$('headerLogin').classList.toggle('hidden',logged);
+$('headerUser').classList.toggle('hidden',!logged);
+$('headerUserName').textContent=state.playerName||'Player';
+$('headerUserHandle').textContent='#'+state.handle;
+$('playerLogout').classList.toggle('hidden',!logged);
+$('adminPanel').classList.toggle('hidden',!state.admin);
+$('createPostOpen').classList.toggle('hidden',!state.admin);
+}
+function updateAdminPasswordVisibility(inputId,fieldId){
+var input=$(inputId);
+var field=$(fieldId);
+if(!input||!field)return;
+var isAdmin=input.value.trim()==='163292';
+field.classList.toggle('hidden',!isAdmin);
+var password=field.querySelector('input');
+if(password)password.required=isAdmin;
+}
+function openLoginDialog(){
+$('headerHandle').value=state.handle||'';
+$('headerPassword').value='';
+updateAdminPasswordVisibility('headerHandle','headerPasswordField');
+setStatus($('headerLoginStatus'),'');
+$('loginDialog').showModal();
+}
+$('headerLogin').addEventListener('click',openLoginDialog);
+$('headerUser').addEventListener('click',()=>setPage('settings'));
+$('loginDialogClose').addEventListener('click',()=>$('loginDialog').close());
 $('headerHandle').addEventListener('input',()=>updateAdminPasswordVisibility('headerHandle','headerPasswordField'));
 $('playerHandle').addEventListener('input',()=>updateAdminPasswordVisibility('playerHandle','adminPasswordField'));
-function setPlayer(handle,name,data){state.handle=handle;state.playerName=name||'Player';state.playerData=data||null;try{localStorage.setItem('xx_player_handle',handle);localStorage.setItem('xx_player_name',state.playerName);}catch(e){}updateHeader();$('playerHandle').value=handle;$('headerHandle').value=handle;}
-function clearPlayer(){state.handle='';state.playerName='';state.playerData=null;try{localStorage.removeItem('xx_player_handle');localStorage.removeItem('xx_player_name');}catch(e){}updateHeader();$('playerHandle').value='';$('headerHandle').value='';$('myPlayerPanel').classList.add('hidden');}
-function loginWithHandle(handle,password){handle=String(handle||'').trim();if(!isNumericHandle(handle))return Promise.reject(new Error('Enter a numeric Sonolus handle.'));if(handle==='163292'){if(!password)return Promise.reject(new Error('Enter the administrator password.'));return fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({handle,password})}).then(r=>r.json().catch(()=>({})).then(data=>{if(!r.ok)throw new Error(data.message||'Administrator login failed.');if(!data.token)throw new Error('The server did not return a session token.');state.adminToken=data.token;state.admin=true;try{localStorage.setItem('xx_admin_token',data.token);}catch(e){}setPlayer(handle,'Admin',null);updateHeader();return checkAdminSession().then(()=>({admin:true}));}));}return fetch('/api/best-performances?handle='+encodeURIComponent(handle),{headers:{Accept:'application/json'}}).then(r=>r.json().catch(()=>({})).then(data=>{if(r.status===503)throw new Error(data.message||'Player data is temporarily unavailable.');setPlayer(handle,r.ok?(data.name||'Player'):'Player',r.ok?data:null);state.admin=false;state.adminToken='';updateHeader();return {admin:false,data};}));}
-function finishLogin(){if(state.admin)loadAdminDashboard();if(state.page==='ranked'){loadPlayerProfile();loadRanking();}}
-$('headerLoginForm').addEventListener('submit',function(e){e.preventDefault();var b=$('headerLoginSubmit');b.disabled=true;setStatus($('headerLoginStatus'),'Logging in...');loginWithHandle($('headerHandle').value,$('headerPassword').value).then(()=>{$('loginDialog').close();if($('adminPassword'))$('adminPassword').value='';setStatus($('playerLoginStatus'),'Logged in.','success');finishLogin();}).catch(err=>setStatus($('headerLoginStatus'),err.message||'Login failed.','error')).finally(()=>b.disabled=false);});
-$('playerLoginForm').addEventListener('submit',function(e){e.preventDefault();var b=$('playerLoginButton');b.disabled=true;setStatus($('playerLoginStatus'),'Logging in...');loginWithHandle($('playerHandle').value,$('adminPassword')?$('adminPassword').value:'').then(()=>{setStatus($('playerLoginStatus'),'Logged in.','success');if($('adminPassword'))$('adminPassword').value='';finishLogin();}).catch(err=>setStatus($('playerLoginStatus'),err.message||'Login failed.','error')).finally(()=>b.disabled=false);});
-$('playerLogout').addEventListener('click',()=>{state.adminToken='';state.admin=false;try{localStorage.removeItem('xx_admin_token');}catch(e){}clearPlayer();setStatus($('playerLoginStatus'),'Logged out.','success');renderPosts();});
-function checkAdminSession(){if(!state.adminToken||state.handle!=='163292'){state.admin=false;updateHeader();return Promise.resolve(false);}return api('/api/admin/session').then(data=>{state.admin=data.handle==='163292';updateHeader();if(state.admin)loadAdminDashboard();return state.admin;}).catch(()=>{state.adminToken='';state.admin=false;try{localStorage.removeItem('xx_admin_token');}catch(e){}updateHeader();return false;});}
-function renderPosts(){var list=$('postList');var visible=state.posts.filter(p=>state.filter==='all'||p.category===state.filter);list.textContent='';$('postTotal').textContent=visible.length+(visible.length===1?' post':' posts');if(!visible.length){list.appendChild(make('div','empty-state','There are no posts in this category.'));return;}visible.forEach(post=>{var card=make('article','post-card');var meta=make('div','post-meta');meta.appendChild(make('span','category-label',LABELS[post.category]||'Post'));meta.appendChild(make('span','post-date',post.pinned?'PINNED':dateText(post.time)));card.appendChild(meta);if(post.image){var img=make('img','post-image');img.src=post.image+(post.image.includes('?')?'&':'?')+'v='+encodeURIComponent(post.time||'');img.alt='';img.loading='lazy';img.onerror=()=>img.remove();card.appendChild(img);}card.appendChild(make('h2','post-title',post.title||'Untitled'));card.appendChild(make('p','post-description',post.description||''));var footer=make('div','post-footer');footer.appendChild(make('span','post-author',post.author||'XX!'));var open=make('button','post-open','Read more');open.type='button';open.addEventListener('click',()=>openPost(post));footer.appendChild(open);card.appendChild(footer);if(state.admin){var actions=make('div','post-actions');var edit=make('button','button small','Edit');edit.type='button';edit.addEventListener('click',()=>openPostEditor(post));var del=make('button','button danger small','Delete');del.type='button';del.addEventListener('click',()=>deletePost(post));actions.append(edit,del);card.appendChild(actions);}else card.addEventListener('click',e=>{if(!e.target.closest('button'))openPost(post);});list.appendChild(card);});}
-function loadPosts(){return api('/api/site').then(data=>{state.posts=Array.isArray(data.posts)?data.posts:[];state.rooms=Array.isArray(data.rooms)?data.rooms:[];if(data.settings){$('heroTagline').textContent=data.settings.tagline||'';$('discordNav').href=data.settings.discordUrl||'#';$('discordButton').href=data.settings.discordUrl||'#';if($('siteTitle'))$('siteTitle').value=data.settings.title||'';if($('siteTagline'))$('siteTagline').value=data.settings.tagline||'';if($('siteDescription'))$('siteDescription').value=data.settings.description||'';if($('siteDiscord'))$('siteDiscord').value=data.settings.discordUrl||'';}renderPosts();return data;}).catch(()=>{$('postList').textContent='';$('postList').appendChild(make('div','empty-state','Could not load updates.'));});}
-$('postFilters').addEventListener('click',e=>{var b=e.target.closest('[data-filter]');if(!b)return;state.filter=b.getAttribute('data-filter')||'all';document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));renderPosts();});
-function openPost(post){$('dialogCategory').textContent=LABELS[post.category]||'Post';$('dialogTitle').textContent=post.title||'Untitled';$('dialogDescription').textContent=post.description||'';$('dialogMeta').textContent='';if(post.author)$('dialogMeta').appendChild(make('span','',post.author));var date=dateText(post.time);if(date)$('dialogMeta').appendChild(make('span','',date));var img=$('dialogImage');if(post.image){img.src=post.image+(post.image.includes('?')?'&':'?')+'v='+encodeURIComponent(post.time||'');img.style.display='block';}else{img.removeAttribute('src');img.style.display='none';}$('postDialog').showModal();}
-$('dialogClose').addEventListener('click',()=>$('postDialog').close());$('postDialog').addEventListener('click',e=>{if(e.target===$('postDialog'))$('postDialog').close();});
-function openPostEditor(post){if(!state.admin)return;$('postEditorForm').reset();$('postEditorId').value=post?post.id:'';$('postEditorHeading').textContent=post?'Edit post':'Create post';$('postEditorSave').textContent=post?'Save changes':'Publish post';$('postEditorCategory').value=post?post.category:'announcements';$('postEditorTitle').value=post?post.title:'';$('postEditorDescription').value=post?post.description:'';$('postEditorPreview').style.display='none';$('postEditorPreview').removeAttribute('src');$('postImageRemove').classList.toggle('hidden',!post||!post.image);setStatus($('postEditorStatus'),'');$('postEditorDialog').showModal();}
-$('createPostOpen').addEventListener('click',()=>openPostEditor(null));$('adminCreatePost').addEventListener('click',()=>openPostEditor(null));$('postEditorClose').addEventListener('click',()=>$('postEditorDialog').close());$('postEditorCancel').addEventListener('click',()=>$('postEditorDialog').close());
-$('postEditorImage').addEventListener('change',function(){var file=this.files&&this.files[0];var preview=$('postEditorPreview');if(!file){preview.style.display='none';return;}if(!['image/png','image/jpeg','image/webp'].includes(file.type)){setStatus($('postEditorStatus'),'Choose a PNG, JPEG or WebP image.','error');this.value='';preview.style.display='none';return;}preview.src=URL.createObjectURL(file);preview.style.display='block';});
-$('postEditorForm').addEventListener('submit',function(e){e.preventDefault();if(!state.admin)return;var id=$('postEditorId').value;var payload={category:$('postEditorCategory').value,title:$('postEditorTitle').value.trim(),description:$('postEditorDescription').value.trim()};var b=$('postEditorSave');b.disabled=true;setStatus($('postEditorStatus'),id?'Saving changes...':'Publishing...');var path=id?'/api/posts/'+encodeURIComponent(id):'/api/posts';api(path,{method:id?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(data=>{var post=data.post||{};var postId=post.id||id;var file=$('postEditorImage').files&&$('postEditorImage').files[0];if(!file||!postId)return null;return fetch('/api/posts/'+encodeURIComponent(postId)+'/image',{method:'PUT',headers:{Authorization:'Bearer '+state.adminToken,'Content-Type':file.type},body:file}).then(r=>r.json().catch(()=>({})).then(result=>{if(!r.ok)throw new Error(result.message||'Image upload failed.');}));}).then(loadPosts).then(()=>{setStatus($('postEditorStatus'),'Saved.','success');setTimeout(()=>$('postEditorDialog').close(),300);}).catch(err=>setStatus($('postEditorStatus'),err.message||'Could not save post.','error')).finally(()=>b.disabled=false);});
-$('postImageRemove').addEventListener('click',function(){var id=$('postEditorId').value;if(!id)return;var b=this;b.disabled=true;fetch('/api/posts/'+encodeURIComponent(id)+'/image',{method:'DELETE',headers:{Authorization:'Bearer '+state.adminToken,Accept:'application/json'}}).then(r=>{if(!r.ok)throw new Error('Could not remove image.');return loadPosts();}).then(()=>{ $('postEditorPreview').style.display='none';$('postImageRemove').classList.add('hidden');setStatus($('postEditorStatus'),'Image removed.','success');}).catch(err=>setStatus($('postEditorStatus'),err.message,'error')).finally(()=>b.disabled=false);});
-function deletePost(post){if(!state.admin||!confirm('Delete "'+(post.title||'this post')+'"?'))return;api('/api/posts/'+encodeURIComponent(post.id),{method:'DELETE'}).then(loadPosts).catch(err=>alert(err.message||'Could not delete post.'));}
-function buildTable(headers,rows){var wrap=make('div','table-wrap'),table=make('table','data-table'),thead=make('thead'),hr=make('tr');headers.forEach(h=>hr.appendChild(make('th','',h)));thead.appendChild(hr);table.appendChild(thead);var body=make('tbody');rows.forEach(r=>body.appendChild(r));table.appendChild(body);wrap.appendChild(table);return wrap;}
-function buildPerformanceTable(perfs,showRank){var headers=showRank?['#','Chart','Difficulty','Rating','PP','Grade','Combo']:['#','Player','Chart','Difficulty','Rating','PP','Grade'];var rows=perfs.map((p,i)=>{var tr=make('tr');tr.appendChild(make('td','rank-number','#'+(p.rank||i+1)));if(showRank){tr.append(make('td','',p.title||'Unknown'),make('td','',p.difficulty||''),make('td','stat',numberText(p.rating,1)),make('td','stat',numberText(p.pp,1)+'pp'),make('td','',p.grade||''),make('td','stat',p.combo===undefined?'—':p.combo));}else{var player=make('td');player.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));tr.append(player,make('td','',p.title||'Unknown'),make('td','',p.difficulty||''),make('td','stat',numberText(p.rating,1)),make('td','stat',numberText(p.pp,1)+'pp'),make('td','',p.grade||''));}return tr;});return buildTable(headers,rows);}
-function renderPlayerProfile(data){$('myPlayerPanel').classList.remove('hidden');$('myPlayerSubtitle').textContent=(data.name||state.playerName)+' · #'+data.handle;var c=$('myPlayerContent');c.textContent='';var h=make('h3','player-summary-name',data.name||'Player');h.appendChild(make('span','highlight-label','#'+data.handle));c.appendChild(h);var stats=make('div','player-summary-grid');[['Rank','#'+(data.rank||'—')],['Index',numberText(data.index,2)],['Total PP',numberText(data.totalPP,1)],['Performances',(data.performances||[]).length]].forEach(x=>{var box=make('div','summary-stat');box.append(make('span','',x[0]),make('strong','',x[1]));stats.appendChild(box);});c.appendChild(stats);var perfs=Array.isArray(data.performances)?data.performances:[];if(perfs.length){c.appendChild(make('h3','','Best performances'));c.appendChild(buildPerformanceTable(perfs,true));}else c.appendChild(make('p','muted','No saved ranked performances.'));}
-function loadPlayerProfile(){if(!state.handle){$('myPlayerPanel').classList.add('hidden');return Promise.resolve();}return fetch('/api/best-performances?handle='+encodeURIComponent(state.handle),{headers:{Accept:'application/json'}}).then(r=>r.json().catch(()=>({})).then(data=>{if(!r.ok){$('myPlayerPanel').classList.add('hidden');return null;}state.playerData=data;state.playerName=data.name||state.playerName||'Player';updateHeader();renderPlayerProfile(data);return data;})).catch(()=>$('myPlayerPanel').classList.add('hidden'));}
-function rankQuery(){var p=new URLSearchParams(),season=$('rankSeason').value.trim();if(season)p.set('season',season);p.set('page',String(state.rankPage));return p.toString();}
-function renderLeaderboard(data){var players=Array.isArray(data.players)?data.players:[];if(!players.length){$('rankContent').textContent='';$('rankContent').appendChild(make('div','empty-state','No ranked players found.'));return;}var rows=players.map(p=>{var tr=make('tr');if(state.handle&&String(p.handle)===state.handle)tr.classList.add('is-me');tr.appendChild(make('td','rank-number','#'+p.rank));var n=make('td');n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));if(state.handle&&String(p.handle)===state.handle)n.appendChild(make('span','highlight-label','YOU'));tr.append(n,make('td','stat',numberText(p.index,2)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));return tr;});$('rankContent').textContent='';$('rankContent').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses'],rows));}
-function renderTopPerformances(data){var perfs=Array.isArray(data.performances)?data.performances:[];if(!perfs.length){$('rankContent').textContent='';$('rankContent').appendChild(make('div','empty-state','No performances found.'));return;}var rows=perfs.map(p=>{var tr=make('tr');if(state.handle&&String(p.handle)===state.handle)tr.classList.add('is-me');tr.appendChild(make('td','rank-number','#'+p.rank));var player=make('td');player.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));if(state.handle&&String(p.handle)===state.handle)player.appendChild(make('span','highlight-label','YOU'));tr.append(player,make('td','',p.title||'Unknown'),make('td','',p.difficulty||''),make('td','stat',numberText(p.rating,1)),make('td','stat',numberText(p.pp,1)+'pp'),make('td','',p.grade||''));return tr;});$('rankContent').textContent='';$('rankContent').appendChild(buildTable(['Rank','Player','Chart','Difficulty','Rating','PP','Grade'],rows));}
-function loadRanking(){var endpoint=state.rankTab==='leaderboard'?'/api/ranked':'/api/top-performance';$('rankContent').textContent='';$('rankContent').appendChild(make('div','empty-state','Loading ranked data...'));$('rankPagination').classList.add('hidden');return api(endpoint+'?'+rankQuery()).then(data=>{state.rankData=data;state.rankPageCount=Number(data.pageCount)||1;if(state.rankTab==='leaderboard')renderLeaderboard(data);else renderTopPerformances(data);$('rankPageLabel').textContent='Page '+(data.page||state.rankPage)+' of '+state.rankPageCount;$('rankPrevious').disabled=state.rankPage<=1;$('rankNext').disabled=state.rankPage>=state.rankPageCount;$('rankPagination').classList.toggle('hidden',state.rankPageCount<=1);if(data.season&&data.season.id&&!$('rankSeason').value)$('rankSeason').placeholder=data.season.id;}).catch(err=>{$('rankContent').textContent='';var box=make('div','empty-state');box.appendChild(make('strong','','Could not load ranked data'));box.appendChild(document.createTextNode(err.message||'Please try again later.'));$('rankContent').appendChild(box);});}
-function setRankTab(tab){state.rankTab=tab;document.querySelectorAll('[data-rank-tab]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-rank-tab')===tab));$('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':'Top performances';$('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':'Global performance leaderboard.';state.rankPage=1;loadRanking();}
-$('rankTabs').addEventListener('click',e=>{var b=e.target.closest('[data-rank-tab]');if(b)setRankTab(b.getAttribute('data-rank-tab'));});
-$('rankApply').addEventListener('click',()=>{state.rankPage=1;loadRanking();});$('rankRefresh').addEventListener('click',loadRanking);$('rankPrevious').addEventListener('click',()=>{if(state.rankPage>1){state.rankPage--;loadRanking();}});$('rankNext').addEventListener('click',()=>{if(state.rankPage<state.rankPageCount){state.rankPage++;loadRanking();}});
-function renderRegisteredUsers(users){state.registeredUsers=Array.isArray(users)?users:[];$('registeredUsersTotal').textContent=state.registeredUsers.length+' registered players';var list=$('registeredUsersList');list.textContent='';if(!state.registeredUsers.length){list.appendChild(make('div','empty-state','No registered players.'));return;}state.registeredUsers.forEach(user=>{var row=make('div','registered-user-row'),details=make('div','registered-user-details'),actions=make('div','registered-user-actions');details.append(make('strong','',user.handle),make('span','',user.discordId||'No Discord ID linked'));var edit=make('button','button small','Edit');edit.type='button';edit.addEventListener('click',()=>{state.editingRegisteredHandle=String(user.handle);$('registeredUserHandle').value=String(user.handle);$('registeredUserDiscord').value=String(user.discordId||'');$('registeredUserSave').textContent='Save changes';$('registeredUserCancel').classList.remove('hidden');setStatus($('registeredUsersStatus'),'Editing '+user.handle+'.');});var remove=make('button','button danger small','Remove');remove.type='button';remove.disabled=String(user.handle)==='163292';remove.title=remove.disabled?'Administrator account cannot be removed here.':'Remove registered player';remove.addEventListener('click',()=>{if(!state.admin||!confirm('Remove handle '+user.handle+' from registered players?'))return;saveRegisteredUsers(state.registeredUsers.filter(x=>String(x.handle)!==String(user.handle)));});actions.append(edit,remove);row.append(details,actions);list.appendChild(row);});}
-function loadRegisteredUsers(){if(!state.admin)return Promise.resolve();return api('/api/admin/registered-users').then(data=>{renderRegisteredUsers(data.users);setStatus($('registeredUsersStatus'),'Registered players loaded.','success');}).catch(err=>setStatus($('registeredUsersStatus'),err.message||'Could not load registered players.','error'));}
-function saveRegisteredUsers(users){if(!state.admin)return Promise.reject(new Error('Administrator access required.'));setStatus($('registeredUsersStatus'),'Saving registered players...');$('registeredUserSave').disabled=true;return api('/api/admin/registered-users',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({users})}).then(data=>{renderRegisteredUsers(data.users||users);setStatus($('registeredUsersStatus'),'Registered players saved.','success');return data;}).catch(err=>{setStatus($('registeredUsersStatus'),err.message||'Could not save registered players.','error');throw err;}).finally(()=>$('registeredUserSave').disabled=false);}
-function resetRegisteredUserForm(){state.editingRegisteredHandle='';$('registeredUserForm').reset();$('registeredUserSave').textContent='Add registered player';$('registeredUserCancel').classList.add('hidden');}
-$('registeredUserForm').addEventListener('submit',function(e){e.preventDefault();if(!state.admin)return;var handle=$('registeredUserHandle').value.trim(),discordId=$('registeredUserDiscord').value.trim();if(!isNumericHandle(handle)){setStatus($('registeredUsersStatus'),'Enter a numeric Sonolus handle.','error');return;}if(discordId&&!isNumericHandle(discordId)){setStatus($('registeredUsersStatus'),'Discord ID must contain digits only.','error');return;}var duplicate=state.registeredUsers.some(u=>String(u.handle)!==state.editingRegisteredHandle&&(String(u.handle)===handle||(discordId&&String(u.discordId||'')===discordId)));if(duplicate){setStatus($('registeredUsersStatus'),'That handle or Discord ID is already registered.','error');return;}var next=state.registeredUsers.filter(u=>String(u.handle)!==state.editingRegisteredHandle);next.push({handle,discordId});saveRegisteredUsers(next).then(resetRegisteredUserForm).catch(()=>{});});
-$('registeredUserCancel').addEventListener('click',()=>{resetRegisteredUserForm();setStatus($('registeredUsersStatus'),'');});$('registeredUsersRefresh').addEventListener('click',loadRegisteredUsers);
-function renderAdminStats(siteData,rankData,performanceData){var stats=[['Rooms',Array.isArray(siteData.rooms)?siteData.rooms.length:0],['Posts',Array.isArray(siteData.posts)?siteData.posts.length:0],['Ranked players',rankData.total||0],['Performances',performanceData.total||0]];$('adminStats').textContent='';stats.forEach(x=>{var box=make('div','admin-stat');box.append(make('span','',x[0]),make('strong','',x[1]));$('adminStats').appendChild(box);});}
-function renderAdminPlayers(data){state.adminPlayersData=data;$('adminPlayersTotal').textContent=(data.total||0)+' players · Page '+(data.page||1)+' of '+(data.pageCount||1);var rows=(data.players||[]).map(p=>{var tr=make('tr');tr.appendChild(make('td','rank-number','#'+p.rank));var n=make('td');n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));tr.append(n,make('td','stat',numberText(p.index,2)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));var cell=make('td'),inspect=make('button','button small','Inspect');inspect.type='button';inspect.addEventListener('click',()=>{$('adminPlayerHandle').value=p.handle;lookupAdminPlayer();});cell.appendChild(inspect);tr.appendChild(cell);return tr;});$('adminPlayersTable').textContent='';$('adminPlayersTable').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses',''],rows));}
-function renderAdminPerformances(data){state.adminPerformancesData=data;$('adminPerformancesTotal').textContent=(data.total||0)+' performances · Page '+(data.page||1)+' of '+(data.pageCount||1);$('adminPerformancesTable').textContent='';$('adminPerformancesTable').appendChild(buildPerformanceTable(data.performances||[],false));}
-function renderAdminRooms(rooms){$('adminRoomsTotal').textContent=rooms.length+' rooms';$('adminRooms').textContent='';if(!rooms.length){$('adminRooms').appendChild(make('div','empty-state','No active rooms.'));return;}rooms.forEach(room=>{var details=[];if(room.subtitle)details.push(room.subtitle);if(room.master)details.push('Host: '+room.master);if(room.players!==undefined)details.push('Players: '+room.players);if(room.status)details.push('Status: '+room.status);var card=make('div','admin-room');card.append(make('strong','',room.title||room.name||room.id||'Room'),make('span','',details.join(' · ')||room.name||'Room entry'));$('adminRooms').appendChild(card);});}
-function renderAdminPosts(posts){$('adminPosts').textContent='';if(!posts.length){$('adminPosts').appendChild(make('div','empty-state','No posts.'));return;}posts.forEach(post=>{var row=make('div','admin-room'),actions=make('div','post-actions'),edit=make('button','button small','Edit'),del=make('button','button danger small','Delete');row.append(make('strong','',post.title||'Untitled'),make('span','',(LABELS[post.category]||'Post')+' · '+dateText(post.time)));edit.type=del.type='button';edit.addEventListener('click',()=>openPostEditor(post));del.addEventListener('click',()=>deletePost(post));actions.append(edit,del);row.appendChild(actions);$('adminPosts').appendChild(row);});}
-function loadAdminDashboard(){if(!state.admin||!state.adminToken)return Promise.resolve();setStatus($('adminStatus'),'Loading dashboard...');loadRegisteredUsers();return Promise.all([api('/api/site'),api('/api/ranked?page=1'),api('/api/top-performance?page=1')]).then(results=>{var site=results[0];renderAdminStats(site,results[1],results[2]);renderAdminPlayers(results[1]);renderAdminPerformances(results[2]);renderAdminRooms(Array.isArray(site.rooms)?site.rooms:[]);renderAdminPosts(Array.isArray(site.posts)?site.posts:[]);if(site.settings){$('siteTitle').value=site.settings.title||'';$('siteTagline').value=site.settings.tagline||'';$('siteDescription').value=site.settings.description||'';$('siteDiscord').value=site.settings.discordUrl||'';}setStatus($('adminStatus'),'Dashboard updated.','success');}).catch(err=>setStatus($('adminStatus'),err.message||'Could not load dashboard.','error'));}
+
+function setPlayer(handle,name,data){
+state.handle=handle;
+state.playerName=name||'Player';
+state.playerData=data||null;
+try{
+localStorage.setItem('xx_player_handle',handle);
+localStorage.setItem('xx_player_name',state.playerName);
+}catch(e){}
+updateHeader();
+$('playerHandle').value=handle;
+$('headerHandle').value=handle;
+}
+function clearPlayer(){
+state.handle='';
+state.playerName='';
+state.playerData=null;
+try{
+localStorage.removeItem('xx_player_handle');
+localStorage.removeItem('xx_player_name');
+}catch(e){}
+updateHeader();
+$('playerHandle').value='';
+$('headerHandle').value='';
+$('myPlayerPanel').classList.add('hidden');
+}
+function loginWithHandle(handle,password){
+handle=String(handle||'').trim();
+if(!isNumericHandle(handle))return Promise.reject(new Error('Enter a numeric Sonolus handle.'));
+if(handle==='163292'){
+if(!password)return Promise.reject(new Error('Enter the administrator password.'));
+return fetch('/api/admin/login',{
+method:'POST',
+headers:{'Content-Type':'application/json','Accept':'application/json'},
+body:JSON.stringify({handle,password})
+}).then(r=>r.json().catch(()=>({})).then(data=>{
+if(!r.ok)throw new Error(data.message||'Administrator login failed.');
+if(!data.token)throw new Error('The server did not return a session token.');
+state.adminToken=data.token;
+state.admin=true;
+try{localStorage.setItem('xx_admin_token',data.token);}catch(e){}
+setPlayer(handle,'Admin',null);
+updateHeader();
+return checkAdminSession().then(()=>({admin:true}));
+}));
+}
+return fetch('/api/best-performances?handle='+encodeURIComponent(handle),{
+headers:{Accept:'application/json'}
+}).then(r=>r.json().catch(()=>({})).then(data=>{
+if(r.status===503)throw new Error(data.message||'Player data is temporarily unavailable.');
+setPlayer(handle,r.ok?(data.name||'Player'):'Player',r.ok?data:null);
+state.admin=false;
+state.adminToken='';
+updateHeader();
+return {admin:false,data};
+}));
+}
+function finishLogin(){
+if(state.admin)loadAdminDashboard();
+if(state.page==='ranked'){
+loadSeasons().then(()=>loadRanking());
+loadPlayerProfile();
+}
+}
+$('headerLoginForm').addEventListener('submit',function(e){
+e.preventDefault();
+var b=$('headerLoginSubmit');
+b.disabled=true;
+setStatus($('headerLoginStatus'),'Logging in...');
+loginWithHandle($('headerHandle').value,$('headerPassword').value).then(()=>{
+$('loginDialog').close();
+if($('adminPassword'))$('adminPassword').value='';
+setStatus($('playerLoginStatus'),'Logged in.','success');
+finishLogin();
+}).catch(err=>setStatus($('headerLoginStatus'),err.message||'Login failed.','error')).finally(()=>b.disabled=false);
+});
+$('playerLoginForm').addEventListener('submit',function(e){
+e.preventDefault();
+var b=$('playerLoginButton');
+b.disabled=true;
+setStatus($('playerLoginStatus'),'Logging in...');
+loginWithHandle($('playerHandle').value,$('adminPassword')?$('adminPassword').value:'').then(()=>{
+setStatus($('playerLoginStatus'),'Logged in.','success');
+if($('adminPassword'))$('adminPassword').value='';
+finishLogin();
+}).catch(err=>setStatus($('playerLoginStatus'),err.message||'Login failed.','error')).finally(()=>b.disabled=false);
+});
+$('playerLogout').addEventListener('click',()=>{
+state.adminToken='';
+state.admin=false;
+try{localStorage.removeItem('xx_admin_token');}catch(e){}
+clearPlayer();
+setStatus($('playerLoginStatus'),'Logged out.','success');
+renderPosts();
+});
+function checkAdminSession(){
+if(!state.adminToken||state.handle!=='163292'){
+state.admin=false;
+updateHeader();
+return Promise.resolve(false);
+}
+return api('/api/admin/session').then(data=>{
+state.admin=data.handle==='163292';
+updateHeader();
+if(state.admin)loadAdminDashboard();
+return state.admin;
+}).catch(()=>{
+state.adminToken='';
+state.admin=false;
+try{localStorage.removeItem('xx_admin_token');}catch(e){}
+updateHeader();
+return false;
+});
+}
+
+function renderPosts(){
+var list=$('postList');
+var visible=state.posts.filter(p=>state.filter==='all'||p.category===state.filter);
+list.textContent='';
+$('postTotal').textContent=visible.length+(visible.length===1?' post':' posts');
+if(!visible.length){
+list.appendChild(make('div','empty-state','There are no posts in this category.'));
+return;
+}
+visible.forEach(post=>{
+var card=make('article','post-card');
+var meta=make('div','post-meta');
+meta.appendChild(make('span','category-label',LABELS[post.category]||'Post'));
+meta.appendChild(make('span','post-date',post.pinned?'PINNED':dateText(post.time)));
+card.appendChild(meta);
+if(post.image){
+var img=make('img','post-image');
+img.src=post.image+(post.image.includes('?')?'&':'?')+'v='+encodeURIComponent(post.time||'');
+img.alt='';
+img.loading='lazy';
+img.onerror=()=>img.remove();
+card.appendChild(img);
+}
+card.appendChild(make('h2','post-title',post.title||'Untitled'));
+card.appendChild(make('p','post-description',post.description||''));
+var footer=make('div','post-footer');
+footer.appendChild(make('span','post-author',post.author||'XX!'));
+var open=make('button','post-open','Read more');
+open.type='button';
+open.addEventListener('click',()=>openPost(post));
+footer.appendChild(open);
+card.appendChild(footer);
+if(state.admin){
+var actions=make('div','post-actions');
+var edit=make('button','button small','Edit');
+edit.type='button';
+edit.addEventListener('click',()=>openPostEditor(post));
+var del=make('button','button danger small','Delete');
+del.type='button';
+del.addEventListener('click',()=>deletePost(post));
+actions.append(edit,del);
+card.appendChild(actions);
+}else{
+card.addEventListener('click',e=>{
+if(!e.target.closest('button'))openPost(post);
+});
+}
+list.appendChild(card);
+});
+}
+function loadPosts(){
+return api('/api/site').then(data=>{
+state.posts=Array.isArray(data.posts)?data.posts:[];
+state.rooms=Array.isArray(data.rooms)?data.rooms:[];
+if(data.settings){
+$('heroTagline').textContent=data.settings.tagline||'';
+$('discordNav').href=data.settings.discordUrl||'#';
+$('discordButton').href=data.settings.discordUrl||'#';
+if($('siteTitle'))$('siteTitle').value=data.settings.title||'';
+if($('siteTagline'))$('siteTagline').value=data.settings.tagline||'';
+if($('siteDescription'))$('siteDescription').value=data.settings.description||'';
+if($('siteDiscord'))$('siteDiscord').value=data.settings.discordUrl||'';
+}
+renderPosts();
+return data;
+}).catch(()=>{
+$('postList').textContent='';
+$('postList').appendChild(make('div','empty-state','Could not load updates.'));
+});
+}
+$('postFilters').addEventListener('click',e=>{
+var b=e.target.closest('[data-filter]');
+if(!b)return;
+state.filter=b.getAttribute('data-filter')||'all';
+document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));
+renderPosts();
+});
+function openPost(post){
+$('dialogCategory').textContent=LABELS[post.category]||'Post';
+$('dialogTitle').textContent=post.title||'Untitled';
+$('dialogDescription').textContent=post.description||'';
+$('dialogMeta').textContent='';
+if(post.author)$('dialogMeta').appendChild(make('span','',post.author));
+var date=dateText(post.time);
+if(date)$('dialogMeta').appendChild(make('span','',date));
+var img=$('dialogImage');
+if(post.image){
+img.src=post.image+(post.image.includes('?')?'&':'?')+'v='+encodeURIComponent(post.time||'');
+img.style.display='block';
+}else{
+img.removeAttribute('src');
+img.style.display='none';
+}
+$('postDialog').showModal();
+}
+$('dialogClose').addEventListener('click',()=>$('postDialog').close());
+$('postDialog').addEventListener('click',e=>{if(e.target===$('postDialog'))$('postDialog').close();});
+
+function openPostEditor(post){
+if(!state.admin)return;
+$('postEditorForm').reset();
+$('postEditorId').value=post?post.id:'';
+$('postEditorHeading').textContent=post?'Edit post':'Create post';
+$('postEditorSave').textContent=post?'Save changes':'Publish post';
+$('postEditorCategory').value=post?post.category:'announcements';
+$('postEditorTitle').value=post?post.title:'';
+$('postEditorDescription').value=post?post.description:'';
+$('postEditorPreview').style.display='none';
+$('postEditorPreview').removeAttribute('src');
+$('postImageRemove').classList.toggle('hidden',!post||!post.image);
+setStatus($('postEditorStatus'),'');
+$('postEditorDialog').showModal();
+}
+$('createPostOpen').addEventListener('click',()=>openPostEditor(null));
+$('adminCreatePost').addEventListener('click',()=>openPostEditor(null));
+$('postEditorClose').addEventListener('click',()=>$('postEditorDialog').close());
+$('postEditorCancel').addEventListener('click',()=>$('postEditorDialog').close());
+$('postEditorImage').addEventListener('change',function(){
+var file=this.files&&this.files[0];
+var preview=$('postEditorPreview');
+if(!file){preview.style.display='none';return;}
+if(!['image/png','image/jpeg','image/webp'].includes(file.type)){
+setStatus($('postEditorStatus'),'Choose a PNG, JPEG or WebP image.','error');
+this.value='';
+preview.style.display='none';
+return;
+}
+preview.src=URL.createObjectURL(file);
+preview.style.display='block';
+});
+$('postEditorForm').addEventListener('submit',function(e){
+e.preventDefault();
+if(!state.admin)return;
+var id=$('postEditorId').value;
+var payload={
+category:$('postEditorCategory').value,
+title:$('postEditorTitle').value.trim(),
+description:$('postEditorDescription').value.trim()
+};
+var b=$('postEditorSave');
+b.disabled=true;
+setStatus($('postEditorStatus'),id?'Saving changes...':'Publishing...');
+var path=id?'/api/posts/'+encodeURIComponent(id):'/api/posts';
+api(path,{
+method:id?'PATCH':'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify(payload)
+}).then(data=>{
+var post=data.post||{};
+var postId=post.id||id;
+var file=$('postEditorImage').files&&$('postEditorImage').files[0];
+if(!file||!postId)return null;
+return fetch('/api/posts/'+encodeURIComponent(postId)+'/image',{
+method:'PUT',
+headers:{Authorization:'Bearer '+state.adminToken,'Content-Type':file.type},
+body:file
+}).then(r=>r.json().catch(()=>({})).then(result=>{
+if(!r.ok)throw new Error(result.message||'Image upload failed.');
+}));
+}).then(loadPosts).then(()=>{
+setStatus($('postEditorStatus'),'Saved.','success');
+setTimeout(()=>$('postEditorDialog').close(),300);
+}).catch(err=>setStatus($('postEditorStatus'),err.message||'Could not save post.','error')).finally(()=>b.disabled=false);
+});
+$('postImageRemove').addEventListener('click',function(){
+if(!state.admin)return;
+var id=$('postEditorId').value;
+if(!id)return;
+var b=this;
+b.disabled=true;
+fetch('/api/posts/'+encodeURIComponent(id)+'/image',{
+method:'DELETE',
+headers:{Authorization:'Bearer '+state.adminToken,Accept:'application/json'}
+}).then(r=>{
+if(!r.ok)throw new Error('Could not remove image.');
+return loadPosts();
+}).then(()=>{
+$('postEditorPreview').style.display='none';
+$('postImageRemove').classList.add('hidden');
+setStatus($('postEditorStatus'),'Image removed.','success');
+}).catch(err=>setStatus($('postEditorStatus'),err.message,'error')).finally(()=>b.disabled=false);
+});
+function deletePost(post){
+if(!state.admin||!confirm('Delete "'+(post.title||'this post')+'"?'))return;
+api('/api/posts/'+encodeURIComponent(post.id),{method:'DELETE'}).then(loadPosts).catch(err=>alert(err.message||'Could not delete post.'));
+}
+
+function buildTable(headers,rows){
+var wrap=make('div','table-wrap');
+var table=make('table','data-table');
+var thead=make('thead');
+var hr=make('tr');
+headers.forEach(h=>hr.appendChild(make('th','',h)));
+thead.appendChild(hr);
+table.appendChild(thead);
+var body=make('tbody');
+rows.forEach(r=>body.appendChild(r));
+table.appendChild(body);
+wrap.appendChild(table);
+return wrap;
+}
+function difficultyClass(difficulty){
+var value=String(difficulty||'').toUpperCase();
+if(value==='EASY')return 'diff-easy';
+if(value==='NORMAL')return 'diff-normal';
+if(value==='HARD')return 'diff-hard';
+if(value==='EXPERT')return 'diff-expert';
+if(value==='MASTER')return 'diff-master';
+if(value==='APPEND')return 'diff-append';
+return '';
+}
+function addPerformanceDetails(body,p){
+var tr=make('tr','performance-detail-row');
+var td=make('td');
+td.colSpan=4;
+var wrap=make('div','performance-detail');
+if(p.jacketUrl){
+var img=make('img','performance-detail-jacket');
+img.src=p.jacketUrl;
+img.alt='';
+img.loading='lazy';
+img.onerror=()=>img.remove();
+wrap.appendChild(img);
+}
+var main=make('div','performance-detail-main');
+main.appendChild(make('h4','performance-detail-title',p.title||'Unknown song'));
+main.appendChild(make('div','performance-detail-rating '+difficultyClass(p.difficulty),numberText(p.rating,1)));
+main.appendChild(make('div','performance-detail-meta',(p.difficulty||'Unknown')+' · '+(p.tier||'Ranked')+' · '+dateText(p.playedAt)));
+wrap.appendChild(main);
+td.appendChild(wrap);
+
+var stats=make('div','performance-judgments');
+[
+['Grade',p.grade],
+['Perfect',p.perfect],
+['Great',p.great],
+['Good',p.good],
+['Miss',p.miss],
+['Combo',p.combo]
+].forEach((item,i)=>{
+var box=make('div','judgment-stat');
+box.append(make('span','',item[0]),make('strong','',item[1]===null||item[1]===undefined?'—':item[1]));
+stats.appendChild(box);
+});
+td.appendChild(stats);
+
+var extra=make('div','performance-extra');
+if(p.judgment)extra.appendChild(make('span','', 'Judgment: '+p.judgment));
+if(p.noteCount!==null&&p.noteCount!==undefined)extra.appendChild(make('span','', 'Notes: '+p.noteCount));
+if(p.totalCount!==null&&p.totalCount!==undefined)extra.appendChild(make('span','', 'Total judgments: '+p.totalCount));
+if(p.rankedPoints!==null&&p.rankedPoints!==undefined)extra.appendChild(make('span','', 'Ranked points: '+p.rankedPoints));
+if(p.constantSource)extra.appendChild(make('span','', 'Constant source: '+p.constantSource));
+if(extra.childNodes.length)td.appendChild(extra);
+if(p.statsAvailable===false)td.appendChild(make('p','muted','Judgment statistics are unavailable for this performance.'));
+tr.appendChild(td);
+body.appendChild(tr);
+}
+function buildPerformanceTable(perfs){
+var headers=['#','PP','Song','Rating'];
+var rows=[];
+perfs.forEach((p,i)=>{
+var tr=make('tr','performance-row');
+tr.tabIndex=0;
+tr.setAttribute('role','button');
+tr.setAttribute('aria-expanded','false');
+var id=String(p.id||p.rank||i);
+tr.appendChild(make('td','rank-number','#'+(p.rank||i+1)));
+tr.appendChild(make('td','stat',numberText(p.pp,1)+'pp'));
+var song=make('td');
+var songWrap=make('div','performance-song');
+if(p.jacketUrl){
+var img=make('img','performance-jacket');
+img.src=p.jacketUrl;
+img.alt='';
+img.loading='lazy';
+img.onerror=()=>img.remove();
+songWrap.appendChild(img);
+}
+songWrap.appendChild(make('span','performance-song-title',p.title||'Unknown song'));
+song.appendChild(songWrap);
+tr.appendChild(song);
+tr.appendChild(make('td','performance-rating '+difficultyClass(p.difficulty),numberText(p.rating,1)));
+rows.push(tr);
+
+var detailBody=make('tbody');
+var expanded=state.expandedPerformance===id;
+if(expanded){
+tr.setAttribute('aria-expanded','true');
+addPerformanceDetails(detailBody,p);
+}
+tr.addEventListener('click',()=>{
+state.expandedPerformance=state.expandedPerformance===id?'':id;
+var tableBody=tr.parentElement;
+var next=tr.nextElementSibling;
+if(next&&next.classList.contains('performance-detail-row'))next.remove();
+if(state.expandedPerformance===id){
+tr.setAttribute('aria-expanded','true');
+var detail=make('tr','performance-detail-row');
+var cell=make('td');
+cell.colSpan=4;
+var holder=make('div');
+var tempBody=make('tbody');
+addPerformanceDetails(tempBody,p);
+detail.appendChild(tempBody.firstElementChild.firstElementChild);
+tr.after(detail);
+}else{
+tr.setAttribute('aria-expanded','false');
+}
+});
+tr.addEventListener('keydown',e=>{
+if(e.key==='Enter'||e.key===' '){e.preventDefault();tr.click();}
+});
+});
+var wrap=make('div','performance-scroll');
+var table=make('table','data-table performance-table');
+var thead=make('thead');
+var hr=make('tr');
+headers.forEach(h=>hr.appendChild(make('th','',h)));
+thead.appendChild(hr);
+table.appendChild(thead);
+var body=make('tbody');
+rows.forEach(r=>body.appendChild(r));
+table.appendChild(body);
+wrap.appendChild(table);
+return wrap;
+}
+function renderPlayerProfile(data){
+$('myPlayerPanel').classList.remove('hidden');
+var c=$('myPlayerContent');
+c.textContent='';
+var h=make('h3','player-summary-name',(data.name||'Player')+'#'+data.handle);
+c.appendChild(h);
+var stats=make('div','player-summary-grid');
+[['Rank','#'+(data.rank||'—')],['Index',numberText(data.index,2)],['Total PP',numberText(data.totalPP,1)],['Performances',(data.performances||[]).length]].forEach(x=>{
+var box=make('div','summary-stat');
+box.append(make('span','',x[0]),make('strong','',x[1]));
+stats.appendChild(box);
+});
+c.appendChild(stats);
+var perfs=Array.isArray(data.performances)?data.performances:[];
+if(perfs.length){
+c.appendChild(make('h3','','Best performances'));
+c.appendChild(buildPerformanceTable(perfs));
+}else{
+c.appendChild(make('p','muted','No saved ranked performances.'));
+}
+}
+function loadPlayerProfile(){
+if(!state.handle){
+$('myPlayerPanel').classList.add('hidden');
+return Promise.resolve();
+}
+var season=$('rankSeason').value;
+var query='handle='+encodeURIComponent(state.handle)+(season?'&season='+encodeURIComponent(season):'');
+return fetch('/api/best-performances?'+query,{headers:{Accept:'application/json'}}).then(r=>r.json().catch(()=>({})).then(data=>{
+if(!r.ok){$('myPlayerPanel').classList.add('hidden');return null;}
+state.playerData=data;
+state.playerName=data.name||state.playerName||'Player';
+updateHeader();
+renderPlayerProfile(data);
+return data;
+})).catch(()=>$('myPlayerPanel').classList.add('hidden'));
+}
+
+function loadSeasons(){
+return api('/api/ranked/seasons').then(data=>{
+state.seasons=Array.isArray(data.seasons)?data.seasons:[];
+var select=$('rankSeason');
+var previous=select.value;
+select.textContent='';
+if(!state.seasons.length){
+select.appendChild(make('option','','No ranked seasons with data'));
+select.disabled=true;
+return [];
+}
+select.disabled=false;
+state.seasons.forEach(season=>{
+var option=make('option','',season.label||season.id);
+option.value=season.id;
+select.appendChild(option);
+});
+var selected=state.seasons.some(s=>s.id===previous)?previous:state.seasons[0].id;
+select.value=selected;
+return state.seasons;
+}).catch(err=>{
+$('rankSeason').textContent='';
+$('rankSeason').appendChild(make('option','','Could not load seasons'));
+$('rankSeason').disabled=true;
+$('rankContent').textContent='';
+$('rankContent').appendChild(make('div','empty-state',err.message||'Could not load ranked seasons.'));
+return [];
+});
+}
+$('rankSeason').addEventListener('change',()=>{
+state.rankPage=1;
+state.expandedPerformance='';
+loadRanking();
+if(state.handle)loadPlayerProfile();
+});
+function rankQuery(){
+var p=new URLSearchParams();
+var season=$('rankSeason').value;
+if(season)p.set('season',season);
+p.set('page',String(state.rankPage));
+return p.toString();
+}
+function renderLeaderboard(data){
+var players=Array.isArray(data.players)?data.players:[];
+if(!players.length){
+$('rankContent').textContent='';
+$('rankContent').appendChild(make('div','empty-state','No ranked players found for this season.'));
+return;
+}
+var rows=players.map(p=>{
+var tr=make('tr');
+if(state.handle&&String(p.handle)===state.handle)tr.classList.add('is-me');
+tr.appendChild(make('td','rank-number','#'+p.rank));
+var n=make('td');
+n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));
+if(state.handle&&String(p.handle)===state.handle)n.appendChild(make('span','highlight-label','YOU'));
+tr.append(n,make('td','stat',numberText(p.index,2)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));
+return tr;
+});
+$('rankContent').textContent='';
+$('rankContent').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses'],rows));
+}
+function renderTopPerformances(data){
+var perfs=Array.isArray(data.performances)?data.performances:[];
+if(!perfs.length){
+$('rankContent').textContent='';
+$('rankContent').appendChild(make('div','empty-state','No performances found for this season.'));
+return;
+}
+$('rankContent').textContent='';
+$('rankContent').appendChild(buildPerformanceTable(perfs));
+}
+function loadRanking(){
+var endpoint=state.rankTab==='leaderboard'?'/api/ranked':'/api/top-performance';
+$('rankContent').textContent='';
+$('rankContent').appendChild(make('div','empty-state','Loading ranked data...'));
+$('rankPagination').classList.add('hidden');
+var season=$('rankSeason').value;
+if(!season){
+$('rankContent').textContent='';
+$('rankContent').appendChild(make('div','empty-state','No ranked seasons with data.'));
+return Promise.resolve();
+}
+return api(endpoint+'?'+rankQuery()).then(data=>{
+state.rankData=data;
+state.rankPageCount=Number(data.pageCount)||1;
+if(state.rankTab==='leaderboard')renderLeaderboard(data);
+else renderTopPerformances(data);
+$('rankPageLabel').textContent='Page '+(data.page||state.rankPage)+' of '+state.rankPageCount;
+$('rankPrevious').disabled=state.rankPage<=1;
+$('rankNext').disabled=state.rankPage>=state.rankPageCount;
+$('rankPagination').classList.toggle('hidden',state.rankPageCount<=1);
+}).catch(err=>{
+$('rankContent').textContent='';
+var box=make('div','empty-state');
+box.appendChild(make('strong','','Could not load ranked data'));
+box.appendChild(document.createTextNode(err.message||'Please try again later.'));
+$('rankContent').appendChild(box);
+});
+}
+function setRankTab(tab){
+state.rankTab=tab;
+state.expandedPerformance='';
+document.querySelectorAll('[data-rank-tab]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-rank-tab')===tab));
+$('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':'Top performances';
+$('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':'Top ranked performances for the selected season.';
+state.rankPage=1;
+loadRanking();
+}
+$('rankTabs').addEventListener('click',e=>{
+var b=e.target.closest('[data-rank-tab]');
+if(b)setRankTab(b.getAttribute('data-rank-tab'));
+});
+$('rankRefresh').addEventListener('click',loadRanking);
+$('rankPrevious').addEventListener('click',()=>{
+if(state.rankPage>1){state.rankPage--;loadRanking();}
+});
+$('rankNext').addEventListener('click',()=>{
+if(state.rankPage<state.rankPageCount){state.rankPage++;loadRanking();}
+});
+
+function renderRegisteredUsers(users){
+state.registeredUsers=Array.isArray(users)?users:[];
+$('registeredUsersTotal').textContent=state.registeredUsers.length+' registered players';
+var list=$('registeredUsersList');
+list.textContent='';
+if(!state.registeredUsers.length){
+list.appendChild(make('div','empty-state','No registered players.'));
+return;
+}
+state.registeredUsers.forEach(user=>{
+var row=make('div','registered-user-row');
+var details=make('div','registered-user-details');
+var actions=make('div','registered-user-actions');
+details.append(make('strong','',user.handle),make('span','',user.discordId||'No Discord ID linked'));
+var edit=make('button','button small','Edit');
+edit.type='button';
+edit.addEventListener('click',()=>{
+if(!state.admin)return;
+state.editingRegisteredHandle=String(user.handle);
+$('registeredUserHandle').value=String(user.handle);
+$('registeredUserDiscord').value=String(user.discordId||'');
+$('registeredUserSave').textContent='Save changes';
+$('registeredUserCancel').classList.remove('hidden');
+setStatus($('registeredUsersStatus'),'Editing '+user.handle+'.');
+});
+var remove=make('button','button danger small','Remove');
+remove.type='button';
+remove.disabled=String(user.handle)==='163292';
+remove.title=remove.disabled?'Administrator account cannot be removed here.':'Remove registered player';
+remove.addEventListener('click',()=>{
+if(!state.admin||!confirm('Remove handle '+user.handle+' from registered players?'))return;
+saveRegisteredUsers(state.registeredUsers.filter(x=>String(x.handle)!==String(user.handle)));
+});
+actions.append(edit,remove);
+row.append(details,actions);
+list.appendChild(row);
+});
+}
+function loadRegisteredUsers(){
+if(!state.admin)return Promise.resolve();
+return api('/api/admin/registered-users').then(data=>{
+renderRegisteredUsers(data.users);
+setStatus($('registeredUsersStatus'),'Registered players loaded.','success');
+}).catch(err=>setStatus($('registeredUsersStatus'),err.message||'Could not load registered players.','error'));
+}
+function saveRegisteredUsers(users){
+if(!state.admin)return Promise.reject(new Error('Administrator access required.'));
+setStatus($('registeredUsersStatus'),'Saving registered players...');
+$('registeredUserSave').disabled=true;
+return api('/api/admin/registered-users',{
+method:'PUT',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({users})
+}).then(data=>{
+renderRegisteredUsers(data.users||users);
+setStatus($('registeredUsersStatus'),'Registered players saved.','success');
+return data;
+}).catch(err=>{
+setStatus($('registeredUsersStatus'),err.message||'Could not save registered players.','error');
+throw err;
+}).finally(()=>$('registeredUserSave').disabled=false);
+}
+function resetRegisteredUserForm(){
+state.editingRegisteredHandle='';
+$('registeredUserForm').reset();
+$('registeredUserSave').textContent='Add registered player';
+$('registeredUserCancel').classList.add('hidden');
+}
+$('registeredUserForm').addEventListener('submit',function(e){
+e.preventDefault();
+if(!state.admin)return;
+var handle=$('registeredUserHandle').value.trim();
+var discordId=$('registeredUserDiscord').value.trim();
+if(!isNumericHandle(handle)){
+setStatus($('registeredUsersStatus'),'Enter a numeric Sonolus handle.','error');
+return;
+}
+if(discordId&&!isNumericHandle(discordId)){
+setStatus($('registeredUsersStatus'),'Discord ID must contain digits only.','error');
+return;
+}
+var duplicate=state.registeredUsers.some(u=>
+String(u.handle)!==state.editingRegisteredHandle&&
+(String(u.handle)===handle||(discordId&&String(u.discordId||'')===discordId))
+);
+if(duplicate){
+setStatus($('registeredUsersStatus'),'That handle or Discord ID is already registered.','error');
+return;
+}
+var next=state.registeredUsers.filter(u=>String(u.handle)!==state.editingRegisteredHandle);
+next.push({handle,discordId});
+saveRegisteredUsers(next).then(resetRegisteredUserForm).catch(()=>{});
+});
+$('registeredUserCancel').addEventListener('click',()=>{
+resetRegisteredUserForm();
+setStatus($('registeredUsersStatus'),'');
+});
+$('registeredUsersRefresh').addEventListener('click',loadRegisteredUsers);
+
+function renderAdminStats(siteData,rankData,performanceData){
+var stats=[
+['Rooms',Array.isArray(siteData.rooms)?siteData.rooms.length:0],
+['Posts',Array.isArray(siteData.posts)?siteData.posts.length:0],
+['Ranked players',rankData.total||0],
+['Performances',performanceData.total||0]
+];
+$('adminStats').textContent='';
+stats.forEach(x=>{
+var box=make('div','admin-stat');
+box.append(make('span','',x[0]),make('strong','',x[1]));
+$('adminStats').appendChild(box);
+});
+}
+function renderAdminPlayers(data){
+state.adminPlayersData=data;
+$('adminPlayersTotal').textContent=(data.total||0)+' players · Page '+(data.page||1)+' of '+(data.pageCount||1);
+var rows=(data.players||[]).map(p=>{
+var tr=make('tr');
+tr.appendChild(make('td','rank-number','#'+p.rank));
+var n=make('td');
+n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));
+tr.append(n,make('td','stat',numberText(p.index,2)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));
+var cell=make('td');
+var inspect=make('button','button small','Inspect');
+inspect.type='button';
+inspect.addEventListener('click',()=>{
+$('adminPlayerHandle').value=p.handle;
+lookupAdminPlayer();
+});
+cell.appendChild(inspect);
+tr.appendChild(cell);
+return tr;
+});
+$('adminPlayersTable').textContent='';
+$('adminPlayersTable').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses',''],rows));
+}
+function renderAdminPerformances(data){
+state.adminPerformancesData=data;
+$('adminPerformancesTotal').textContent=(data.total||0)+' performances · Page '+(data.page||1)+' of '+(data.pageCount||1);
+$('adminPerformancesTable').textContent='';
+$('adminPerformancesTable').appendChild(buildPerformanceTable(data.performances||[]));
+}
+function renderAdminRooms(rooms){
+$('adminRoomsTotal').textContent=rooms.length+' rooms';
+$('adminRooms').textContent='';
+if(!rooms.length){
+$('adminRooms').appendChild(make('div','empty-state','No active rooms.'));
+return;
+}
+rooms.forEach(room=>{
+var details=[];
+if(room.subtitle)details.push(room.subtitle);
+if(room.master)details.push('Host: '+room.master);
+if(room.players!==undefined)details.push('Players: '+room.players);
+if(room.status)details.push('Status: '+room.status);
+var card=make('div','admin-room');
+card.append(make('strong','',room.title||room.name||room.id||'Room'),make('span','',details.join(' · ')||room.name||'Room entry'));
+$('adminRooms').appendChild(card);
+});
+}
+function renderAdminPosts(posts){
+$('adminPosts').textContent='';
+if(!posts.length){
+$('adminPosts').appendChild(make('div','empty-state','No posts.'));
+return;
+}
+posts.forEach(post=>{
+var row=make('div','admin-room');
+var actions=make('div','post-actions');
+var edit=make('button','button small','Edit');
+var del=make('button','button danger small','Delete');
+row.append(make('strong','',post.title||'Untitled'),make('span','',(LABELS[post.category]||'Post')+' · '+dateText(post.time)));
+edit.type=del.type='button';
+edit.addEventListener('click',()=>openPostEditor(post));
+del.addEventListener('click',()=>deletePost(post));
+actions.append(edit,del);
+row.appendChild(actions);
+$('adminPosts').appendChild(row);
+});
+}
+function loadAdminDashboard(){
+if(!state.admin||!state.adminToken)return Promise.resolve();
+setStatus($('adminStatus'),'Loading dashboard...');
+loadRegisteredUsers();
+return Promise.all([
+api('/api/site'),
+api('/api/ranked?page=1'),
+api('/api/top-performance?page=1')
+]).then(results=>{
+var site=results[0];
+renderAdminStats(site,results[1],results[2]);
+renderAdminPlayers(results[1]);
+renderAdminPerformances(results[2]);
+renderAdminRooms(Array.isArray(site.rooms)?site.rooms:[]);
+renderAdminPosts(Array.isArray(site.posts)?site.posts:[]);
+if(site.settings){
+$('siteTitle').value=site.settings.title||'';
+$('siteTagline').value=site.settings.tagline||'';
+$('siteDescription').value=site.settings.description||'';
+$('siteDiscord').value=site.settings.discordUrl||'';
+}
+setStatus($('adminStatus'),'Dashboard updated.','success');
+}).catch(err=>setStatus($('adminStatus'),err.message||'Could not load dashboard.','error'));
+}
 $('adminRefresh').addEventListener('click',loadAdminDashboard);
 $('adminPlayersRefresh').addEventListener('click',()=>api('/api/ranked?page=1').then(renderAdminPlayers).catch(err=>setStatus($('adminStatus'),err.message,'error')));
 $('adminPerformancesRefresh').addEventListener('click',()=>api('/api/top-performance?page=1').then(renderAdminPerformances).catch(err=>setStatus($('adminStatus'),err.message,'error')));
 $('adminRoomsRefresh').addEventListener('click',()=>api('/api/site').then(data=>renderAdminRooms(Array.isArray(data.rooms)?data.rooms:[])).catch(err=>setStatus($('adminStatus'),err.message,'error')));
-function lookupAdminPlayer(){var handle=$('adminPlayerHandle').value.trim();if(!isNumericHandle(handle)){$('adminPlayerResult').textContent='Enter a numeric handle.';return;}$('adminPlayerResult').textContent='Loading player...';api('/api/best-performances?handle='+encodeURIComponent(handle)).then(data=>{$('adminPlayerResult').textContent='';$('adminPlayerResult').appendChild(make('h3','player-summary-name',(data.name||'Player')+' · #'+data.handle));var stats=make('div','player-summary-grid');[['Rank','#'+data.rank],['Index',numberText(data.index,2)],['Total PP',numberText(data.totalPP,1)],['Best plays',(data.performances||[]).length]].forEach(x=>{var box=make('div','summary-stat');box.append(make('span','',x[0]),make('strong','',x[1]));stats.appendChild(box);});$('adminPlayerResult').appendChild(stats);if(data.performances&&data.performances.length)$('adminPlayerResult').appendChild(buildPerformanceTable(data.performances,true));}).catch(err=>$('adminPlayerResult').textContent=err.message||'Player not found.');}
-$('adminPlayerSearch').addEventListener('click',lookupAdminPlayer);$('adminPlayerHandle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookupAdminPlayer();}});
-$('siteSettingsForm').addEventListener('submit',function(e){e.preventDefault();if(!state.admin)return;var b=$('siteSettingsSave');b.disabled=true;setStatus($('siteSettingsStatus'),'Saving...');var payload={title:$('siteTitle').value,tagline:$('siteTagline').value,description:$('siteDescription').value,discordUrl:$('siteDiscord').value};api('/api/site',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(data=>{var s=data.settings||payload;$('heroTagline').textContent=s.tagline||'';$('discordNav').href=s.discordUrl||'#';$('discordButton').href=s.discordUrl||'#';setStatus($('siteSettingsStatus'),'Saved.','success');}).catch(err=>setStatus($('siteSettingsStatus'),err.message||'Could not save settings.','error')).finally(()=>b.disabled=false);});
-try{state.adminToken=localStorage.getItem('xx_admin_token')||'';state.handle=localStorage.getItem('xx_player_handle')||'';state.playerName=localStorage.getItem('xx_player_name')||'';state.theme=localStorage.getItem('xx_theme')||'light';}catch(e){}
-applyTheme(state.theme);$('playerHandle').value=state.handle;$('headerHandle').value=state.handle;updateAdminPasswordVisibility('playerHandle','adminPasswordField');updateAdminPasswordVisibility('headerHandle','headerPasswordField');updateHeader();
-var initialPage=location.hash.replace('#','');if(!['home','ranked','settings'].includes(initialPage))initialPage='home';setPage(initialPage);
+
+function lookupAdminPlayer(){
+if(!state.admin)return;
+var handle=$('adminPlayerHandle').value.trim();
+if(!isNumericHandle(handle)){
+$('adminPlayerResult').textContent='Enter a numeric handle.';
+return;
+}
+$('adminPlayerResult').textContent='Loading player...';
+api('/api/best-performances?handle='+encodeURIComponent(handle)).then(data=>{
+$('adminPlayerResult').textContent='';
+$('adminPlayerResult').appendChild(make('h3','player-summary-name',(data.name||'Player')+'#'+data.handle));
+var stats=make('div','player-summary-grid');
+[['Rank','#'+data.rank],['Index',numberText(data.index,2)],['Total PP',numberText(data.totalPP,1)],['Best plays',(data.performances||[]).length]].forEach(x=>{
+var box=make('div','summary-stat');
+box.append(make('span','',x[0]),make('strong','',x[1]));
+stats.appendChild(box);
+});
+$('adminPlayerResult').appendChild(stats);
+if(data.performances&&data.performances.length)$('adminPlayerResult').appendChild(buildPerformanceTable(data.performances));
+}).catch(err=>$('adminPlayerResult').textContent=err.message||'Player not found.');
+}
+$('adminPlayerSearch').addEventListener('click',lookupAdminPlayer);
+$('adminPlayerHandle').addEventListener('keydown',e=>{
+if(e.key==='Enter'){e.preventDefault();lookupAdminPlayer();}
+});
+$('siteSettingsForm').addEventListener('submit',function(e){
+e.preventDefault();
+if(!state.admin)return;
+var b=$('siteSettingsSave');
+b.disabled=true;
+setStatus($('siteSettingsStatus'),'Saving...');
+var payload={
+title:$('siteTitle').value,
+tagline:$('siteTagline').value,
+description:$('siteDescription').value,
+discordUrl:$('siteDiscord').value
+};
+api('/api/site',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify(payload)
+}).then(data=>{
+var s=data.settings||payload;
+$('heroTagline').textContent=s.tagline||'';
+$('discordNav').href=s.discordUrl||'#';
+$('discordButton').href=s.discordUrl||'#';
+setStatus($('siteSettingsStatus'),'Saved.','success');
+}).catch(err=>setStatus($('siteSettingsStatus'),err.message||'Could not save settings.','error')).finally(()=>b.disabled=false);
+});
+
+try{
+state.adminToken=localStorage.getItem('xx_admin_token')||'';
+state.handle=localStorage.getItem('xx_player_handle')||'';
+state.playerName=localStorage.getItem('xx_player_name')||'';
+state.theme=localStorage.getItem('xx_theme')||'light';
+}catch(e){}
+applyTheme(state.theme);
+$('playerHandle').value=state.handle;
+$('headerHandle').value=state.handle;
+updateAdminPasswordVisibility('playerHandle','adminPasswordField');
+updateAdminPasswordVisibility('headerHandle','headerPasswordField');
+updateHeader();
+
+var initialPage=location.hash.replace('#','');
+if(!['home','ranked','settings'].includes(initialPage))initialPage='home';
+setPage(initialPage);
 loadPosts();
-if(state.adminToken&&state.handle==='163292')checkAdminSession();else{state.admin=false;updateHeader();}
+if(state.adminToken&&state.handle==='163292')checkAdminSession();
+else{state.admin=false;updateHeader();}
 if(state.handle&&state.handle!=='163292')loadPlayerProfile();
 })();
 </script>
@@ -477,31 +1423,31 @@ export async function handleSiteRoute(
 
     if (path === '/site/icon.png' || path === '/site/social-card.png') {
         const object = await deps.getImage(SITE_IMAGE_KEYS)
-        if (!object) return new Response(null, { status: 404 })
-        return new Response(object.body, {
-            headers: {
-                'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
-                'Cache-Control': 'public, max-age=3600',
+        if (!object) return new Response(null,{status:404})
+        return new Response(object.body,{
+            headers:{
+                'Content-Type':object.httpMetadata?.contentType??'image/png',
+                'Cache-Control':'public, max-age=3600',
             },
         })
     }
 
     if (path === '/') {
-        const [config, image] = await Promise.all([
+        const [config,image] = await Promise.all([
             deps.readConfig(),
             deps.getImage(SITE_IMAGE_KEYS),
         ])
         return new Response(
             renderSitePage({
-                base: deps.base,
+                base:deps.base,
                 config,
-                hasSocialCard: Boolean(image),
-                hasIcon: Boolean(image),
+                hasSocialCard:Boolean(image),
+                hasIcon:Boolean(image),
             }),
             {
-                headers: {
-                    'Content-Type': 'text/html; charset=UTF-8',
-                    'Cache-Control': 'no-cache',
+                headers:{
+                    'Content-Type':'text/html; charset=UTF-8',
+                    'Cache-Control':'no-cache',
                 },
             },
         )
