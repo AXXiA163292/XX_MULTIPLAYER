@@ -23,6 +23,13 @@ export type PostItem = {
     }
 }
 
+export type PostWebImage = {
+    key: string
+    url: string
+    contentType: string
+    size: number
+}
+
 export type PostComment = {
     id: string
     handle: string
@@ -37,6 +44,7 @@ export type StoredPost = {
     description: string
     uploadKey: string
     thumbnailHash: string
+    webImage?: PostWebImage
     likes: string[]
     comments: PostComment[]
     pinned?: boolean
@@ -63,6 +71,7 @@ type LobbyState = {
 }
 
 const MAX_POSTS = 200
+const MAX_WEB_IMAGE_SIZE = 5 * 1024 * 1024
 
 const CATEGORIES: PostCategory[] = [
     'announcements',
@@ -74,6 +83,9 @@ const MIN_R2_WRITE_INTERVAL_MS = 1100
 
 const categoryIndexKey = (category: PostCategory) =>
     `${category}/index.json`
+
+const postWebImageKey = (name: string) =>
+    `posts/${name}/web-image`
 
 function normalizeCategory(
     raw: unknown,
@@ -128,6 +140,24 @@ function normalizePost(
             : {}),
     }
 
+    const webImage =
+        raw?.webImage &&
+        typeof raw.webImage === 'object' &&
+        typeof raw.webImage.key === 'string' &&
+        typeof raw.webImage.url === 'string'
+            ? {
+                key: String(raw.webImage.key),
+                url: String(raw.webImage.url),
+                contentType: String(
+                    raw.webImage.contentType ?? 'image/png',
+                ),
+                size: Math.max(
+                    0,
+                    Number(raw.webImage.size) || 0,
+                ),
+            }
+            : undefined
+
     return {
         category,
         item,
@@ -145,6 +175,8 @@ function normalizePost(
             item.thumbnail?.hash ??
             '',
         ),
+
+        ...(webImage ? { webImage } : {}),
 
         likes: Array.isArray(raw?.likes)
             ? raw.likes.map(String)
@@ -627,6 +659,7 @@ export class Lobby extends DurableObject<Env> {
         description: string
         uploadKey: string
         thumbnailHash: string
+        webImage?: PostWebImage
         likes?: string[]
         comments?: PostComment[]
         pinned?: boolean
@@ -639,6 +672,7 @@ export class Lobby extends DurableObject<Env> {
             description: input.description,
             uploadKey: input.uploadKey,
             thumbnailHash: input.thumbnailHash,
+            webImage: input.webImage,
             likes: input.likes ?? [],
             comments: input.comments ?? [],
             pinned: input.pinned ?? false,
@@ -721,6 +755,103 @@ export class Lobby extends DurableObject<Env> {
         return updated
     }
 
+    async setPostWebImage(
+        name: string,
+        bytes: ArrayBuffer,
+        contentType: string,
+    ): Promise<PostWebImage | null> {
+        await this.ensureLoaded()
+
+        const bucket = this.env.COMMUNITY_BUCKET
+        if (!bucket) {
+            throw new Error('Community storage bucket is unavailable.')
+        }
+
+        const index = this.st.posts.findIndex(
+            post => post.item.name === name,
+        )
+
+        if (index === -1) return null
+
+        const allowedTypes = [
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+        ]
+
+        if (!allowedTypes.includes(contentType)) {
+            throw new Error('Unsupported image type.')
+        }
+
+        if (
+            bytes.byteLength === 0 ||
+            bytes.byteLength > MAX_WEB_IMAGE_SIZE
+        ) {
+            throw new Error('Image size is invalid.')
+        }
+
+        const key = postWebImageKey(name)
+
+        await bucket.put(key, bytes, {
+            httpMetadata: {
+                contentType,
+                cacheControl: 'public, max-age=3600',
+            },
+        })
+
+        const image: PostWebImage = {
+            key,
+            url: `/api/posts/${encodeURIComponent(name)}/image`,
+            contentType,
+            size: bytes.byteLength,
+        }
+
+        const current = normalizePost(
+            this.st.posts[index],
+        )
+
+        current.webImage = image
+        this.st.posts[index] = current
+
+        await this.save(true)
+
+        return image
+    }
+
+    async deletePostWebImage(
+        name: string,
+    ): Promise<boolean> {
+        await this.ensureLoaded()
+
+        const index = this.st.posts.findIndex(
+            post => post.item.name === name,
+        )
+
+        if (index === -1) return false
+
+        const current = normalizePost(
+            this.st.posts[index],
+        )
+
+        if (!current.webImage) return false
+
+        const key = current.webImage.key
+
+        current.webImage = undefined
+        this.st.posts[index] = current
+
+        const bucket = this.env.COMMUNITY_BUCKET
+        if (bucket && key) {
+            await bucket.delete(key).catch(error => {
+                console.warn('Could not delete post web image:', error)
+            })
+        }
+
+        await this.save(true)
+
+        return true
+    }
+
     async removePost(
         name: string,
     ): Promise<boolean> {
@@ -728,12 +859,24 @@ export class Lobby extends DurableObject<Env> {
 
         const before = this.st.posts.length
 
+        const existing = this.st.posts.find(
+            post => post.item.name === name,
+        )
+
         this.st.posts = this.st.posts.filter(
             post => post.item.name !== name,
         )
 
         if (this.st.posts.length === before) {
             return false
+        }
+
+        if (existing?.webImage?.key && this.env.COMMUNITY_BUCKET) {
+            await this.env.COMMUNITY_BUCKET
+                .delete(existing.webImage.key)
+                .catch(error => {
+                    console.warn('Could not delete post web image:', error)
+                })
         }
 
         await this.save(true)
