@@ -119,7 +119,7 @@ button{color:inherit}
 .shell{width:min(1120px,calc(100% - 44px));margin:0 auto}
 .hidden{display:none!important}
 .topbar{
-position:sticky;top:0;z-index:1000;height:68px;padding:0 24px;
+position:sticky;top:0;z-index:1000;height:68px;padding:0;
 background:#a34e79;border-bottom:1px solid #a34e79;color:white;overflow:hidden
 }
 .topbar:after{
@@ -129,29 +129,32 @@ font-size:clamp(25px,5vw,48px);font-weight:800;
 color:#ffffff20;white-space:nowrap;pointer-events:none
 }
 .topbar-inner{
-position:relative;z-index:1;width:100%;max-width:1120px;height:100%;
-display:flex;align-items:center;justify-content:space-between;gap:18px;margin:auto
+position:relative;z-index:1;width:100%;height:100%;
+display:flex;align-items:center;justify-content:space-between;gap:18px;
+padding-left:max(24px,calc((100% - 1120px)/2));margin:0
 }
 .brand{display:flex;align-items:center;gap:10px;min-width:0;font-family:var(--display);font-size:19px;font-weight:700;white-space:nowrap}
 .brand-icon{width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:8px;background:#ffffff20}
-.header-actions{display:flex;align-items:center;gap:8px}
-.header-link,.header-login,.header-user{
+.header-actions{display:flex;align-items:center;gap:8px;height:100%;padding-right:max(24px,calc((100% - 1120px)/2))}
+.header-actions.is-logged{padding-right:0}
+.header-link,.header-login{
 min-height:36px;display:inline-flex;align-items:center;justify-content:center;
 padding:0 12px;border:0;border-radius:5px;font-size:11px;font-weight:800;cursor:pointer
 }
 .header-link.discord{background:#5865f2;color:white}
 .header-link.sonolus{background:#343943;color:white}
-.header-login,.header-user{background:#ffffff24;color:white}
-.header-user{gap:8px}
+.header-login{background:#ffffff24;color:white}
+.header-user{
+height:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+padding:0 18px;border:0;border-radius:0;background:#ffffff24;color:white;
+font-size:11px;font-weight:800;cursor:pointer;margin-left:4px
+}
+.header-user:hover{background:#ffffff33}
 .header-user-name{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .header-user-handle{color:#ffffffb8;font-weight:500}
-.hero{margin:20px 0 0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-.hero-banner{width:100%;aspect-ratio:16/5;max-height:310px;overflow:hidden;background:var(--surface2)}
+.hero{width:100%;margin:0;overflow:hidden;border-bottom:1px solid var(--line);background:var(--surface2)}
+.hero-banner{width:100%;aspect-ratio:16/5;max-height:320px;overflow:hidden;background:var(--surface2)}
 .hero-banner img{display:block;width:100%;height:100%;object-fit:cover}
-.hero-content{display:flex;align-items:center;gap:15px;padding:17px 21px;background:var(--surface)}
-.hero-icon{width:51px;height:51px;flex:0 0 51px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
-.hero-title{margin:0;font-family:var(--display);font-size:25px;font-weight:700}
-.hero-tagline{margin:4px 0 0;color:var(--muted);font-size:12px}
 main{min-height:65vh}
 .page{padding:27px 0 55px}
 .page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:21px}
@@ -224,11 +227,14 @@ main{min-height:65vh}
 .performance-table{table-layout:fixed}
 .performance-table th:nth-child(1),.performance-table td:nth-child(1){width:48px}
 .performance-table th:nth-child(2),.performance-table td:nth-child(2){width:75px}
-.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:85px}
+.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:75px}
 .performance-table tbody tr.performance-row{cursor:pointer}
-.performance-song{display:flex;align-items:center;gap:10px;min-width:0;white-space:normal}
-.performance-jacket{width:38px;height:38px;flex:0 0 38px;border-radius:4px;object-fit:cover;background:var(--surface3)}
-.performance-song-title{font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.performance-table tbody tr.performance-row td{height:46px;padding:0 11px;vertical-align:middle}
+.performance-song{display:flex;align-items:center;gap:9px;min-width:0;height:46px}
+.performance-jacket{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:4px;object-fit:cover;background:var(--surface3)}
+.performance-song-title-scroll{min-width:0;flex:1;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none}
+.performance-song-title-scroll::-webkit-scrollbar{display:none}
+.performance-song-title{font-weight:700;line-height:1}
 .performance-rating{font-family:var(--display);font-weight:800;font-variant-numeric:tabular-nums}
 .diff-easy{color:#56a98e}
 .diff-normal{color:#c4a52f}
@@ -237,16 +243,31 @@ main{min-height:65vh}
 .diff-master{color:#a487dc}
 .diff-append{color:#dc82b5}
 .performance-detail-row td{padding:15px;background:var(--surface2)}
-.performance-detail{display:flex;align-items:center;gap:18px;white-space:normal}
-.performance-detail-jacket{width:112px;height:112px;flex:0 0 112px;border-radius:7px;object-fit:cover;background:var(--surface3)}
+.performance-detail{display:flex;align-items:flex-start;gap:16px;white-space:normal}
+.performance-detail-jacket{width:104px;height:104px;flex:0 0 104px;border:1px solid var(--line);border-radius:7px;object-fit:cover;background:var(--surface3)}
 .performance-detail-main{min-width:0;flex:1}
-.performance-detail-title{margin:0 0 8px;font-family:var(--display);font-size:15px;font-weight:700;overflow-wrap:anywhere}
-.performance-detail-rating{font-family:var(--display);font-size:30px;font-weight:800;line-height:1.2}
+.performance-detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}
+.performance-detail-title{margin:0;font-family:var(--display);font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.performance-grade{font-family:var(--display);font-size:20px;font-weight:800;line-height:1;flex-shrink:0}
+.grade-fail{color:#283b7a}
+html[data-theme="dark"] .grade-fail{color:#5a78d6}
+.grade-clear{color:#e894be}
+.grade-fc{color:#35d4b6}
+.grade-ap{
+background:linear-gradient(135deg,#ff80c8 0%,#9d8cff 50%,#5ce6ff 100%);
+-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#9d8cff
+}
+.performance-detail-level{font-family:var(--display);font-size:24px;font-weight:800;line-height:1.2}
 .performance-detail-meta{margin-top:5px;color:var(--muted);font-size:10px}
 .performance-judgments{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:14px}
 .judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
 .judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase}
 .judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px}
+.judg-perfect{color:#f584d8}
+.judg-great{color:#f499d0}
+.judg-good{color:#56b2f5}
+.judg-miss{color:#8f96a3}
+.judg-combo{color:var(--accent)}
 .performance-extra{display:flex;flex-wrap:wrap;gap:7px 15px;margin-top:11px;color:var(--muted);font-size:10px}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .field{min-width:0}
@@ -305,13 +326,15 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:540px){
-.shell{width:calc(100% - 22px)}.topbar{height:61px;padding:0 11px}
+.shell{width:calc(100% - 22px)}.topbar{height:61px;padding:0}
+.topbar-inner{padding-left:11px}
+.header-actions{gap:5px;padding-right:11px}
+.header-actions.is-logged{padding-right:0}
 .brand{gap:7px;font-size:17px}.brand-icon{width:32px;height:32px;flex-basis:32px}
-.header-actions{gap:5px}.header-link,.header-login,.header-user{min-height:32px;padding:0 8px;font-size:10px}
+.header-link,.header-login{min-height:32px;padding:0 8px;font-size:10px}
+.header-user{padding:0 11px;font-size:10px;gap:5px}
 .topbar:after{right:80px;font-size:28px}
-.hero{margin-top:12px}.hero-banner{aspect-ratio:16/7}
-.hero-content{gap:10px;padding:13px}.hero-icon{width:42px;height:42px;flex-basis:42px}
-.hero-title{font-size:21px}.hero-tagline{font-size:10px}
+.hero-banner{aspect-ratio:16/7}
 .page{padding-top:21px}.page-heading h1{font-size:23px}.panel{padding:14px}
 .settings-grid,.admin-post-form{grid-template-columns:1fr}
 .field.full,.admin-post-form .field.full{grid-column:auto}
@@ -319,7 +342,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .dialog-title{font-size:20px}
 .performance-detail{align-items:flex-start;gap:11px}
 .performance-detail-jacket{width:88px;height:88px;flex-basis:88px}
-.performance-detail-rating{font-size:25px}
+.performance-detail-level{font-size:20px}
 .performance-judgments{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .judgment-stat{padding:7px 3px}.judgment-stat strong{font-size:13px}
 }
@@ -330,19 +353,18 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <header class="topbar">
 <div class="topbar-inner">
 <a class="brand" href="/" aria-label="XX! home"><img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'"><span>XX!</span></a>
-<div class="header-actions">
+<div class="header-actions" id="headerActions">
+<button class="header-login" id="headerLogin" type="button">Log in</button>
 <a class="header-link discord" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord</a>
 <a class="header-link sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus</a>
-<button class="header-login" id="headerLogin" type="button">Log in</button>
 <button class="header-user hidden" id="headerUser" type="button"><span class="header-user-name" id="headerUserName"></span><span class="header-user-handle" id="headerUserHandle"></span></button>
 </div>
 </div>
 </header>
-<main class="shell">
 <section class="hero">
-<div class="hero-banner"><img src="${escapeHtml(bannerUrl)}" alt="XX! banner" onerror="this.parentElement.style.display='none'"></div>
-<div class="hero-content"><img class="hero-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'"><div><h1 class="hero-title">XX!</h1><p class="hero-tagline" id="heroTagline">${escapeHtml(config.tagline)}</p></div></div>
+<div class="hero-banner"><img src="${escapeHtml(bannerUrl)}" alt="XX! banner" onerror="this.parentElement.parentElement.style.display='none'"></div>
 </section>
+<main class="shell">
 <section class="page" id="homePage">
 <div class="page-heading"><div><h1>Latest updates</h1><p id="postTotal">Community updates</p></div><button class="button primary hidden" id="createPostOpen" type="button">＋ Create post</button></div>
 <div class="filters" id="postFilters">
@@ -374,7 +396,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <div class="form-actions"><button class="button primary" id="playerLoginButton" type="submit">Log in</button><button class="button hidden" id="playerLogout" type="button">Log out</button><span class="status" id="playerLoginStatus" role="status"></span></div></form>
 </section>
 <section class="panel admin-panel hidden" id="adminPanel">
-<div class="panel-heading"><div><h2>Administrator</h2><p>Website, community and ranked data.</p></div><span class="admin-heading-status"><span class="admin-dot"></span> Authenticated</span></div>
+<div class="panel-heading"><div><h2>Administrator</h2><p>Website and ranked data.</p></div><span class="admin-heading-status"><span class="admin-dot"></span> Authenticated</span></div>
 <div class="admin-stats" id="adminStats"><div class="admin-stat"><span>Rooms</span><strong>—</strong></div><div class="admin-stat"><span>Posts</span><strong>—</strong></div><div class="admin-stat"><span>Ranked players</span><strong>—</strong></div><div class="admin-stat"><span>Performances</span><strong>—</strong></div></div>
 <div class="form-actions"><button class="button" id="adminRefresh" type="button">Refresh dashboard</button><span class="status" id="adminStatus" role="status"></span></div>
 <div class="admin-subsection"><h3>Registered players</h3><p class="muted" id="registeredUsersTotal">Loading registered handles...</p><div class="registered-user-list" id="registeredUsersList"></div>
@@ -386,11 +408,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <div class="form-actions"><button class="button primary" id="registeredUserSave" type="submit">Add registered player</button><button class="button hidden" id="registeredUserCancel" type="button">Cancel edit</button><button class="button small" id="registeredUsersRefresh" type="button">Refresh</button><span class="status" id="registeredUsersStatus" role="status"></span></div>
 </form>
 </div>
-<div class="admin-subsection"><h3>Player lookup</h3><div class="rank-controls"><input id="adminPlayerHandle" type="text" inputmode="numeric" placeholder="Player handle"><button class="button" id="adminPlayerSearch" type="button">Search player</button></div><div id="adminPlayerResult" style="margin-top:12px"></div></div>
-<div class="admin-subsection"><div class="panel-heading"><div><h3>Ranked players</h3><p id="adminPlayersTotal"></p></div><button class="button small" id="adminPlayersRefresh" type="button">Refresh</button></div><div id="adminPlayersTable"></div></div>
-<div class="admin-subsection"><div class="panel-heading"><div><h3>Top performances</h3><p id="adminPerformancesTotal"></p></div><button class="button small" id="adminPerformancesRefresh" type="button">Refresh</button></div><div id="adminPerformancesTable"></div></div>
 <div class="admin-subsection"><div class="panel-heading"><div><h3>Active rooms</h3><p id="adminRoomsTotal"></p></div><button class="button small" id="adminRoomsRefresh" type="button">Refresh</button></div><div class="admin-room-list" id="adminRooms"></div></div>
-<div class="admin-subsection"><div class="panel-heading"><div><h3>Community posts</h3><p>Manage announcements, posts and results.</p></div><button class="button primary small" id="adminCreatePost" type="button">＋ Create</button></div><div id="adminPosts"></div></div>
 <div class="admin-subsection"><h3>Public site information</h3><form id="siteSettingsForm"><div class="settings-grid">
 <div class="field"><label for="siteTitle">Site title</label><input id="siteTitle" maxlength="60"></div>
 <div class="field"><label for="siteTagline">Tagline</label><input id="siteTagline" maxlength="100"></div>
@@ -402,7 +420,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </main>
 <nav class="bottom-nav" aria-label="Main navigation">
 <button class="bottom-tab active" type="button" data-page="home"><span class="tab-icon">⌂</span><span>Home</span></button>
-<button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon">♜</span><span>Ranked</span></button>
+<button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span><span>Ranked</span></button>
 <button class="bottom-tab" type="button" data-page="settings"><span class="tab-icon">⚙</span><span>Settings</span></button>
 </nav>
 <dialog class="dialog" id="loginDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category">Player login</span><button class="dialog-close" id="loginDialogClose" type="button">×</button></div><div class="dialog-content"><form id="headerLoginForm"><div class="field"><label for="headerHandle">Sonolus handle</label><input id="headerHandle" type="text" inputmode="numeric" maxlength="24" required></div><div class="field hidden" id="headerPasswordField" style="margin-top:13px"><label for="headerPassword">Administrator password</label><input id="headerPassword" type="password" autocomplete="current-password"></div><div class="form-actions"><button class="button primary" id="headerLoginSubmit" type="submit">Log in</button><span class="status" id="headerLoginStatus" role="status"></span></div></form></div></div></dialog>
@@ -421,7 +439,7 @@ var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
 rankPage:1,rankPageCount:1,rankData:null,handle:'',playerName:'',
 playerData:null,adminToken:'',admin:false,theme:'light',
-adminPlayersData:null,adminPerformancesData:null,registeredUsers:[],
+registeredUsers:[],
 editingRegisteredHandle:'',seasons:[],expandedPerformance:''
 };
 var LABELS={announcements:'Announcement',posts:'Post',results:'Results'};
@@ -444,9 +462,20 @@ function dateText(value){
 var d=new Date(Number(value));
 return isNaN(d.getTime())?'':d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
 }
+function longDateTimeText(value){
+var d=new Date(Number(value));
+if(isNaN(d.getTime()))return '';
+var datePart=d.toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
+var timePart=d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+return timePart?datePart+' • '+timePart:datePart;
+}
 function numberText(value,digits){
 var n=Number(value);
 return Number.isFinite(n)?n.toFixed(digits===undefined?1:digits):'—';
+}
+function intText(value){
+var n=Number(value);
+return Number.isFinite(n)?String(Math.round(n)):'—';
 }
 function api(path,options){
 options=options||{};
@@ -494,6 +523,7 @@ function updateHeader(){
 var logged=!!state.handle;
 $('headerLogin').classList.toggle('hidden',logged);
 $('headerUser').classList.toggle('hidden',!logged);
+$('headerActions').classList.toggle('is-logged',logged);
 $('headerUserName').textContent=state.playerName||'Player';
 $('headerUserHandle').textContent='#'+state.handle;
 $('playerLogout').classList.toggle('hidden',!logged);
@@ -691,7 +721,6 @@ return api('/api/site').then(data=>{
 state.posts=Array.isArray(data.posts)?data.posts:[];
 state.rooms=Array.isArray(data.rooms)?data.rooms:[];
 if(data.settings){
-$('heroTagline').textContent=data.settings.tagline||'';
 $('discordNav').href=data.settings.discordUrl||'#';
 $('discordButton').href=data.settings.discordUrl||'#';
 if($('siteTitle'))$('siteTitle').value=data.settings.title||'';
@@ -750,7 +779,6 @@ setStatus($('postEditorStatus'),'');
 $('postEditorDialog').showModal();
 }
 $('createPostOpen').addEventListener('click',()=>openPostEditor(null));
-$('adminCreatePost').addEventListener('click',()=>openPostEditor(null));
 $('postEditorClose').addEventListener('click',()=>$('postEditorDialog').close());
 $('postEditorCancel').addEventListener('click',()=>$('postEditorDialog').close());
 $('postEditorImage').addEventListener('change',function(){
@@ -847,6 +875,24 @@ if(value==='MASTER')return 'diff-master';
 if(value==='APPEND')return 'diff-append';
 return '';
 }
+function gradeClass(grade){
+var g=String(grade||'').toUpperCase().trim();
+if(g==='AP'||g==='ALL PERFECT')return 'grade-ap';
+if(g==='FC'||g==='FULL COMBO')return 'grade-fc';
+if(g==='CLEAR'||g==='PASS'||g==='C'||g==='B'||g==='A'||g==='S')return 'grade-clear';
+if(g==='FAIL'||g==='FAILED'||g==='D'||g==='F')return 'grade-fail';
+return '';
+}
+function formatLevelDisplay(p){
+var diff=String(p.difficulty||'').toUpperCase().trim();
+var rawLevel=p.level!==undefined&&p.level!==null?p.level:p.rating;
+var lvlNum=Number(rawLevel);
+var lvlStr=Number.isFinite(lvlNum)?String(Math.floor(lvlNum)):String(rawLevel||'').trim();
+if(diff&&lvlStr)return diff+' Lvl.'+lvlStr;
+if(diff)return diff;
+if(lvlStr)return 'Lvl.'+lvlStr;
+return 'Unknown';
+}
 function addPerformanceDetails(body,p){
 var tr=make('tr','performance-detail-row');
 var td=make('td');
@@ -861,40 +907,49 @@ img.onerror=()=>img.remove();
 wrap.appendChild(img);
 }
 var main=make('div','performance-detail-main');
-main.appendChild(make('h4','performance-detail-title',p.title||'Unknown song'));
-main.appendChild(make('div','performance-detail-rating '+difficultyClass(p.difficulty),numberText(p.rating,1)));
-main.appendChild(make('div','performance-detail-meta',(p.difficulty||'Unknown')+' · '+(p.tier||'Ranked')+' · '+dateText(p.playedAt)));
+var header=make('div','performance-detail-header');
+header.appendChild(make('h4','performance-detail-title',p.title||'Unknown song'));
+if(p.grade!==null&&p.grade!==undefined&&String(p.grade).trim()!==''){
+header.appendChild(make('div','performance-grade '+gradeClass(p.grade),String(p.grade)));
+}
+main.appendChild(header);
+main.appendChild(make('div','performance-detail-level '+difficultyClass(p.difficulty),formatLevelDisplay(p)));
+var divLabel=String(p.difficulty||'').toUpperCase().trim();
+var dtLabel=longDateTimeText(p.playedAt);
+var metaParts=[];
+if(divLabel)metaParts.push(divLabel+' Division');
+if(dtLabel)metaParts.push(dtLabel);
+if(metaParts.length){
+main.appendChild(make('div','performance-detail-meta',metaParts.join(' • ')));
+}
 wrap.appendChild(main);
 td.appendChild(wrap);
 
 var stats=make('div','performance-judgments');
 [
-['Grade',p.grade],
-['Perfect',p.perfect],
-['Great',p.great],
-['Good',p.good],
-['Miss',p.miss],
-['Combo',p.combo]
-].forEach((item,i)=>{
+['Perfect',p.perfect,'judg-perfect'],
+['Great',p.great,'judg-great'],
+['Good',p.good,'judg-good'],
+['Miss',p.miss,'judg-miss'],
+['Combo',p.combo,'judg-combo']
+].forEach(item=>{
 var box=make('div','judgment-stat');
-box.append(make('span','',item[0]),make('strong','',item[1]===null||item[1]===undefined?'—':item[1]));
+var val=make('strong',item[2],item[1]===null||item[1]===undefined?'—':item[1]);
+box.append(make('span','',item[0]),val);
 stats.appendChild(box);
 });
 td.appendChild(stats);
 
+if(p.judgment!==null&&p.judgment!==undefined&&String(p.judgment).trim()!==''){
 var extra=make('div','performance-extra');
-if(p.judgment)extra.appendChild(make('span','', 'Judgment: '+p.judgment));
-if(p.noteCount!==null&&p.noteCount!==undefined)extra.appendChild(make('span','', 'Notes: '+p.noteCount));
-if(p.totalCount!==null&&p.totalCount!==undefined)extra.appendChild(make('span','', 'Total judgments: '+p.totalCount));
-if(p.rankedPoints!==null&&p.rankedPoints!==undefined)extra.appendChild(make('span','', 'Ranked points: '+p.rankedPoints));
-if(p.constantSource)extra.appendChild(make('span','', 'Constant source: '+p.constantSource));
-if(extra.childNodes.length)td.appendChild(extra);
-if(p.statsAvailable===false)td.appendChild(make('p','muted','Judgment statistics are unavailable for this performance.'));
+extra.appendChild(make('span','','Judgment: '+p.judgment));
+td.appendChild(extra);
+}
 tr.appendChild(td);
 body.appendChild(tr);
 }
 function buildPerformanceTable(perfs){
-var headers=['#','PP','Song','Rating'];
+var headers=['#','PP','Constant','Song'];
 var rows=[];
 perfs.forEach((p,i)=>{
 var tr=make('tr','performance-row');
@@ -904,6 +959,7 @@ tr.setAttribute('aria-expanded','false');
 var id=String(p.id||p.rank||i);
 tr.appendChild(make('td','rank-number','#'+(p.rank||i+1)));
 tr.appendChild(make('td','stat',numberText(p.pp,1)+'pp'));
+tr.appendChild(make('td','performance-rating '+difficultyClass(p.difficulty),numberText(p.rating,1)));
 var song=make('td');
 var songWrap=make('div','performance-song');
 if(p.jacketUrl){
@@ -914,33 +970,29 @@ img.loading='lazy';
 img.onerror=()=>img.remove();
 songWrap.appendChild(img);
 }
-songWrap.appendChild(make('span','performance-song-title',p.title||'Unknown song'));
+var titleScroll=make('div','performance-song-title-scroll');
+titleScroll.appendChild(make('span','performance-song-title',p.title||'Unknown song'));
+songWrap.appendChild(titleScroll);
 song.appendChild(songWrap);
 tr.appendChild(song);
-tr.appendChild(make('td','performance-rating '+difficultyClass(p.difficulty),numberText(p.rating,1)));
 rows.push(tr);
 
-var detailBody=make('tbody');
 var expanded=state.expandedPerformance===id;
 if(expanded){
 tr.setAttribute('aria-expanded','true');
-addPerformanceDetails(detailBody,p);
+var initTemp=make('tbody');
+addPerformanceDetails(initTemp,p);
+if(initTemp.firstElementChild)rows.push(initTemp.firstElementChild);
 }
 tr.addEventListener('click',()=>{
 state.expandedPerformance=state.expandedPerformance===id?'':id;
-var tableBody=tr.parentElement;
 var next=tr.nextElementSibling;
 if(next&&next.classList.contains('performance-detail-row'))next.remove();
 if(state.expandedPerformance===id){
 tr.setAttribute('aria-expanded','true');
-var detail=make('tr','performance-detail-row');
-var cell=make('td');
-cell.colSpan=4;
-var holder=make('div');
 var tempBody=make('tbody');
 addPerformanceDetails(tempBody,p);
-detail.appendChild(tempBody.firstElementChild.firstElementChild);
-tr.after(detail);
+if(tempBody.firstElementChild)tr.after(tempBody.firstElementChild);
 }else{
 tr.setAttribute('aria-expanded','false');
 }
@@ -969,7 +1021,7 @@ c.textContent='';
 var h=make('h3','player-summary-name',(data.name||'Player')+'#'+data.handle);
 c.appendChild(h);
 var stats=make('div','player-summary-grid');
-[['Rank','#'+(data.rank||'—')],['Index',numberText(data.index,2)],['Total PP',numberText(data.totalPP,1)],['Performances',(data.performances||[]).length]].forEach(x=>{
+[['Rank','#'+(data.rank||'—')],['Index',intText(data.index)],['Total PP',numberText(data.totalPP,1)],['Performances',(data.performances||[]).length]].forEach(x=>{
 var box=make('div','summary-stat');
 box.append(make('span','',x[0]),make('strong','',x[1]));
 stats.appendChild(box);
@@ -1056,7 +1108,7 @@ tr.appendChild(make('td','rank-number','#'+p.rank));
 var n=make('td');
 n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));
 if(state.handle&&String(p.handle)===state.handle)n.appendChild(make('span','highlight-label','YOU'));
-tr.append(n,make('td','stat',numberText(p.index,2)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));
+tr.append(n,make('td','stat',intText(p.index)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));
 return tr;
 });
 $('rankContent').textContent='';
@@ -1234,35 +1286,6 @@ box.append(make('span','',x[0]),make('strong','',x[1]));
 $('adminStats').appendChild(box);
 });
 }
-function renderAdminPlayers(data){
-state.adminPlayersData=data;
-$('adminPlayersTotal').textContent=(data.total||0)+' players · Page '+(data.page||1)+' of '+(data.pageCount||1);
-var rows=(data.players||[]).map(p=>{
-var tr=make('tr');
-tr.appendChild(make('td','rank-number','#'+p.rank));
-var n=make('td');
-n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));
-tr.append(n,make('td','stat',numberText(p.index,2)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));
-var cell=make('td');
-var inspect=make('button','button small','Inspect');
-inspect.type='button';
-inspect.addEventListener('click',()=>{
-$('adminPlayerHandle').value=p.handle;
-lookupAdminPlayer();
-});
-cell.appendChild(inspect);
-tr.appendChild(cell);
-return tr;
-});
-$('adminPlayersTable').textContent='';
-$('adminPlayersTable').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses',''],rows));
-}
-function renderAdminPerformances(data){
-state.adminPerformancesData=data;
-$('adminPerformancesTotal').textContent=(data.total||0)+' performances · Page '+(data.page||1)+' of '+(data.pageCount||1);
-$('adminPerformancesTable').textContent='';
-$('adminPerformancesTable').appendChild(buildPerformanceTable(data.performances||[]));
-}
 function renderAdminRooms(rooms){
 $('adminRoomsTotal').textContent=rooms.length+' rooms';
 $('adminRooms').textContent='';
@@ -1281,26 +1304,6 @@ card.append(make('strong','',room.title||room.name||room.id||'Room'),make('span'
 $('adminRooms').appendChild(card);
 });
 }
-function renderAdminPosts(posts){
-$('adminPosts').textContent='';
-if(!posts.length){
-$('adminPosts').appendChild(make('div','empty-state','No posts.'));
-return;
-}
-posts.forEach(post=>{
-var row=make('div','admin-room');
-var actions=make('div','post-actions');
-var edit=make('button','button small','Edit');
-var del=make('button','button danger small','Delete');
-row.append(make('strong','',post.title||'Untitled'),make('span','',(LABELS[post.category]||'Post')+' · '+dateText(post.time)));
-edit.type=del.type='button';
-edit.addEventListener('click',()=>openPostEditor(post));
-del.addEventListener('click',()=>deletePost(post));
-actions.append(edit,del);
-row.appendChild(actions);
-$('adminPosts').appendChild(row);
-});
-}
 function loadAdminDashboard(){
 if(!state.admin||!state.adminToken)return Promise.resolve();
 setStatus($('adminStatus'),'Loading dashboard...');
@@ -1312,10 +1315,7 @@ api('/api/top-performance?page=1')
 ]).then(results=>{
 var site=results[0];
 renderAdminStats(site,results[1],results[2]);
-renderAdminPlayers(results[1]);
-renderAdminPerformances(results[2]);
 renderAdminRooms(Array.isArray(site.rooms)?site.rooms:[]);
-renderAdminPosts(Array.isArray(site.posts)?site.posts:[]);
 if(site.settings){
 $('siteTitle').value=site.settings.title||'';
 $('siteTagline').value=site.settings.tagline||'';
@@ -1326,35 +1326,8 @@ setStatus($('adminStatus'),'Dashboard updated.','success');
 }).catch(err=>setStatus($('adminStatus'),err.message||'Could not load dashboard.','error'));
 }
 $('adminRefresh').addEventListener('click',loadAdminDashboard);
-$('adminPlayersRefresh').addEventListener('click',()=>api('/api/ranked?page=1').then(renderAdminPlayers).catch(err=>setStatus($('adminStatus'),err.message,'error')));
-$('adminPerformancesRefresh').addEventListener('click',()=>api('/api/top-performance?page=1').then(renderAdminPerformances).catch(err=>setStatus($('adminStatus'),err.message,'error')));
 $('adminRoomsRefresh').addEventListener('click',()=>api('/api/site').then(data=>renderAdminRooms(Array.isArray(data.rooms)?data.rooms:[])).catch(err=>setStatus($('adminStatus'),err.message,'error')));
 
-function lookupAdminPlayer(){
-if(!state.admin)return;
-var handle=$('adminPlayerHandle').value.trim();
-if(!isNumericHandle(handle)){
-$('adminPlayerResult').textContent='Enter a numeric handle.';
-return;
-}
-$('adminPlayerResult').textContent='Loading player...';
-api('/api/best-performances?handle='+encodeURIComponent(handle)).then(data=>{
-$('adminPlayerResult').textContent='';
-$('adminPlayerResult').appendChild(make('h3','player-summary-name',(data.name||'Player')+'#'+data.handle));
-var stats=make('div','player-summary-grid');
-[['Rank','#'+data.rank],['Index',numberText(data.index,2)],['Total PP',numberText(data.totalPP,1)],['Best plays',(data.performances||[]).length]].forEach(x=>{
-var box=make('div','summary-stat');
-box.append(make('span','',x[0]),make('strong','',x[1]));
-stats.appendChild(box);
-});
-$('adminPlayerResult').appendChild(stats);
-if(data.performances&&data.performances.length)$('adminPlayerResult').appendChild(buildPerformanceTable(data.performances));
-}).catch(err=>$('adminPlayerResult').textContent=err.message||'Player not found.');
-}
-$('adminPlayerSearch').addEventListener('click',lookupAdminPlayer);
-$('adminPlayerHandle').addEventListener('keydown',e=>{
-if(e.key==='Enter'){e.preventDefault();lookupAdminPlayer();}
-});
 $('siteSettingsForm').addEventListener('submit',function(e){
 e.preventDefault();
 if(!state.admin)return;
@@ -1373,7 +1346,6 @@ headers:{'Content-Type':'application/json'},
 body:JSON.stringify(payload)
 }).then(data=>{
 var s=data.settings||payload;
-$('heroTagline').textContent=s.tagline||'';
 $('discordNav').href=s.discordUrl||'#';
 $('discordButton').href=s.discordUrl||'#';
 setStatus($('siteSettingsStatus'),'Saved.','success');
