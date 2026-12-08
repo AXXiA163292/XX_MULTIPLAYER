@@ -225,6 +225,38 @@ async function readSiteConfig(env: WorkerEnv) {
     }
 }
 
+type WebsiteAdminSession = {
+    kind: 'website-admin'
+    handle: string
+    exp: number
+}
+
+async function websiteAdminSession(
+    req: Request,
+    env: WorkerEnv,
+): Promise<WebsiteAdminSession | null> {
+    const authorization = req.headers.get('Authorization') ?? ''
+    const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : ''
+
+    if (!token) return null
+
+    const session = await verifyToken<WebsiteAdminSession>(env.SESSION_SECRET, token)
+
+    if (
+        !session ||
+        session.kind !== 'website-admin' ||
+        session.handle !== TOURNAMENT_HOST_HANDLE
+    ) {
+        return null
+    }
+
+    return session
+}
+
+async function isWebsiteAdmin(req: Request, env: WorkerEnv): Promise<boolean> {
+    return Boolean(await websiteAdminSession(req, env))
+}
+
 function extractSessionToken(req: Request, url?: URL): string | null {
     return (
         req.headers.get('Sonolus-Session') ??
@@ -1186,6 +1218,50 @@ export default {
             })
         }
 
+        if (path === '/api/admin/login' && req.method === 'POST') {
+            if (!env.RANKING_ADMIN_KEY) {
+                return message(503, 'Admin authentication is unavailable.')
+            }
+
+            let body: any
+
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid login data.')
+            }
+
+            const handle = String(body?.handle ?? '').trim()
+            const password = String(body?.password ?? '')
+
+            if (
+                handle !== TOURNAMENT_HOST_HANDLE ||
+                password !== env.RANKING_ADMIN_KEY
+            ) {
+                return message(403, 'Invalid handle or password.')
+            }
+
+            const token = await signToken(env.SESSION_SECRET, {
+                kind: 'website-admin',
+                handle,
+                exp: Date.now() + 12 * 60 * 60 * 1000,
+            } satisfies WebsiteAdminSession)
+
+            return json({ ok: true, token, handle })
+        }
+
+        if (path === '/api/admin/session' && req.method === 'GET') {
+            const session = await websiteAdminSession(req, env)
+
+            if (!session) return message(401, 'Not authenticated.')
+
+            return json({ ok: true, handle: session.handle })
+        }
+
+        if (path === '/api/admin/logout' && req.method === 'POST') {
+            return json({ ok: true })
+        }
+
         if (path === '/api/site' && req.method === 'GET') {
             const settings = await readSiteConfig(env)
 
@@ -1195,13 +1271,16 @@ export default {
             ])
 
             const posts = sortPostsPinnedFirst(allPosts)
-                .slice(0, 10)
+                .slice(0, 100)
                 .map((post) => ({
+                    id: post.item.name,
                     title: post.item.title,
                     author: post.item.author,
                     time: post.item.time,
                     category: post.category,
                     description: post.description,
+                    pinned: post.pinned,
+                    image: post.webImage?.url ?? null,
                 }))
 
             return json({
@@ -1214,11 +1293,12 @@ export default {
         if (path === '/api/site' && req.method === 'POST') {
             const expectedKey = env.RANKING_ADMIN_KEY
             const receivedKey = req.headers.get('Authorization') ?? ''
+            const authenticated = await isWebsiteAdmin(req, env)
 
-            if (
+            if (!authenticated && (
                 !expectedKey ||
                 receivedKey !== `Bearer ${expectedKey}`
-            ) {
+            )) {
                 return message(403, 'Invalid or missing admin key.')
             }
 
@@ -1251,6 +1331,220 @@ export default {
                 ok: true,
                 settings,
             })
+        }
+
+        if (path === '/api/posts' && req.method === 'GET') {
+            const posts = sortPostsPinnedFirst(await lobby(env).listPosts())
+
+            return json({
+                posts: posts.map((post) => ({
+                    id: post.item.name,
+                    title: post.item.title,
+                    author: post.item.author,
+                    time: post.item.time,
+                    category: post.category,
+                    description: post.description,
+                    pinned: post.pinned,
+                    image: post.webImage?.url ?? null,
+                })),
+            })
+        }
+
+        if (path === '/api/posts' && req.method === 'POST') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            let body: any
+
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid post data.')
+            }
+
+            const category = parseCategoryString(body?.category)
+            const title = String(body?.title ?? '').trim()
+            const description = String(body?.description ?? '').trim()
+
+            if (!category) return message(400, 'Invalid category.')
+            if (!title || !description) {
+                return message(400, 'A title and description are required.')
+            }
+            if (title.length > 100 || description.length > 2000) {
+                return message(400, 'Post content is too long.')
+            }
+
+            const name = randomId(12)
+
+            const post = await lobby(env).createPost({
+                category,
+                item: {
+                    name,
+                    version: 1,
+                    title,
+                    time: Date.now(),
+                    author: 'XX! Championship',
+                    tags: [],
+                },
+                description,
+                uploadKey: '',
+                thumbnailHash: '',
+                likes: [],
+                comments: [],
+                pinned: false,
+            })
+
+            return json({
+                ok: true,
+                post: {
+                    id: post.item.name,
+                    title: post.item.title,
+                    category: post.category,
+                    description: post.description,
+                    time: post.item.time,
+                    image: post.webImage?.url ?? null,
+                },
+            })
+        }
+
+        const websitePostPath = path.match(/^\/api\/posts\/([\w-]+)$/)
+
+        if (websitePostPath && req.method === 'PATCH') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            const name = websitePostPath[1]!
+            const post = await lobby(env).getPost(name)
+
+            if (!post) return message(404, 'Post not found.')
+
+            let body: any
+
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid post data.')
+            }
+
+            const title = String(body?.title ?? post.item.title).trim()
+            const description = String(body?.description ?? post.description).trim()
+            const category = body?.category === undefined
+                ? post.category
+                : parseCategoryString(body.category)
+
+            if (!category) return message(400, 'Invalid category.')
+            if (!title || !description) {
+                return message(400, 'A title and description are required.')
+            }
+            if (title.length > 100 || description.length > 2000) {
+                return message(400, 'Post content is too long.')
+            }
+
+            const updated = await lobby(env).createPost({
+                ...post,
+                category,
+                item: {
+                    ...post.item,
+                    title,
+                },
+                description,
+            })
+
+            return json({
+                ok: true,
+                post: {
+                    id: updated.item.name,
+                    title: updated.item.title,
+                    category: updated.category,
+                    description: updated.description,
+                    time: updated.item.time,
+                    image: updated.webImage?.url ?? null,
+                },
+            })
+        }
+
+        if (websitePostPath && req.method === 'DELETE') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            const removed = await lobby(env).removePost(websitePostPath[1]!)
+
+            if (!removed) return message(404, 'Post not found.')
+
+            return json({ ok: true })
+        }
+
+        const websitePostImagePath = path.match(/^\/api\/posts\/([\w-]+)\/image$/)
+
+        if (websitePostImagePath && req.method === 'GET') {
+            const post = await lobby(env).getPost(websitePostImagePath[1]!)
+
+            if (!post?.webImage?.key) return new Response(null, { status: 404 })
+
+            const bucket = communityBucket(env)
+
+            if (!bucket) return message(503, 'Community storage is unavailable.')
+
+            const object = await bucket.get(post.webImage.key)
+
+            if (!object) return new Response(null, { status: 404 })
+
+            return new Response(object.body, {
+                headers: {
+                    'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+                    'Cache-Control': 'public, max-age=3600',
+                    'X-Content-Type-Options': 'nosniff',
+                },
+            })
+        }
+
+        if (websitePostImagePath && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            const contentType = (req.headers.get('Content-Type') ?? '')
+                .split(';')[0]!
+                .trim()
+                .toLowerCase()
+
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(contentType)) {
+                return message(400, 'Only PNG, JPEG and WebP images are supported.')
+            }
+
+            const bytes = await req.arrayBuffer()
+
+            try {
+                const image = await lobby(env).setPostWebImage(
+                    websitePostImagePath[1]!,
+                    bytes,
+                    contentType,
+                )
+
+                if (!image) return message(404, 'Post not found.')
+
+                return json({ ok: true, image: image.url })
+            } catch (error) {
+                return message(
+                    400,
+                    error instanceof Error ? error.message : 'Image upload failed.',
+                )
+            }
+        }
+
+        if (websitePostImagePath && req.method === 'DELETE') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            const deleted = await lobby(env).deletePostWebImage(websitePostImagePath[1]!)
+
+            if (!deleted) return message(404, 'Image not found.')
+
+            return json({ ok: true })
         }
 
         if (path === '/api/best-performances' && req.method === 'GET') {
