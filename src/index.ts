@@ -21,7 +21,7 @@ import type { PostCategory, PostComment, StoredPost } from './lobby.ts'
 import {
     DEFAULT_SITE_CONFIG,
     normalizeSiteConfig,
-    renderSitePage,
+    handleSiteRoute,
 } from './site.ts'
 
 export { Room } from './room.ts'
@@ -1459,29 +1459,13 @@ export default {
             return new Response('AXX! Sonolus multiplayer server')
         }
 
-        if (path === '/') {
-            const config = await readSiteConfig(env)
+        const siteResponse = await handleSiteRoute(path, req.method, {
+            base: addressOf(req, env),
+            readConfig: () => readSiteConfig(env),
+            getImage: (keys) => getBucketObject(assetsBucket(env), keys),
+        })
 
-            const [socialCard, icon] = await Promise.all([
-                getBucketObject(assetsBucket(env), ['server/XX!.png']),
-                getBucketObject(assetsBucket(env), ['server/XX!.png']),
-            ])
-
-            return new Response(
-                renderSitePage({
-                    base: addressOf(req, env),
-                    config,
-                    hasSocialCard: Boolean(socialCard),
-                    hasIcon: Boolean(icon),
-                }),
-                {
-                    headers: {
-                        'Content-Type': 'text/html; charset=UTF-8',
-                        'Cache-Control': 'no-cache',
-                    },
-                },
-            )
-        }
+        if (siteResponse) return siteResponse
 
         if (path === '/sonolus/info' && req.method === 'GET') {
             const session = await sessionOf(req, env, url)
@@ -1579,36 +1563,6 @@ export default {
             } satisfies AuthSession)
 
             return json({ session, expiration })
-        }
-
-        if (path === '/site/social-card.png' && req.method === 'GET') {
-            const object = await getBucketObject(assetsBucket(env), [
-                'server/XX!.png',
-            ])
-
-            if (!object) return new Response(null, { status: 404 })
-
-            return new Response(object.body, {
-                headers: {
-                    'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
-                    'Cache-Control': 'public, max-age=3600',
-                },
-            })
-        }
-
-        if (path === '/site/icon.png' && req.method === 'GET') {
-            const object = await getBucketObject(assetsBucket(env), [
-                'server/XX!.png',
-            ])
-
-            if (!object) return new Response(null, { status: 404 })
-
-            return new Response(object.body, {
-                headers: {
-                    'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
-                    'Cache-Control': 'public, max-age=3600',
-                },
-            })
         }
 
         if (path === '/sonolus/server/banner' && req.method === 'GET') {
