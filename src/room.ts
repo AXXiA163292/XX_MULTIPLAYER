@@ -1168,6 +1168,7 @@ export class Room extends DurableObject<Env> {
             visibility: this.st.settings.visibility,
             type: this.st.settings.type,
             tier: this.st.settings.tier,
+            edition: this.st.edition,
             level: this.st.level,
             coverUrl: this.st.levelInfo?.coverUrl ?? null,
         }
