@@ -526,16 +526,22 @@ function resolvePerfPlayerHandle(p,fallbackHandle){
 var h=String((p&&(p.handle||p.playerHandle||p.userHandle||(p.player&&p.player.handle)||(p.user&&p.user.handle)))||fallbackHandle||'').trim();
 return h;
 }
-function api(path,options){
+function api(path,options,timeoutMs){
 options=options||{};
 var headers=new Headers(options.headers||{});
 headers.set('Accept','application/json');
 if(state.adminToken)headers.set('Authorization','Bearer '+state.adminToken);
 options.headers=headers;
+var ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+var timer=null;
+if(ctrl&&timeoutMs){
+options.signal=ctrl.signal;
+timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+}
 return fetch(path,options).then(r=>r.json().catch(()=>({})).then(data=>{
 if(!r.ok)throw new Error(data.message||('Request failed ('+r.status+')'));
 return data;
-}));
+})).finally(()=>{if(timer)clearTimeout(timer);});
 }
 function applyTheme(theme){
 if(!['light','dark','system'].includes(theme))theme='system';
@@ -785,7 +791,7 @@ list.appendChild(card);
 });
 }
 function loadPosts(){
-return api('/api/site').then(data=>{
+return api('/api/site',{},8000).then(data=>{
 state.posts=Array.isArray(data.posts)?data.posts:[];
 state.rooms=Array.isArray(data.rooms)?data.rooms:[];
 if(data.settings){
@@ -802,7 +808,18 @@ return data;
 $('postList').textContent='';
 var box=make('div','empty-state');
 box.appendChild(make('strong','','Could not load updates'));
-box.appendChild(document.createTextNode(err&&err.message?err.message:'Check /api/site response.'));
+var msg=err&&err.name==='AbortError'?'/api/site timed out (room/lobby response stalled).':(err&&err.message?err.message:'Check /api/site response.');
+box.appendChild(document.createTextNode(msg));
+var retry=make('button','button small','Retry');
+retry.type='button';
+retry.style.marginTop='10px';
+retry.addEventListener('click',()=>{
+$('postList').textContent='';
+$('postList').appendChild(make('div','empty-state',make('strong','','Loading updates')));
+loadPosts();
+});
+box.appendChild(make('br'));
+box.appendChild(retry);
 $('postList').appendChild(box);
 });
 }
@@ -1433,7 +1450,7 @@ if(!state.admin||!state.adminToken)return Promise.resolve();
 setStatus($('adminStatus'),'Loading dashboard...');
 loadRegisteredUsers();
 return Promise.all([
-api('/api/site'),
+api('/api/site',{},8000),
 api('/api/ranked?page=1'),
 api('/api/top-performance?page=1')
 ]).then(results=>{
@@ -1456,7 +1473,7 @@ setStatus($('adminStatus'),'Dashboard updated.','success');
 }).catch(err=>setStatus($('adminStatus'),err.message||'Could not load dashboard.','error'));
 }
 $('adminRefresh').addEventListener('click',loadAdminDashboard);
-$('adminRoomsRefresh').addEventListener('click',()=>api('/api/site').then(data=>renderAdminRooms(Array.isArray(data.rooms)?data.rooms:[])).catch(err=>setStatus($('adminStatus'),err.message,'error')));
+$('adminRoomsRefresh').addEventListener('click',()=>api('/api/site',{},8000).then(data=>renderAdminRooms(Array.isArray(data.rooms)?data.rooms:[])).catch(err=>setStatus($('adminStatus'),err.message,'error')));
 
 $('siteSettingsForm').addEventListener('submit',function(e){
 e.preventDefault();
@@ -1489,16 +1506,20 @@ state.playerName=localStorage.getItem('xx_player_name')||'';
 if(state.playerName==='Admin')state.playerName='';
 state.theme=localStorage.getItem('xx_theme')||'system';
 }catch(e){}
-applyTheme(state.theme);
+try{applyTheme(state.theme);}catch(e){}
+try{
 if($('playerHandle'))$('playerHandle').value=state.handle;
 if($('headerHandle'))$('headerHandle').value=state.handle;
 updateAdminPasswordVisibility('playerHandle','adminPasswordField');
 updateAdminPasswordVisibility('headerHandle','headerPasswordField');
 updateHeader();
+}catch(e){}
 
+try{
 var initialPage=(location.hash||'').replace('#','');
 if(!['home','ranked','settings'].includes(initialPage))initialPage='home';
 setPage(initialPage);
+}catch(e){}
 loadPosts();
 if(state.adminToken&&state.handle==='163292')checkAdminSession();
 else{state.admin=false;updateHeader();}
