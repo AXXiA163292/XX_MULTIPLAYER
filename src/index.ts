@@ -1656,6 +1656,10 @@ export default {
     }
         }
 
+        if (path === '/api/ranked/seasons' && req.method === 'GET') {
+    return json({ seasons: await rankingStub(env).availableSeasons() });
+        }
+
         if ((path === '/api/ranked' || path === '/api/top-performance') && req.method === 'GET') {
             const season = url.searchParams.get('season') || undefined
             if (season && !seasonById(season)) return message(400, 'Invalid season; example: 2027-WINTER.')
