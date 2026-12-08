@@ -22,7 +22,7 @@ import {
     DEFAULT_SITE_CONFIG,
     normalizeSiteConfig,
     handleSiteRoute,
-} from './site.ts'
+} from './frontend.ts'
 
 export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
