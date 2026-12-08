@@ -1,4 +1,3 @@
-
 import { DurableObject } from 'cloudflare:workers'
 import { randomId } from './crypto.ts'
 import type {
@@ -666,23 +665,27 @@ export class Lobby extends DurableObject<Env> {
     }): Promise<StoredPost> {
         await this.ensureLoaded()
 
+        const existingIndex =
+            this.st.posts.findIndex(
+                existing =>
+                    existing.item.name === input.item.name,
+            )
+
+        const existing = existingIndex >= 0
+            ? this.st.posts[existingIndex]
+            : undefined
+
         const post = normalizePost({
             category: input.category,
             item: input.item,
             description: input.description,
             uploadKey: input.uploadKey,
             thumbnailHash: input.thumbnailHash,
-            webImage: input.webImage,
-            likes: input.likes ?? [],
-            comments: input.comments ?? [],
-            pinned: input.pinned ?? false,
+            webImage: input.webImage ?? existing?.webImage,
+            likes: input.likes ?? existing?.likes ?? [],
+            comments: input.comments ?? existing?.comments ?? [],
+            pinned: input.pinned ?? existing?.pinned ?? false,
         })
-
-        const existingIndex =
-            this.st.posts.findIndex(
-                existing =>
-                    existing.item.name === post.item.name,
-            )
 
         if (existingIndex >= 0) {
             this.st.posts[existingIndex] = post
