@@ -13,7 +13,7 @@ export type SiteConfig = {
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
     title: SERVER_TITLE,
     description: SERVER_DESCRIPTION,
-    tagline: 'XX! Championship and multiplayer',
+    tagline: "AXX!A's server",
     discordUrl: 'https://discord.gg/xxsrG9G6f',
 }
 
@@ -95,7 +95,7 @@ ${favicon}
 color-scheme:light;
 --bg:#f7f8fa;--surface:#fff;--surface2:#f0f2f5;--surface3:#e7eaf0;
 --ink:#242832;--muted:#737b89;--line:#dfe3e9;
---accent:#a34e79;--accent-soft:#f5eaf0;
+--accent:#a34e79;--accent-soft:#f5eaf0;--accent-light:#c878a1;
 --pink:#a34e79;--discord:#5865f2;--sonolus:#343943;
 --success:#238b5b;--danger:#c94c58;
 --display:'Space Grotesk',sans-serif;--body:'DM Sans',sans-serif;
@@ -106,7 +106,7 @@ html[data-theme="dark"]{
 color-scheme:dark;
 --bg:#111318;--surface:#191c23;--surface2:#20242d;--surface3:#292e39;
 --ink:#f1f2f5;--muted:#9299a8;--line:#303541;
---accent:#d9a5c1;--accent-soft:#382b35;
+--accent:#d9a5c1;--accent-soft:#382b35;--accent-light:#ebd0df;
 --success:#55bd88;--danger:#e06d75
 }
 *{box-sizing:border-box}
@@ -119,24 +119,22 @@ button{color:inherit}
 .shell{width:min(1120px,calc(100% - 44px));margin:0 auto}
 .hidden{display:none!important}
 .topbar{
-position:sticky;top:0;z-index:1000;height:68px;padding:0;
+position:sticky;top:0;z-index:1000;height:68px;padding:0 24px;
 background:#a34e79;border-bottom:1px solid #a34e79;color:white;overflow:hidden
 }
 .topbar:after{
-content:"Λstra#283420";position:absolute;right:110px;top:50%;
+content:attr(data-user-watermark);position:absolute;right:24px;top:50%;
 transform:translateY(-50%);font-family:var(--display);
 font-size:clamp(25px,5vw,48px);font-weight:800;
-color:#ffffff20;white-space:nowrap;pointer-events:none
+color:#ffffff24;white-space:nowrap;pointer-events:none
 }
 .topbar-inner{
-position:relative;z-index:1;width:100%;height:100%;
-display:flex;align-items:center;justify-content:space-between;gap:18px;
-padding-left:max(24px,calc((100% - 1120px)/2));margin:0
+position:relative;z-index:1;width:100%;max-width:1120px;height:100%;
+display:flex;align-items:center;justify-content:space-between;gap:18px;margin:auto
 }
 .brand{display:flex;align-items:center;gap:10px;min-width:0;font-family:var(--display);font-size:19px;font-weight:700;white-space:nowrap}
 .brand-icon{width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:8px;background:#ffffff20}
-.header-actions{display:flex;align-items:center;gap:8px;height:100%;padding-right:max(24px,calc((100% - 1120px)/2))}
-.header-actions.is-logged{padding-right:0}
+.header-actions{display:flex;align-items:center;gap:8px}
 .header-link,.header-login{
 min-height:36px;display:inline-flex;align-items:center;justify-content:center;
 padding:0 12px;border:0;border-radius:5px;font-size:11px;font-weight:800;cursor:pointer
@@ -144,22 +142,22 @@ padding:0 12px;border:0;border-radius:5px;font-size:11px;font-weight:800;cursor:
 .header-link.discord{background:#5865f2;color:white}
 .header-link.sonolus{background:#343943;color:white}
 .header-login{background:#ffffff24;color:white}
-.header-user{
-height:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;
-padding:0 18px;border:0;border-radius:0;background:#ffffff24;color:white;
-font-size:11px;font-weight:800;cursor:pointer;margin-left:4px
-}
-.header-user:hover{background:#ffffff33}
-.header-user-name{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.header-user-handle{color:#ffffffb8;font-weight:500}
 .hero{width:100%;margin:0;overflow:hidden;border-bottom:1px solid var(--line);background:var(--surface2)}
 .hero-banner{width:100%;aspect-ratio:16/5;max-height:320px;overflow:hidden;background:var(--surface2)}
-.hero-banner img{display:block;width:100%;height:100%;object-fit:cover}
+.hero-banner img{display:block;width:100%;height:100%;object-fit:cover;object-position:10% center}
 main{min-height:65vh}
 .page{padding:27px 0 55px}
 .page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:21px}
 .page-heading h1{margin:0;font-family:var(--display);font-size:26px;font-weight:700}
 .page-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.ranked-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.season-inline-select{
+appearance:none;-webkit-appearance:none;
+padding:3px 26px 3px 10px;border:1px solid var(--line);border-radius:6px;
+background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 8px center;
+color:var(--accent);font-family:var(--display);font-size:22px;font-weight:700;cursor:pointer
+}
+.season-inline-select:disabled{opacity:.7;cursor:default}
 .panel{padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .panel+.panel{margin-top:14px}
 .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
@@ -172,7 +170,7 @@ main{min-height:65vh}
 .filter{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer}
 .filter.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .post-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
-.post-card{display:flex;flex-direction:column;min-width:0;min-height:185px;padding:18px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
+.post-card{display:flex;flex-direction:column;min-width:0;min-height:185px;padding:18px;border:1px solid var(--line);border-radius:7px;background:var(--surface);cursor:pointer}
 .post-card:hover{border-color:var(--accent);background:var(--surface2)}
 .post-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .category-label{color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
@@ -214,16 +212,13 @@ main{min-height:65vh}
 .player-name{font-weight:700}
 .player-handle{margin-left:5px;color:var(--muted);font-size:9px}
 .stat{font-variant-numeric:tabular-nums}
-.pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
-.pagination span{color:var(--muted);font-size:10px}
 .player-summary{margin-bottom:15px}
 .player-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .summary-stat{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
 .summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
 .summary-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:19px}
 .player-summary-name{margin:0 0 13px;font-family:var(--display);font-size:18px}
-.highlight-label{display:inline-block;margin-left:6px;padding:3px 6px;border-radius:4px;background:var(--accent-soft);color:var(--accent);font-size:9px;font-weight:800}
-.performance-scroll{max-height:505px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
+.performance-scroll{border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .performance-table{table-layout:fixed}
 .performance-table th:nth-child(1),.performance-table td:nth-child(1){width:48px}
 .performance-table th:nth-child(2),.performance-table td:nth-child(2){width:75px}
@@ -251,8 +246,8 @@ main{min-height:65vh}
 .performance-grade{font-family:var(--display);font-size:20px;font-weight:800;line-height:1;flex-shrink:0}
 .grade-fail{color:#283b7a}
 html[data-theme="dark"] .grade-fail{color:#5a78d6}
-.grade-clear{color:#e894be}
-.grade-fc{color:#35d4b6}
+.grade-clear{color:#f2a6cc}
+.grade-fc{color:#f598c8}
 .grade-ap{
 background:linear-gradient(135deg,#ff80c8 0%,#9d8cff 50%,#5ce6ff 100%);
 -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#9d8cff
@@ -263,11 +258,16 @@ background:linear-gradient(135deg,#ff80c8 0%,#9d8cff 50%,#5ce6ff 100%);
 .judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
 .judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase}
 .judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px}
-.judg-perfect{color:#f584d8}
+.judg-perfect{
+background:linear-gradient(135deg,#8cd4ff 0%,#a8f0dc 100%);
+-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#8cd4ff
+}
 .judg-great{color:#f499d0}
 .judg-good{color:#56b2f5}
 .judg-miss{color:#8f96a3}
-.judg-combo{color:var(--accent)}
+.judgment-stat.is-combo{border-color:var(--accent);background:var(--accent-soft)}
+.judgment-stat.is-combo span{color:var(--accent-light)}
+.judgment-stat.is-combo strong{color:var(--accent-light)}
 .performance-extra{display:flex;flex-wrap:wrap;gap:7px 15px;margin-top:11px;color:var(--muted);font-size:10px}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .field{min-width:0}
@@ -309,7 +309,12 @@ background:linear-gradient(135deg,#ff80c8 0%,#9d8cff 50%,#5ce6ff 100%);
 .dialog-title{margin:0 0 9px;font-family:var(--display);font-size:23px}
 .dialog-meta{display:flex;flex-wrap:wrap;gap:8px 13px;margin-bottom:17px;color:var(--muted);font-size:10px}
 .dialog-description{margin:0;color:var(--ink);font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
-.dialog-image{display:none;width:100%;max-height:400px;margin:0 0 16px;border-radius:6px;object-fit:contain;background:var(--surface2)}
+.dialog-image{display:none;width:100%;max-height:400px;margin:0 0 16px;border-radius:6px;object-fit:contain;background:var(--surface2);cursor:zoom-in}
+.image-lightbox{width:min(96vw,1200px);max-height:94vh;padding:0;overflow:hidden;border:0;border-radius:10px;background:#0d0f14;color:white;box-shadow:0 25px 90px #000a}
+.image-lightbox::backdrop{background:#090b10e6;backdrop-filter:blur(4px)}
+.image-lightbox-wrap{position:relative;display:flex;align-items:center;justify-content:center;max-height:94vh;overflow:auto;padding:14px}
+.image-lightbox img{display:block;max-width:100%;max-height:calc(94vh - 28px);object-fit:contain;border-radius:6px}
+.image-lightbox-close{position:fixed;top:16px;right:16px;z-index:10;width:36px;height:36px;border:0;border-radius:50%;background:#ffffff28;color:white;font-size:22px;cursor:pointer}
 .bottom-nav{
 position:fixed;right:0;bottom:0;left:0;z-index:1100;display:grid;
 grid-template-columns:repeat(3,1fr);gap:5px;
@@ -326,16 +331,12 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:540px){
-.shell{width:calc(100% - 22px)}.topbar{height:61px;padding:0}
-.topbar-inner{padding-left:11px}
-.header-actions{gap:5px;padding-right:11px}
-.header-actions.is-logged{padding-right:0}
+.shell{width:calc(100% - 22px)}.topbar{height:61px;padding:0 11px}
 .brand{gap:7px;font-size:17px}.brand-icon{width:32px;height:32px;flex-basis:32px}
-.header-link,.header-login{min-height:32px;padding:0 8px;font-size:10px}
-.header-user{padding:0 11px;font-size:10px;gap:5px}
-.topbar:after{right:80px;font-size:28px}
+.header-actions{gap:5px}.header-link,.header-login{min-height:32px;padding:0 8px;font-size:10px}
+.topbar:after{right:11px;font-size:28px}
 .hero-banner{aspect-ratio:16/7}
-.page{padding-top:21px}.page-heading h1{font-size:23px}.panel{padding:14px}
+.page{padding-top:21px}.page-heading h1{font-size:23px}.season-inline-select{font-size:19px}.panel{padding:14px}
 .settings-grid,.admin-post-form{grid-template-columns:1fr}
 .field.full,.admin-post-form .field.full{grid-column:auto}
 .admin-room-list{grid-template-columns:1fr}.dialog-content{padding:17px}
@@ -350,14 +351,13 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </style>
 </head>
 <body>
-<header class="topbar">
+<header class="topbar" id="topbar" data-user-watermark="Λstra#283420">
 <div class="topbar-inner">
 <a class="brand" href="/" aria-label="XX! home"><img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'"><span>XX!</span></a>
 <div class="header-actions" id="headerActions">
 <button class="header-login" id="headerLogin" type="button">Log in</button>
 <a class="header-link discord" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord</a>
 <a class="header-link sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus</a>
-<button class="header-user hidden" id="headerUser" type="button"><span class="header-user-name" id="headerUserName"></span><span class="header-user-handle" id="headerUserHandle"></span></button>
 </div>
 </div>
 </header>
@@ -377,19 +377,17 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <section class="join-section"><div><h2>XX! Community</h2><p>Join the community and play through Sonolus.</p></div><div class="join-actions"><a class="button discord" id="discordButton" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a><a class="button sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a></div></section>
 </section>
 <section class="page hidden" id="rankedPage">
-<div class="page-heading"><div><h1>Ranked Match</h1><p>Season rankings and ranked performances.</p></div></div>
+<div class="page-heading"><div><div class="ranked-title-row"><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select><h1>Ranked match</h1></div><p>Season rankings and ranked performances.</p></div></div>
 <section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 <div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
 <section class="panel">
 <div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div>
-<div class="rank-controls"><select id="rankSeason" aria-label="Ranked season"><option value="">Loading seasons...</option></select></div>
-<div id="rankContent" style="margin-top:16px"><div class="empty-state"><strong>Loading ranking</strong></div></div>
-<div class="pagination hidden" id="rankPagination"><button class="button small" id="rankPrevious" type="button">Previous</button><span id="rankPageLabel">Page 1</span><button class="button small" id="rankNext" type="button">Next</button></div>
+<div id="rankContent"><div class="empty-state"><strong>Loading ranking</strong></div></div>
 </section>
 </section>
 <section class="page hidden" id="settingsPage">
 <div class="page-heading"><div><h1>Settings</h1><p>Account and display preferences.</p></div></div>
-<section class="panel"><div class="panel-heading"><div><h2>Appearance</h2><p>Choose the website theme.</p></div></div><div class="field"><label for="themeSelect">Theme</label><select id="themeSelect" class="theme-select"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>Appearance</h2><p>Choose the website theme.</p></div></div><div class="field"><label for="themeSelect">Theme</label><select id="themeSelect" class="theme-select"><option value="light">Light</option><option value="dark">Dark</option><option value="system" selected>System</option></select></div></section>
 <section class="panel">
 <div class="panel-heading"><div><h2>Player login</h2><p>Enter your Sonolus handle to load your ranked profile.</p></div></div>
 <form id="playerLoginForm"><div class="settings-grid"><div class="field"><label for="playerHandle">Sonolus handle</label><input id="playerHandle" type="text" inputmode="numeric" autocomplete="username" maxlength="24" placeholder="Player handle" required></div><div class="field hidden" id="adminPasswordField"><label for="adminPassword">Administrator password</label><input id="adminPassword" type="password" autocomplete="current-password"></div></div>
@@ -424,7 +422,8 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <button class="bottom-tab" type="button" data-page="settings"><span class="tab-icon">⚙</span><span>Settings</span></button>
 </nav>
 <dialog class="dialog" id="loginDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category">Player login</span><button class="dialog-close" id="loginDialogClose" type="button">×</button></div><div class="dialog-content"><form id="headerLoginForm"><div class="field"><label for="headerHandle">Sonolus handle</label><input id="headerHandle" type="text" inputmode="numeric" maxlength="24" required></div><div class="field hidden" id="headerPasswordField" style="margin-top:13px"><label for="headerPassword">Administrator password</label><input id="headerPassword" type="password" autocomplete="current-password"></div><div class="form-actions"><button class="button primary" id="headerLoginSubmit" type="submit">Log in</button><span class="status" id="headerLoginStatus" role="status"></span></div></form></div></div></dialog>
-<dialog class="dialog" id="postDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category" id="dialogCategory"></span><button class="dialog-close" id="dialogClose" type="button">×</button></div><div class="dialog-content"><img class="dialog-image" id="dialogImage" alt=""><h2 class="dialog-title" id="dialogTitle"></h2><div class="dialog-meta" id="dialogMeta"></div><p class="dialog-description" id="dialogDescription"></p></div></div></dialog>
+<dialog class="dialog" id="postDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category" id="dialogCategory"></span><button class="dialog-close" id="dialogClose" type="button">×</button></div><div class="dialog-content"><img class="dialog-image" id="dialogImage" alt="" title="Click to view full image"><h2 class="dialog-title" id="dialogTitle"></h2><div class="dialog-meta" id="dialogMeta"></div><p class="dialog-description" id="dialogDescription"></p></div></div></dialog>
+<dialog class="image-lightbox" id="imageLightbox"><button class="image-lightbox-close" id="imageLightboxClose" type="button" aria-label="Close image">×</button><div class="image-lightbox-wrap"><img id="imageLightboxImg" alt=""></div></dialog>
 <dialog class="dialog" id="postEditorDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category" id="postEditorHeading">Create post</span><button class="dialog-close" id="postEditorClose" type="button">×</button></div><div class="dialog-content"><form id="postEditorForm"><input id="postEditorId" type="hidden"><div class="admin-post-form">
 <div class="field"><label for="postEditorCategory">Category</label><select id="postEditorCategory" required><option value="announcements">Announcement</option><option value="posts">Post</option><option value="results">Results</option></select></div>
 <div class="field"><label for="postEditorTitle">Title</label><input id="postEditorTitle" maxlength="100" required></div>
@@ -437,8 +436,8 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 var $=id=>document.getElementById(id);
 var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
-rankPage:1,rankPageCount:1,rankData:null,handle:'',playerName:'',
-playerData:null,adminToken:'',admin:false,theme:'light',
+rankData:null,handle:'',playerName:'',
+playerData:null,adminToken:'',admin:false,theme:'system',
 registeredUsers:[],
 editingRegisteredHandle:'',seasons:[],expandedPerformance:''
 };
@@ -489,7 +488,7 @@ return data;
 }));
 }
 function applyTheme(theme){
-if(!['light','dark','system'].includes(theme))theme='light';
+if(!['light','dark','system'].includes(theme))theme='system';
 state.theme=theme;
 var actual=theme;
 if(theme==='system')actual=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
@@ -522,10 +521,7 @@ window.scrollTo({top:0,behavior:'smooth'});
 function updateHeader(){
 var logged=!!state.handle;
 $('headerLogin').classList.toggle('hidden',logged);
-$('headerUser').classList.toggle('hidden',!logged);
-$('headerActions').classList.toggle('is-logged',logged);
-$('headerUserName').textContent=state.playerName||'Player';
-$('headerUserHandle').textContent='#'+state.handle;
+$('topbar').setAttribute('data-user-watermark',logged?(state.playerName||'Player')+'#'+state.handle:'Λstra#283420');
 $('playerLogout').classList.toggle('hidden',!logged);
 $('adminPanel').classList.toggle('hidden',!state.admin);
 $('createPostOpen').classList.toggle('hidden',!state.admin);
@@ -547,7 +543,6 @@ setStatus($('headerLoginStatus'),'');
 $('loginDialog').showModal();
 }
 $('headerLogin').addEventListener('click',openLoginDialog);
-$('headerUser').addEventListener('click',()=>setPage('settings'));
 $('loginDialogClose').addEventListener('click',()=>$('loginDialog').close());
 $('headerHandle').addEventListener('input',()=>updateAdminPasswordVisibility('headerHandle','headerPasswordField'));
 $('playerHandle').addEventListener('input',()=>updateAdminPasswordVisibility('playerHandle','adminPasswordField'));
@@ -666,6 +661,16 @@ return false;
 });
 }
 
+function openImageLightbox(src){
+if(!src)return;
+$('imageLightboxImg').src=src;
+$('imageLightbox').showModal();
+}
+$('imageLightboxClose').addEventListener('click',()=>$('imageLightbox').close());
+$('imageLightbox').addEventListener('click',e=>{
+if(e.target===$('imageLightbox')||e.target.classList.contains('image-lightbox-wrap'))$('imageLightbox').close();
+});
+
 function renderPosts(){
 var list=$('postList');
 var visible=state.posts.filter(p=>state.filter==='all'||p.category===state.filter);
@@ -695,24 +700,23 @@ var footer=make('div','post-footer');
 footer.appendChild(make('span','post-author',post.author||'XX!'));
 var open=make('button','post-open','Read more');
 open.type='button';
-open.addEventListener('click',()=>openPost(post));
+open.addEventListener('click',e=>{e.stopPropagation();openPost(post);});
 footer.appendChild(open);
 card.appendChild(footer);
 if(state.admin){
 var actions=make('div','post-actions');
 var edit=make('button','button small','Edit');
 edit.type='button';
-edit.addEventListener('click',()=>openPostEditor(post));
+edit.addEventListener('click',e=>{e.stopPropagation();openPostEditor(post);});
 var del=make('button','button danger small','Delete');
 del.type='button';
-del.addEventListener('click',()=>deletePost(post));
+del.addEventListener('click',e=>{e.stopPropagation();deletePost(post);});
 actions.append(edit,del);
 card.appendChild(actions);
-}else{
+}
 card.addEventListener('click',e=>{
 if(!e.target.closest('button'))openPost(post);
 });
-}
 list.appendChild(card);
 });
 }
@@ -760,6 +764,9 @@ img.style.display='none';
 }
 $('postDialog').showModal();
 }
+$('dialogImage').addEventListener('click',function(){
+if(this.src)openImageLightbox(this.src);
+});
 $('dialogClose').addEventListener('click',()=>$('postDialog').close());
 $('postDialog').addEventListener('click',e=>{if(e.target===$('postDialog'))$('postDialog').close();});
 
@@ -885,13 +892,22 @@ return '';
 }
 function formatLevelDisplay(p){
 var diff=String(p.difficulty||'').toUpperCase().trim();
-var rawLevel=p.level!==undefined&&p.level!==null?p.level:p.rating;
+var rawLevel=p.level!==undefined&&p.level!==null&&String(p.level).trim()!==''?p.level:p.rating;
 var lvlNum=Number(rawLevel);
 var lvlStr=Number.isFinite(lvlNum)?String(Math.floor(lvlNum)):String(rawLevel||'').trim();
 if(diff&&lvlStr)return diff+' Lvl.'+lvlStr;
 if(diff)return diff;
 if(lvlStr)return 'Lvl.'+lvlStr;
 return 'Unknown';
+}
+function resolveDivision(p){
+var raw=p.division||p.tier||p.roomDivision||p.league||p.rankDivision;
+if(raw!==undefined&&raw!==null&&String(raw).trim()!==''){
+var s=String(raw).trim();
+return /division/i.test(s)?s:s.toUpperCase()+' Division';
+}
+var diff=String(p.difficulty||'').toUpperCase().trim();
+return diff?diff+' Division':'';
 }
 function addPerformanceDetails(body,p){
 var tr=make('tr','performance-detail-row');
@@ -914,10 +930,10 @@ header.appendChild(make('div','performance-grade '+gradeClass(p.grade),String(p.
 }
 main.appendChild(header);
 main.appendChild(make('div','performance-detail-level '+difficultyClass(p.difficulty),formatLevelDisplay(p)));
-var divLabel=String(p.difficulty||'').toUpperCase().trim();
+var divLabel=resolveDivision(p);
 var dtLabel=longDateTimeText(p.playedAt);
 var metaParts=[];
-if(divLabel)metaParts.push(divLabel+' Division');
+if(divLabel)metaParts.push(divLabel);
 if(dtLabel)metaParts.push(dtLabel);
 if(metaParts.length){
 main.appendChild(make('div','performance-detail-meta',metaParts.join(' • ')));
@@ -927,13 +943,13 @@ td.appendChild(wrap);
 
 var stats=make('div','performance-judgments');
 [
-['Perfect',p.perfect,'judg-perfect'],
-['Great',p.great,'judg-great'],
-['Good',p.good,'judg-good'],
-['Miss',p.miss,'judg-miss'],
-['Combo',p.combo,'judg-combo']
+['Perfect',p.perfect,'judg-perfect',false],
+['Great',p.great,'judg-great',false],
+['Good',p.good,'judg-good',false],
+['Miss',p.miss,'judg-miss',false],
+['Combo',p.combo,'',true]
 ].forEach(item=>{
-var box=make('div','judgment-stat');
+var box=make('div','judgment-stat'+(item[3]?' is-combo':''));
 var val=make('strong',item[2],item[1]===null||item[1]===undefined?'—':item[1]);
 box.append(make('span','',item[0]),val);
 stats.appendChild(box);
@@ -1059,7 +1075,7 @@ var select=$('rankSeason');
 var previous=select.value;
 select.textContent='';
 if(!state.seasons.length){
-select.appendChild(make('option','','No ranked seasons with data'));
+select.appendChild(make('option','','Season'));
 select.disabled=true;
 return [];
 }
@@ -1074,7 +1090,7 @@ select.value=selected;
 return state.seasons;
 }).catch(err=>{
 $('rankSeason').textContent='';
-$('rankSeason').appendChild(make('option','','Could not load seasons'));
+$('rankSeason').appendChild(make('option','','Season'));
 $('rankSeason').disabled=true;
 $('rankContent').textContent='';
 $('rankContent').appendChild(make('div','empty-state',err.message||'Could not load ranked seasons.'));
@@ -1082,17 +1098,37 @@ return [];
 });
 }
 $('rankSeason').addEventListener('change',()=>{
-state.rankPage=1;
 state.expandedPerformance='';
 loadRanking();
 if(state.handle)loadPlayerProfile();
 });
-function rankQuery(){
-var p=new URLSearchParams();
+function fetchAllPages(endpoint,listKey){
 var season=$('rankSeason').value;
+var buildUrl=page=>{
+var p=new URLSearchParams();
 if(season)p.set('season',season);
-p.set('page',String(state.rankPage));
-return p.toString();
+p.set('page',String(page));
+return endpoint+'?'+p.toString();
+};
+return api(buildUrl(1)).then(first=>{
+var items=Array.isArray(first[listKey])?first[listKey].slice():[];
+var pageCount=Math.max(1,Number(first.pageCount)||1);
+if(pageCount<=1){
+var out=Object.assign({},first);
+out[listKey]=items;
+return out;
+}
+var rest=[];
+for(var page=2;page<=pageCount;page++)rest.push(api(buildUrl(page)));
+return Promise.all(rest).then(pages=>{
+pages.forEach(pg=>{
+if(Array.isArray(pg[listKey]))items.push.apply(items,pg[listKey]);
+});
+var out=Object.assign({},first);
+out[listKey]=items;
+return out;
+});
+});
 }
 function renderLeaderboard(data){
 var players=Array.isArray(data.players)?data.players:[];
@@ -1107,7 +1143,6 @@ if(state.handle&&String(p.handle)===state.handle)tr.classList.add('is-me');
 tr.appendChild(make('td','rank-number','#'+p.rank));
 var n=make('td');
 n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));
-if(state.handle&&String(p.handle)===state.handle)n.appendChild(make('span','highlight-label','YOU'));
 tr.append(n,make('td','stat',intText(p.index)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));
 return tr;
 });
@@ -1125,25 +1160,21 @@ $('rankContent').textContent='';
 $('rankContent').appendChild(buildPerformanceTable(perfs));
 }
 function loadRanking(){
-var endpoint=state.rankTab==='leaderboard'?'/api/ranked':'/api/top-performance';
+var isLeaderboard=state.rankTab==='leaderboard';
+var endpoint=isLeaderboard?'/api/ranked':'/api/top-performance';
+var listKey=isLeaderboard?'players':'performances';
 $('rankContent').textContent='';
 $('rankContent').appendChild(make('div','empty-state','Loading ranked data...'));
-$('rankPagination').classList.add('hidden');
 var season=$('rankSeason').value;
 if(!season){
 $('rankContent').textContent='';
 $('rankContent').appendChild(make('div','empty-state','No ranked seasons with data.'));
 return Promise.resolve();
 }
-return api(endpoint+'?'+rankQuery()).then(data=>{
+return fetchAllPages(endpoint,listKey).then(data=>{
 state.rankData=data;
-state.rankPageCount=Number(data.pageCount)||1;
-if(state.rankTab==='leaderboard')renderLeaderboard(data);
+if(isLeaderboard)renderLeaderboard(data);
 else renderTopPerformances(data);
-$('rankPageLabel').textContent='Page '+(data.page||state.rankPage)+' of '+state.rankPageCount;
-$('rankPrevious').disabled=state.rankPage<=1;
-$('rankNext').disabled=state.rankPage>=state.rankPageCount;
-$('rankPagination').classList.toggle('hidden',state.rankPageCount<=1);
 }).catch(err=>{
 $('rankContent').textContent='';
 var box=make('div','empty-state');
@@ -1158,7 +1189,6 @@ state.expandedPerformance='';
 document.querySelectorAll('[data-rank-tab]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-rank-tab')===tab));
 $('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':'Top performances';
 $('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':'Top ranked performances for the selected season.';
-state.rankPage=1;
 loadRanking();
 }
 $('rankTabs').addEventListener('click',e=>{
@@ -1166,12 +1196,6 @@ var b=e.target.closest('[data-rank-tab]');
 if(b)setRankTab(b.getAttribute('data-rank-tab'));
 });
 $('rankRefresh').addEventListener('click',loadRanking);
-$('rankPrevious').addEventListener('click',()=>{
-if(state.rankPage>1){state.rankPage--;loadRanking();}
-});
-$('rankNext').addEventListener('click',()=>{
-if(state.rankPage<state.rankPageCount){state.rankPage++;loadRanking();}
-});
 
 function renderRegisteredUsers(users){
 state.registeredUsers=Array.isArray(users)?users:[];
@@ -1356,7 +1380,7 @@ try{
 state.adminToken=localStorage.getItem('xx_admin_token')||'';
 state.handle=localStorage.getItem('xx_player_handle')||'';
 state.playerName=localStorage.getItem('xx_player_name')||'';
-state.theme=localStorage.getItem('xx_theme')||'light';
+state.theme=localStorage.getItem('xx_theme')||'system';
 }catch(e){}
 applyTheme(state.theme);
 $('playerHandle').value=state.handle;
