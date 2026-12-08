@@ -1,4 +1,3 @@
-
 import {
     SERVER_DESCRIPTION,
     SERVER_TITLE,
@@ -97,7 +96,9 @@ export function renderSitePage(args: {
 <meta property="og:url" content="${escapeHtml(base)}/">
 <meta property="og:image" content="${escapeHtml(imageUrl)}">
 <meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image:alt" content="XX! Championship server icon">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${escapeHtml(imageUrl)}">
 ${favicon}
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -769,7 +770,7 @@ button,a{-webkit-tap-highlight-color:transparent}
 <header class="topbar">
     <div class="topbar-inner">
         <a class="brand" href="/" aria-label="XX! Championship home">
-            <img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'">
+            <img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="XX! server icon" onerror="this.style.display='none'">
             <span>XX! Championship</span>
         </a>
 
