@@ -152,10 +152,9 @@ main{min-height:65vh}
 .page-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
 .ranked-header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 .season-inline-select{
-appearance:none;-webkit-appearance:none;
-padding:0 22px 0 6px;border:0;border-radius:4px;
-background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 4px center;
-color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor:pointer;margin-left:auto;flex-shrink:0
+padding:4px 8px;border:1px solid var(--line);border-radius:5px;
+background:var(--surface);color:var(--muted);
+font-family:var(--body);font-size:12px;font-weight:600;cursor:pointer;margin-left:auto;flex-shrink:0
 }
 .season-inline-select:disabled{opacity:.7;cursor:default}
 .panel{padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -199,8 +198,6 @@ color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor
 .rank-tabs{display:flex;gap:5px;margin-bottom:16px;padding:4px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
 .rank-tab{flex:1;min-height:35px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer}
 .rank-tab.active{background:var(--surface3);color:var(--ink)}
-.rank-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.rank-controls input,.rank-controls select{min-height:35px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:11px}
 .table-wrap{width:100%;max-height:432px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
 .data-table{width:100%;border-collapse:collapse;white-space:nowrap}
 .data-table th{position:sticky;top:0;z-index:2;height:36px;padding:0 11px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
@@ -208,8 +205,6 @@ color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor
 .data-table tbody tr:last-child td{border-bottom:0}
 .data-table tbody tr:hover{background:var(--surface2)}
 .data-table tr.is-me{background:var(--accent-soft)}
-.data-table tbody:hover tr.is-me:not(:hover){background:transparent}
-.data-table tbody tr.is-me:hover{background:var(--surface2)}
 .rank-number{color:var(--muted);font-family:var(--display);font-weight:700}
 .cell-scroll{display:block;max-width:190px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
 .cell-scroll::-webkit-scrollbar{display:none}
@@ -434,7 +429,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </main>
 <nav class="bottom-nav" aria-label="Main navigation">
 <button class="bottom-tab active" type="button" data-page="home"><span class="tab-icon">⌂</span><span>Home</span></button>
-<button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span><span>Ranked</span></button>
+<button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon">★</span><span>Ranked</span></button>
 <button class="bottom-tab" type="button" data-page="settings"><span class="tab-icon">⚙</span><span>Settings</span></button>
 </nav>
 <dialog class="dialog" id="loginDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category">Player login</span><button class="dialog-close" id="loginDialogClose" type="button">×</button></div><div class="dialog-content"><form id="headerLoginForm"><div class="field"><label for="headerHandle">Sonolus handle</label><input id="headerHandle" type="text" inputmode="numeric" maxlength="24" required></div><div class="field hidden" id="headerPasswordField" style="margin-top:13px"><label for="headerPassword">Administrator password</label><input id="headerPassword" type="password" autocomplete="current-password"></div><div class="form-actions"><button class="button primary" id="headerLoginSubmit" type="submit">Log in</button><span class="status" id="headerLoginStatus" role="status"></span></div></form></div></div></dialog>
@@ -505,24 +500,11 @@ if(typeof candidate.href==='string')return candidate.href.trim();
 return '';
 }
 function resolveJacketUrl(p){
-if(!p||typeof p!=='object')return UNKNOWN_JACKET;
+if(!p||typeof p!=='object')return '';
 var candidates=[
-p.jacketUrl,
-p.coverUrl,
-p.jacket,
-p.cover,
-p.artworkUrl,
-p.thumbnailUrl,
-p.iconUrl,
-p.image,
-p.level&&p.level.cover,
-p.level&&p.level.jacket,
-p.level&&p.level.coverUrl,
-p.level&&p.level.jacketUrl,
-p.song&&p.song.cover,
-p.song&&p.song.jacket,
-p.song&&p.song.coverUrl,
-p.song&&p.song.jacketUrl
+p.jacketUrl,p.coverUrl,p.jacket,p.cover,p.artworkUrl,p.thumbnailUrl,p.iconUrl,p.image,
+p.level&&p.level.cover,p.level&&p.level.jacket,p.level&&p.level.coverUrl,p.level&&p.level.jacketUrl,
+p.song&&p.song.cover,p.song&&p.song.jacket,p.song&&p.song.coverUrl,p.song&&p.song.jacketUrl
 ];
 for(var i=0;i<candidates.length;i++){
 var val=extractUrl(candidates[i]);
@@ -530,7 +512,7 @@ if(!val)continue;
 if(/^https?:\/\//i.test(val)||val.startsWith('/'))return val;
 return SITE_BASE+'/'+val.replace(/^\/+/,'');
 }
-return UNKNOWN_JACKET;
+return '';
 }
 function resolvePerfPlayerName(p,fallbackHandle){
 var h=String((p&&(p.handle||p.playerHandle||p.userHandle))||fallbackHandle||'').trim();
@@ -561,25 +543,25 @@ state.theme=theme;
 var actual=theme;
 if(theme==='system')actual=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
 document.documentElement.setAttribute('data-theme',actual);
-$('themeSelect').value=theme;
+if($('themeSelect'))$('themeSelect').value=theme;
 try{localStorage.setItem('xx_theme',theme);}catch(e){}
 }
-$('themeSelect').addEventListener('change',function(){applyTheme(this.value);});
+if($('themeSelect'))$('themeSelect').addEventListener('change',function(){applyTheme(this.value);});
 if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(state.theme==='system')applyTheme('system');});
 
 function setPage(page){
 if(!['home','ranked','settings'].includes(page))page='home';
 state.page=page;
-$('homePage').classList.toggle('hidden',page!=='home');
-$('rankedPage').classList.toggle('hidden',page!=='ranked');
-$('settingsPage').classList.toggle('hidden',page!=='settings');
+if($('homePage'))$('homePage').classList.toggle('hidden',page!=='home');
+if($('rankedPage'))$('rankedPage').classList.toggle('hidden',page!=='ranked');
+if($('settingsPage'))$('settingsPage').classList.toggle('hidden',page!=='settings');
 document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===page));
 if(page==='ranked'){
 loadSeasons().then(()=>loadRanking());
 if(state.handle)loadPlayerProfile();
 }
 if(page==='settings'&&state.admin)loadAdminDashboard();
-history.replaceState(null,'','#'+page);
+try{history.replaceState(null,'','#'+page);}catch(e){}
 }
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{
 setPage(b.getAttribute('data-page'));
@@ -593,13 +575,13 @@ return base.repeat(12);
 }
 function updateHeader(){
 var logged=!!state.handle;
-$('headerLogin').classList.toggle('hidden',logged);
+if($('headerLogin'))$('headerLogin').classList.toggle('hidden',logged);
 var effectiveName=(state.playerName&&state.playerName!=='Admin')?state.playerName:(state.playerNames[state.handle]||'Player');
 var tag=logged?effectiveName+'#'+state.handle:'';
-$('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
-$('playerLogout').classList.toggle('hidden',!logged);
-$('adminPanel').classList.toggle('hidden',!state.admin);
-$('createPostOpen').classList.toggle('hidden',!state.admin);
+if($('topbar'))$('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
+if($('playerLogout'))$('playerLogout').classList.toggle('hidden',!logged);
+if($('adminPanel'))$('adminPanel').classList.toggle('hidden',!state.admin);
+if($('createPostOpen'))$('createPostOpen').classList.toggle('hidden',!state.admin);
 }
 function updateAdminPasswordVisibility(inputId,fieldId){
 var input=$(inputId);
@@ -816,9 +798,12 @@ if($('siteDiscord'))$('siteDiscord').value=data.settings.discordUrl||'';
 }
 renderPosts();
 return data;
-}).catch(()=>{
+}).catch(err=>{
 $('postList').textContent='';
-$('postList').appendChild(make('div','empty-state','Could not load updates.'));
+var box=make('div','empty-state');
+box.appendChild(make('strong','','Could not load updates'));
+box.appendChild(document.createTextNode(err&&err.message?err.message:'Check /api/site response.'));
+$('postList').appendChild(box);
 });
 }
 $('postFilters').addEventListener('click',e=>{
@@ -974,11 +959,12 @@ return '';
 }
 function attachJacket(img,p){
 var src=resolveJacketUrl(p);
+if(!src){img.remove();return;}
 img.src=src;
 img.alt='';
 img.loading='lazy';
 img.onerror=function(){
-if(src!==UNKNOWN_JACKET&&this.src!==UNKNOWN_JACKET)this.src=UNKNOWN_JACKET;
+if(UNKNOWN_JACKET&&this.src!==UNKNOWN_JACKET)this.src=UNKNOWN_JACKET;
 else this.remove();
 };
 }
@@ -989,7 +975,7 @@ td.colSpan=colSpan||3;
 var wrap=make('div','performance-detail');
 var img=make('img','performance-detail-jacket');
 attachJacket(img,p);
-wrap.appendChild(img);
+if(img.isConnected)wrap.appendChild(img);
 var main=make('div','performance-detail-main');
 var header=make('div','performance-detail-header');
 header.appendChild(make('h4','performance-detail-title',p.title||'Unknown song'));
@@ -1055,7 +1041,7 @@ var song=make('td');
 var songWrap=make('div','performance-song');
 var img=make('img','performance-jacket');
 attachJacket(img,p);
-songWrap.appendChild(img);
+if(img.isConnected)songWrap.appendChild(img);
 var titleScroll=make('div','performance-song-title-scroll');
 titleScroll.appendChild(make('span','performance-song-title',p.title||'Unknown song'));
 songWrap.appendChild(titleScroll);
@@ -1504,13 +1490,13 @@ if(state.playerName==='Admin')state.playerName='';
 state.theme=localStorage.getItem('xx_theme')||'system';
 }catch(e){}
 applyTheme(state.theme);
-$('playerHandle').value=state.handle;
-$('headerHandle').value=state.handle;
+if($('playerHandle'))$('playerHandle').value=state.handle;
+if($('headerHandle'))$('headerHandle').value=state.handle;
 updateAdminPasswordVisibility('playerHandle','adminPasswordField');
 updateAdminPasswordVisibility('headerHandle','headerPasswordField');
 updateHeader();
 
-var initialPage=location.hash.replace('#','');
+var initialPage=(location.hash||'').replace('#','');
 if(!['home','ranked','settings'].includes(initialPage))initialPage='home';
 setPage(initialPage);
 loadPosts();
