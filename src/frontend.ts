@@ -73,7 +73,9 @@ export function renderSitePage(args: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XX! Championship</title>
+<title>XX!</title>
+<meta name="application-name" content="XX!">
+<meta name="apple-mobile-web-app-title" content="XX!">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#a34e79">
 <meta property="og:type" content="website">
@@ -203,7 +205,7 @@ color:var(--ink);font-family:var(--body);font-size:12px;font-weight:600;cursor:p
 .rank-tab{flex:1;min-height:35px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer}
 .rank-tab.active{background:var(--surface3);color:var(--ink)}
 .rank-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.rank-controls input,.rank-controls select{min-height:35px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:11px}
+.rank-controls input,.rank-controls select{min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:10px;font-weight:700;cursor:pointer}
 .table-wrap{width:100%;max-height:432px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
 .data-table{width:100%;border-collapse:collapse;white-space:nowrap}
 .data-table th{position:sticky;top:0;z-index:2;height:36px;padding:0 11px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
@@ -399,7 +401,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <div class="page-heading"><div class="ranked-header-row"><div><h1>Ranked Match</h1><p>Season rankings and ranked performances.</p></div><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select></div></div>
 <div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
 <section class="panel">
-<div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div>
+<div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><div class="rank-controls"><select id="rankSort" class="hidden" aria-label="Sort performances"><option value="pp">Sort: PP</option><option value="date">Sort: Date</option></select><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div></div>
 <div id="rankContent"><div class="empty-state"><strong>Loading ranking</strong></div></div>
 </section>
 <section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
@@ -455,11 +457,12 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 var $=function(id){var n=document.getElementById(id);if(n)return n;n=document.createElement('div');n.showModal=n.close=function(){};return n;};
 var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
+var PLACEHOLDER_JACKET="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23888' fill-opacity='.25'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='%23888'%3E%3F%3C/text%3E%3C/svg%3E";
 var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
 rankData:null,handle:'',playerName:'',
 playerData:null,adminToken:'',admin:false,theme:'system',
-registeredUsers:[],playerNames:{},
+registeredUsers:[],playerNames:{},perfSort:'pp',
 editingRegisteredHandle:'',seasons:[],expandedPerformance:''
 };
 var LABELS={announcements:'Announcement',posts:'Post',results:'Results'};
@@ -513,7 +516,9 @@ if(!src)continue;
 for(var k=0;k<JACKET_KEYS.length;k++){
 var val=pickUrl(src[JACKET_KEYS[k]]);
 if(!val)continue;
-if(/^(https?|data|blob):/i.test(val)||val.indexOf('//')===0||val.charAt(0)==='/')return val;
+if(/^http:/i.test(val))return 'https:'+val.slice(5);
+if(/^(https|data|blob):/i.test(val)||val.indexOf('//')===0)return val;
+if(val.charAt(0)==='/')return SITE_BASE+val;
 return SITE_BASE+'/'+val.replace(/^[/]+/,'');
 }
 }
@@ -991,14 +996,23 @@ if(g==='FAIL'||g==='FAILED'||g==='D'||g==='F')return 'grade-fail';
 return '';
 }
 function attachJacket(img,p){
-var url=resolveJacketUrl(p);
-if(!url)return false;
-var fellBack=false;
+var url=resolveJacketUrl(p)||UNKNOWN_JACKET;
+var step=url===UNKNOWN_JACKET?1:0;
 img.alt='';
 img.loading='lazy';
+img.referrerPolicy='no-referrer';
 img.onerror=function(){
-if(!fellBack){fellBack=true;img.src=UNKNOWN_JACKET;}
-else{img.onerror=null;img.remove();}
+if(step===0){
+step=1;
+console.warn('Jacket failed to load:',url);
+img.src=UNKNOWN_JACKET;
+}else if(step===1){
+step=2;
+img.src=PLACEHOLDER_JACKET;
+}else{
+img.onerror=null;
+img.remove();
+}
 };
 img.src=url;
 return true;
@@ -1252,8 +1266,17 @@ return tr;
 $('rankContent').textContent='';
 $('rankContent').appendChild(buildTable(['#','Player','!NDEX','Plays','Wins','Losses'],rows));
 }
+function sortPerformances(list){
+var mode=state.perfSort;
+return list.map(function(p,i){return {p:p,i:i};}).sort(function(a,b){
+var pa=Number(a.p.pp)||0,pb=Number(b.p.pp)||0;
+var da=Number(a.p.playedAt)||0,db=Number(b.p.playedAt)||0;
+var diff=mode==='date'?(db-da)||(pb-pa):(pb-pa)||(db-da);
+return diff||(a.i-b.i);
+}).map(function(x){return x.p;});
+}
 function renderTopPerformances(data){
-var perfs=Array.isArray(data.performances)?data.performances:[];
+var perfs=Array.isArray(data.performances)?sortPerformances(data.performances):[];
 if(!perfs.length){
 $('rankContent').textContent='';
 $('rankContent').appendChild(make('div','empty-state','No performances found for this season.'));
@@ -1292,6 +1315,7 @@ state.expandedPerformance='';
 document.querySelectorAll('[data-rank-tab]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-rank-tab')===tab));
 $('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':'Top performances';
 $('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':'Top ranked performances for the selected season.';
+$('rankSort').classList.toggle('hidden',tab!=='performances');
 loadRanking();
 }
 $('rankTabs').addEventListener('click',e=>{
@@ -1299,6 +1323,11 @@ var b=e.target.closest('[data-rank-tab]');
 if(b)setRankTab(b.getAttribute('data-rank-tab'));
 });
 $('rankRefresh').addEventListener('click',loadRanking);
+$('rankSort').addEventListener('change',function(){
+state.perfSort=this.value==='date'?'date':'pp';
+state.expandedPerformance='';
+if(state.rankTab==='performances'&&state.rankData)renderTopPerformances(state.rankData);
+});
 
 function formatRegisteredPlayerLabel(user){
 var h=String(user.handle||'').trim();
