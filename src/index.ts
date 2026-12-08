@@ -28,7 +28,7 @@ export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
-import { handleForDiscordId, isRegistered, seasonById } from './ranking.ts'
+import { DEFAULT_REGISTERED_USERS, handleForDiscordId, isRegistered, normalizeRegisteredUsers, seasonById } from './ranking.ts'
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
     SONOLUS_ASSETS_BUCKET?: R2Bucket
@@ -68,6 +68,22 @@ function formatAuthorTag(author: string | undefined, handle: string | undefined)
 
 function communityBucket(env: WorkerEnv): R2Bucket | null {
     return env.COMMUNITY_BUCKET ?? null
+}
+
+const REGISTERED_USERS_KEY = 'ranking/registered-users.json'
+
+async function readRegisteredUsers(env: WorkerEnv) {
+    const bucket = communityBucket(env)
+    if (!bucket) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+
+    const object = await bucket.get(REGISTERED_USERS_KEY)
+    if (!object) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+
+    try {
+        return normalizeRegisteredUsers(await object.json())
+    } catch {
+        return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+    }
 }
 
 function assetsBucket(env: WorkerEnv): R2Bucket | null {
@@ -1218,6 +1234,61 @@ export default {
             })
         }
 
+        if (path === '/api/admin/registered-users' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            return json({
+                users: await readRegisteredUsers(env),
+            })
+        }
+
+        if (path === '/api/admin/registered-users' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            const bucket = communityBucket(env)
+
+            if (!bucket) {
+                return message(503, 'Community storage is unavailable.')
+            }
+
+            let body: any
+
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid registered-player data.')
+            }
+
+            if (!Array.isArray(body?.users)) {
+                return message(400, 'A users array is required.')
+            }
+
+            const users = normalizeRegisteredUsers(body.users)
+
+            if (users.length !== body.users.length) {
+                return message(400, 'Some entries are invalid or duplicated.')
+            }
+
+            await bucket.put(
+                REGISTERED_USERS_KEY,
+                JSON.stringify(users),
+                {
+                    httpMetadata: {
+                        contentType: 'application/json',
+                    },
+                },
+            )
+
+            return json({
+                ok: true,
+                users,
+            })
+        }
+
         if (path === '/api/admin/login' && req.method === 'POST') {
             if (!env.RANKING_ADMIN_KEY) {
                 return message(503, 'Admin authentication is unavailable.')
@@ -1562,7 +1633,7 @@ export default {
     }
 
     const handle = requestedHandle ||
-        (discordId ? handleForDiscordId(discordId) : null)
+        (discordId ? handleForDiscordId(discordId, await readRegisteredUsers(env)) : null)
 
     if (!handle) {
         return message(
@@ -2788,7 +2859,7 @@ export default {
 
             let title: string | undefined
 
-            if (session && isRegistered(session.user.handle)) {
+            if (session && isRegistered(session.user.handle, await readRegisteredUsers(env))) {
                 const position = await rankingStub(env)
                     .playerPosition(session.user.handle)
                     .catch((error) => {
