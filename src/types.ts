@@ -154,6 +154,7 @@ export type Env = {
     SESSION_SECRET: string
 
     RANKING_ADMIN_KEY?: string
+    GITHUB_TOKEN?: string
     RANKING_CONSTANTS_SHEET_ID?: string
 
     PUBLIC_ADDRESS?: string
