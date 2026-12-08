@@ -125,7 +125,7 @@ background:#a34e79;border-bottom:1px solid #a34e79;color:white;overflow:hidden
 .topbar:after{
 content:attr(data-user-watermark);position:absolute;left:0;right:0;top:0;bottom:0;
 display:flex;align-items:center;font-family:var(--display);
-font-size:66px;line-height:1;font-weight:400;letter-spacing:-0.01em;
+font-size:66px;line-height:1;font-weight:800;letter-spacing:-0.01em;
 color:#ffffff22;white-space:nowrap;pointer-events:none;overflow:hidden
 }
 .topbar-inner{
@@ -150,12 +150,12 @@ main{min-height:65vh}
 .page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:21px}
 .page-heading h1{margin:0;font-family:var(--display);font-size:26px;font-weight:700}
 .page-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
-.ranked-header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;flex-wrap:wrap}
+.ranked-header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 .season-inline-select{
 appearance:none;-webkit-appearance:none;
-padding:5px 28px 5px 12px;border:1px solid var(--line);border-radius:6px;
-background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 9px center;
-color:var(--accent);font-family:var(--display);font-size:14px;font-weight:700;cursor:pointer;margin-left:auto
+padding:0 22px 0 6px;border:0;border-radius:4px;
+background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 4px center;
+color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor:pointer;margin-left:auto;flex-shrink:0
 }
 .season-inline-select:disabled{opacity:.7;cursor:default}
 .panel{padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -201,7 +201,7 @@ color:var(--accent);font-family:var(--display);font-size:14px;font-weight:700;cu
 .rank-tab.active{background:var(--surface3);color:var(--ink)}
 .rank-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rank-controls input,.rank-controls select{min-height:35px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:11px}
-.table-wrap{width:100%;max-height:440px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
+.table-wrap{width:100%;max-height:432px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
 .data-table{width:100%;border-collapse:collapse;white-space:nowrap}
 .data-table th{position:sticky;top:0;z-index:2;height:36px;padding:0 11px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
 .data-table td{height:44px;padding:0 11px;border-bottom:1px solid var(--line);font-size:11px;vertical-align:middle}
@@ -211,6 +211,8 @@ color:var(--accent);font-family:var(--display);font-size:14px;font-weight:700;cu
 .data-table tbody:hover tr.is-me:not(:hover){background:transparent}
 .data-table tbody tr.is-me:hover{background:var(--surface2)}
 .rank-number{color:var(--muted);font-family:var(--display);font-weight:700}
+.cell-scroll{display:block;max-width:190px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
+.cell-scroll::-webkit-scrollbar{display:none}
 .player-name{font-weight:700}
 .player-handle{margin-left:5px;color:var(--muted);font-size:9px}
 .stat{font-variant-numeric:tabular-nums}
@@ -221,13 +223,15 @@ color:var(--accent);font-family:var(--display);font-size:14px;font-weight:700;cu
 .summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
 .summary-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:19px}
 .player-summary-name{margin:0 0 13px;font-family:var(--display);font-size:21px;font-weight:800;color:var(--accent)}
-.performance-scroll{max-height:440px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
+.performance-scroll{max-height:432px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
 .performance-table{width:100%;table-layout:fixed}
-.performance-table th:nth-child(1),.performance-table td:nth-child(1){width:68px}
-.performance-table th:nth-child(2),.performance-table td:nth-child(2){width:72px}
-.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:calc(100% - 140px)}
+.performance-table th:nth-child(1),.performance-table td:nth-child(1){width:64px}
+.performance-table th:nth-child(2),.performance-table td:nth-child(2){width:68px}
+.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:140px}
+.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:calc(100% - 272px)}
 .performance-table tbody tr.performance-row{cursor:pointer}
 .performance-table tbody tr.performance-row td{height:44px;padding:0 11px;vertical-align:middle}
+.performance-user-cell{overflow:hidden}
 .performance-song{display:flex;align-items:center;gap:9px;width:100%;min-width:0;height:44px;overflow:hidden}
 .performance-jacket{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:4px;object-fit:cover;background:var(--surface3)}
 .performance-song-title-scroll{min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
@@ -346,11 +350,13 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .header-actions{gap:5px}.header-link,.header-login{min-height:32px;padding:0 8px;font-size:10px}
 .topbar:after{font-size:59px}
 .hero-banner{aspect-ratio:16/7}
-.page{padding-top:21px}.page-heading h1{font-size:23px}.season-inline-select{font-size:13px}.panel{padding:14px}
+.page{padding-top:21px}.page-heading h1{font-size:23px}.season-inline-select{font-size:12px}.panel{padding:14px}
 .settings-grid,.admin-post-form{grid-template-columns:1fr}
 .field.full,.admin-post-form .field.full{grid-column:auto}
 .admin-room-list{grid-template-columns:1fr}.dialog-content{padding:17px}
 .dialog-title{font-size:20px}
+.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:105px}
+.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:calc(100% - 237px)}
 .performance-detail{align-items:flex-start;gap:11px}
 .performance-detail-jacket{width:88px;height:88px;flex-basis:88px}
 .performance-detail-level{font-size:19px}
@@ -387,7 +393,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <section class="join-section"><div><h2>XX! Community</h2><p>Join the community and play through Sonolus.</p></div><div class="join-actions"><a class="button discord" id="discordButton" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a><a class="button sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a></div></section>
 </section>
 <section class="page hidden" id="rankedPage">
-<div class="page-heading"><div class="ranked-header-row"><div><h1>Ranked</h1><p>Season rankings and ranked performances.</p></div><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select></div></div>
+<div class="page-heading"><div class="ranked-header-row"><div><h1>Ranked Match</h1><p>Season rankings and ranked performances.</p></div><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select></div></div>
 <section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 <div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
 <section class="panel">
@@ -444,6 +450,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 (function(){
 'use strict';
 var $=id=>document.getElementById(id);
+var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
 var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
 rankData:null,handle:'',playerName:'',
@@ -485,6 +492,33 @@ return Number.isFinite(n)?n.toFixed(digits===undefined?1:digits):'—';
 function intText(value){
 var n=Number(value);
 return Number.isFinite(n)?String(Math.round(n)):'—';
+}
+function resolveJacketUrl(p){
+if(!p||typeof p!=='object')return UNKNOWN_JACKET;
+var candidates=[
+p.jacketUrl,p.coverUrl,p.jacket,p.cover,p.artworkUrl,p.thumbnailUrl,
+p.level&&p.level.cover&&p.level.cover.url,
+p.level&&p.level.jacket&&p.level.jacket.url
+];
+for(var i=0;i<candidates.length;i++){
+var val=String(candidates[i]||'').trim();
+if(!val)continue;
+if(/^https?:\/\//i.test(val)||val.startsWith('/'))return val;
+return '${escapeHtml(base)}/'+val.replace(/^\/+/,'');
+}
+return UNKNOWN_JACKET;
+}
+function resolvePerfPlayerName(p,fallbackHandle){
+var h=String((p&&(p.handle||p.playerHandle||p.userHandle))||fallbackHandle||'').trim();
+var direct=p&&(p.playerName||p.username||p.userName||p.name||(p.player&&p.player.name)||(p.user&&p.user.name));
+if(direct)return String(direct);
+if(h&&state.playerNames[h])return state.playerNames[h];
+if(h===state.handle&&state.playerName)return state.playerName;
+return h?'Player':'Unknown';
+}
+function resolvePerfPlayerHandle(p,fallbackHandle){
+var h=String((p&&(p.handle||p.playerHandle||p.userHandle||(p.player&&p.player.handle)||(p.user&&p.user.handle)))||fallbackHandle||'').trim();
+return h;
 }
 function api(path,options){
 options=options||{};
@@ -535,7 +569,8 @@ return base.repeat(12);
 function updateHeader(){
 var logged=!!state.handle;
 $('headerLogin').classList.toggle('hidden',logged);
-var tag=logged?(state.playerName||'Player')+'#'+state.handle:'Λstra#283420';
+var effectiveName=(state.playerName&&state.playerName!=='Admin')?state.playerName:(state.playerNames[state.handle]||'Player');
+var tag=logged?effectiveName+'#'+state.handle:'Λstra#283420';
 $('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
 $('playerLogout').classList.toggle('hidden',!logged);
 $('adminPanel').classList.toggle('hidden',!state.admin);
@@ -564,9 +599,10 @@ $('playerHandle').addEventListener('input',()=>updateAdminPasswordVisibility('pl
 
 function setPlayer(handle,name,data){
 state.handle=handle;
-state.playerName=name||'Player';
+var resolvedName=(name&&name!=='Admin')?name:(state.playerNames[String(handle)]||'Player');
+state.playerName=resolvedName;
 state.playerData=data||null;
-if(handle&&name&&name!=='Player')state.playerNames[String(handle)]=name;
+if(handle&&resolvedName&&resolvedName!=='Player')state.playerNames[String(handle)]=resolvedName;
 try{
 localStorage.setItem('xx_player_handle',handle);
 localStorage.setItem('xx_player_name',state.playerName);
@@ -603,9 +639,14 @@ if(!data.token)throw new Error('The server did not return a session token.');
 state.adminToken=data.token;
 state.admin=true;
 try{localStorage.setItem('xx_admin_token',data.token);}catch(e){}
-setPlayer(handle,'AXX!A',null);
-updateHeader();
+var known=state.playerNames[handle]||(state.playerName&&state.playerName!=='Admin'?state.playerName:'Player');
+setPlayer(handle,known,null);
+return fetch('/api/best-performances?handle='+encodeURIComponent(handle),{headers:{Accept:'application/json'}})
+.then(pr=>pr.ok?pr.json().catch(()=>null):null)
+.then(pData=>{
+if(pData&&pData.name)setPlayer(handle,pData.name,pData);
 return checkAdminSession().then(()=>({admin:true}));
+});
 }));
 }
 return fetch('/api/best-performances?handle='+encodeURIComponent(handle),{
@@ -906,19 +947,23 @@ if(g==='CLEAR'||g==='PASS'||g==='C'||g==='B'||g==='A'||g==='S')return 'grade-cle
 if(g==='FAIL'||g==='FAILED'||g==='D'||g==='F')return 'grade-fail';
 return '';
 }
-function addPerformanceDetails(body,p){
-var tr=make('tr','performance-detail-row');
-var td=make('td');
-td.colSpan=3;
-var wrap=make('div','performance-detail');
-if(p.jacketUrl){
-var img=make('img','performance-detail-jacket');
-img.src=p.jacketUrl;
+function attachJacket(img,p){
+img.src=resolveJacketUrl(p);
 img.alt='';
 img.loading='lazy';
-img.onerror=()=>img.remove();
-wrap.appendChild(img);
+img.onerror=function(){
+if(this.src!==UNKNOWN_JACKET)this.src=UNKNOWN_JACKET;
+else this.remove();
+};
 }
+function addPerformanceDetails(body,p,colSpan){
+var tr=make('tr','performance-detail-row');
+var td=make('td');
+td.colSpan=colSpan||3;
+var wrap=make('div','performance-detail');
+var img=make('img','performance-detail-jacket');
+attachJacket(img,p);
+wrap.appendChild(img);
 var main=make('div','performance-detail-main');
 var header=make('div','performance-detail-header');
 header.appendChild(make('h4','performance-detail-title',p.title||'Unknown song'));
@@ -952,29 +997,39 @@ td.appendChild(stats);
 tr.appendChild(td);
 body.appendChild(tr);
 }
-function buildPerformanceTable(perfs){
-var headers=['PP','Constant','Song'];
+function buildPerformanceTable(perfs,options){
+options=options||{};
+var showUser=!!options.showUser;
+var fallbackHandle=options.fallbackHandle||'';
+var headers=showUser?['PP','Constant','User','Song']:['PP','Constant','Song'];
+var colSpan=headers.length;
 var rows=[];
 perfs.forEach((p,i)=>{
 var tr=make('tr','performance-row');
 tr.tabIndex=0;
 tr.setAttribute('role','button');
 tr.setAttribute('aria-expanded','false');
+var pHandle=resolvePerfPlayerHandle(p,fallbackHandle);
+if(showUser&&state.handle&&pHandle===state.handle)tr.classList.add('is-me');
 var id=String(p.id||p.rank||i);
 tr.appendChild(make('td','pp-stat',numberText(p.pp,1)));
 var constCell=make('td');
 constCell.appendChild(make('span','constant-badge '+difficultyClass(p.difficulty),numberText(p.rating,1)));
 tr.appendChild(constCell);
+if(showUser){
+var uCell=make('td','performance-user-cell');
+var uScroll=make('div','cell-scroll');
+var pName=resolvePerfPlayerName(p,fallbackHandle);
+if(pHandle&&pName!=='Player'&&pName!=='Unknown')state.playerNames[pHandle]=pName;
+uScroll.append(make('span','player-name',pName),make('span','player-handle',pHandle?'#'+pHandle:''));
+uCell.appendChild(uScroll);
+tr.appendChild(uCell);
+}
 var song=make('td');
 var songWrap=make('div','performance-song');
-if(p.jacketUrl){
 var img=make('img','performance-jacket');
-img.src=p.jacketUrl;
-img.alt='';
-img.loading='lazy';
-img.onerror=()=>img.remove();
+attachJacket(img,p);
 songWrap.appendChild(img);
-}
 var titleScroll=make('div','performance-song-title-scroll');
 titleScroll.appendChild(make('span','performance-song-title',p.title||'Unknown song'));
 songWrap.appendChild(titleScroll);
@@ -986,7 +1041,7 @@ var expanded=state.expandedPerformance===id;
 if(expanded){
 tr.setAttribute('aria-expanded','true');
 var initTemp=make('tbody');
-addPerformanceDetails(initTemp,p);
+addPerformanceDetails(initTemp,p,colSpan);
 if(initTemp.firstElementChild)rows.push(initTemp.firstElementChild);
 }
 tr.addEventListener('click',()=>{
@@ -996,7 +1051,7 @@ if(next&&next.classList.contains('performance-detail-row'))next.remove();
 if(state.expandedPerformance===id){
 tr.setAttribute('aria-expanded','true');
 var tempBody=make('tbody');
-addPerformanceDetails(tempBody,p);
+addPerformanceDetails(tempBody,p,colSpan);
 if(tempBody.firstElementChild)tr.after(tempBody.firstElementChild);
 }else{
 tr.setAttribute('aria-expanded','false');
@@ -1007,7 +1062,7 @@ if(e.key==='Enter'||e.key===' '){e.preventDefault();tr.click();}
 });
 });
 var wrap=make('div','performance-scroll');
-var table=make('table','data-table performance-table');
+var table=make('table','data-table performance-table'+(showUser?' has-user':''));
 var thead=make('thead');
 var hr=make('tr');
 headers.forEach(h=>hr.appendChild(make('th','',h)));
@@ -1023,18 +1078,21 @@ function renderPlayerProfile(data){
 $('myPlayerPanel').classList.remove('hidden');
 var c=$('myPlayerContent');
 c.textContent='';
-var h=make('h3','player-summary-name',(data.name||'Player')+'#'+data.handle);
+var resolvedName=(data.name&&data.name!=='Admin')?data.name:(state.playerName&&state.playerName!=='Admin'?state.playerName:'Player');
+if(data.handle&&resolvedName!=='Player')state.playerNames[String(data.handle)]=resolvedName;
+var h=make('h3','player-summary-name',resolvedName+'#'+data.handle);
 c.appendChild(h);
+var perfs=Array.isArray(data.performances)?data.performances:[];
+var totalMatches=data.totalMatches!==undefined?data.totalMatches:(data.plays!==undefined?data.plays:(data.matches!==undefined?data.matches:perfs.length));
 var stats=make('div','player-summary-grid');
-[['Rank','#'+(data.rank||'—')],['!NDEX',intText(data.index)],['Total PP',numberText(data.totalPP,1)],['Performances',(data.performances||[]).length]].forEach(x=>{
+[['Rank','#'+(data.rank||'—')],['!NDEX',intText(data.index)],['Total matches',intText(totalMatches)],['Performances',perfs.length]].forEach(x=>{
 var box=make('div','summary-stat');
 box.append(make('span','',x[0]),make('strong','',x[1]));
 stats.appendChild(box);
 });
 c.appendChild(stats);
-var perfs=Array.isArray(data.performances)?data.performances:[];
 if(perfs.length){
-c.appendChild(buildPerformanceTable(perfs));
+c.appendChild(buildPerformanceTable(perfs,{showUser:false,fallbackHandle:data.handle}));
 }else{
 c.appendChild(make('p','muted','No saved ranked performances.'));
 }
@@ -1049,8 +1107,8 @@ var query='handle='+encodeURIComponent(state.handle)+(season?'&season='+encodeUR
 return fetch('/api/best-performances?'+query,{headers:{Accept:'application/json'}}).then(r=>r.json().catch(()=>({})).then(data=>{
 if(!r.ok){$('myPlayerPanel').classList.add('hidden');return null;}
 state.playerData=data;
-state.playerName=data.name||state.playerName||'Player';
 if(data.name)state.playerNames[String(state.handle)]=data.name;
+if(data.name&&data.name!=='Admin')state.playerName=data.name;
 updateHeader();
 renderPlayerProfile(data);
 return data;
@@ -1124,22 +1182,30 @@ var players=Array.isArray(data.players)?data.players:[];
 players.forEach(p=>{
 if(p.handle&&p.name)state.playerNames[String(p.handle)]=p.name;
 });
+if(state.handle&&state.playerNames[state.handle]&&state.playerName==='Admin'){
+state.playerName=state.playerNames[state.handle];
+updateHeader();
+}
 if(!players.length){
 $('rankContent').textContent='';
 $('rankContent').appendChild(make('div','empty-state','No ranked players found for this season.'));
 return;
 }
-var rows=players.map(p=>{
+var rows=players.map((p,idx)=>{
 var tr=make('tr');
 if(state.handle&&String(p.handle)===state.handle)tr.classList.add('is-me');
-tr.appendChild(make('td','rank-number','#'+p.rank));
+var posNum=Number(p.rank);
+var posText=Number.isFinite(posNum)?String(Math.round(posNum)):String(idx+1);
+tr.appendChild(make('td','rank-number',posText));
 var n=make('td');
-n.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));
+var nScroll=make('div','cell-scroll');
+nScroll.append(make('span','player-name',p.name||'Unknown'),make('span','player-handle','#'+p.handle));
+n.appendChild(nScroll);
 tr.append(n,make('td','stat',intText(p.index)),make('td','stat',p.plays),make('td','stat',p.wins),make('td','stat',p.losses));
 return tr;
 });
 $('rankContent').textContent='';
-$('rankContent').appendChild(buildTable(['Rank','Player','!NDEX','Plays','Wins','Losses'],rows));
+$('rankContent').appendChild(buildTable(['#','Player','!NDEX','Plays','Wins','Losses'],rows));
 }
 function renderTopPerformances(data){
 var perfs=Array.isArray(data.performances)?data.performances:[];
@@ -1149,7 +1215,7 @@ $('rankContent').appendChild(make('div','empty-state','No performances found for
 return;
 }
 $('rankContent').textContent='';
-$('rankContent').appendChild(buildPerformanceTable(perfs));
+$('rankContent').appendChild(buildPerformanceTable(perfs,{showUser:true}));
 }
 function loadRanking(){
 var isLeaderboard=state.rankTab==='leaderboard';
@@ -1191,16 +1257,24 @@ $('rankRefresh').addEventListener('click',loadRanking);
 
 function formatRegisteredPlayerLabel(user){
 var h=String(user.handle||'').trim();
-var knownName=user.name||user.playerName||state.playerNames[h]||(h==='163292'?'AXX!A':'');
+var knownName=user.name||user.playerName||state.playerNames[h]||'';
 return knownName?knownName+'#'+h:h;
 }
 function resolveMissingPlayerNames(users){
-var missing=(users||[]).map(u=>String(u.handle||'').trim()).filter(h=>h&&h!=='163292'&&!state.playerNames[h]);
+var missing=(users||[]).map(u=>String(u.handle||'').trim()).filter(h=>h&&!state.playerNames[h]);
 if(!missing.length)return Promise.resolve();
 return Promise.all(missing.map(h=>
 fetch('/api/best-performances?handle='+encodeURIComponent(h),{headers:{Accept:'application/json'}})
 .then(r=>r.ok?r.json().catch(()=>null):null)
-.then(data=>{if(data&&data.name)state.playerNames[h]=data.name;})
+.then(data=>{
+if(data&&data.name){
+state.playerNames[h]=data.name;
+if(h===state.handle&&state.playerName==='Admin'){
+state.playerName=data.name;
+updateHeader();
+}
+}
+})
 .catch(()=>{})
 )).then(()=>{
 if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
@@ -1353,6 +1427,10 @@ api('/api/top-performance?page=1')
 ]).then(results=>{
 var site=results[0];
 (results[1].players||[]).forEach(p=>{if(p.handle&&p.name)state.playerNames[String(p.handle)]=p.name;});
+if(state.handle&&state.playerNames[state.handle]&&state.playerName==='Admin'){
+state.playerName=state.playerNames[state.handle];
+updateHeader();
+}
 if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
 renderAdminStats(site,results[1],results[2]);
 renderAdminRooms(Array.isArray(site.rooms)?site.rooms:[]);
@@ -1396,6 +1474,7 @@ try{
 state.adminToken=localStorage.getItem('xx_admin_token')||'';
 state.handle=localStorage.getItem('xx_player_handle')||'';
 state.playerName=localStorage.getItem('xx_player_name')||'';
+if(state.playerName==='Admin')state.playerName='';
 state.theme=localStorage.getItem('xx_theme')||'system';
 }catch(e){}
 applyTheme(state.theme);
@@ -1411,7 +1490,7 @@ setPage(initialPage);
 loadPosts();
 if(state.adminToken&&state.handle==='163292')checkAdminSession();
 else{state.admin=false;updateHeader();}
-if(state.handle&&state.handle!=='163292')loadPlayerProfile();
+if(state.handle)loadPlayerProfile();
 })();
 </script>
 </body>
