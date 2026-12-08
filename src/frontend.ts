@@ -450,7 +450,6 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 (function(){
 'use strict';
 var $=id=>document.getElementById(id);
-var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
 var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
@@ -493,21 +492,6 @@ return Number.isFinite(n)?n.toFixed(digits===undefined?1:digits):'—';
 function intText(value){
 var n=Number(value);
 return Number.isFinite(n)?String(Math.round(n)):'—';
-}
-function resolveJacketUrl(p){
-if(!p||typeof p!=='object')return UNKNOWN_JACKET;
-var candidates=[
-p.jacketUrl,p.coverUrl,p.jacket,p.cover,p.artworkUrl,p.thumbnailUrl,
-p.level&&p.level.cover&&p.level.cover.url,
-p.level&&p.level.jacket&&p.level.jacket.url
-];
-for(var i=0;i<candidates.length;i++){
-var val=String(candidates[i]||'').trim();
-if(!val)continue;
-if(/^https?:\/\//i.test(val)||val.startsWith('/'))return val;
-return SITE_BASE+'/'+val.replace(/^\/+/,'');
-}
-return UNKNOWN_JACKET;
 }
 function resolvePerfPlayerName(p,fallbackHandle){
 var h=String((p&&(p.handle||p.playerHandle||p.userHandle))||fallbackHandle||'').trim();
@@ -950,13 +934,10 @@ if(g==='FAIL'||g==='FAILED'||g==='D'||g==='F')return 'grade-fail';
 return '';
 }
 function attachJacket(img,p){
-img.src=resolveJacketUrl(p);
+img.src=UNKNOWN_JACKET;
 img.alt='';
 img.loading='lazy';
-img.onerror=function(){
-if(this.src!==UNKNOWN_JACKET)this.src=UNKNOWN_JACKET;
-else this.remove();
-};
+img.onerror=()=>img.remove();
 }
 function addPerformanceDetails(body,p,colSpan){
 var tr=make('tr','performance-detail-row');
