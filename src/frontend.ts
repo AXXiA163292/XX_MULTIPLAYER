@@ -89,7 +89,7 @@ export function renderSitePage(args: {
 ${favicon}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
 color-scheme:light;
@@ -123,10 +123,10 @@ position:sticky;top:0;z-index:1000;height:68px;padding:0 24px;
 background:#a34e79;border-bottom:1px solid #a34e79;color:white;overflow:hidden
 }
 .topbar:after{
-content:attr(data-user-watermark);position:absolute;right:24px;top:0;bottom:0;
+content:attr(data-user-watermark);position:absolute;left:0;right:0;top:0;bottom:0;
 display:flex;align-items:center;font-family:var(--display);
-font-size:68px;line-height:1;font-weight:800;letter-spacing:-0.02em;
-color:#ffffff24;white-space:nowrap;pointer-events:none
+font-size:66px;line-height:1;font-weight:400;letter-spacing:-0.01em;
+color:#ffffff22;white-space:nowrap;pointer-events:none;overflow:hidden
 }
 .topbar-inner{
 position:relative;z-index:1;width:100%;max-width:1120px;height:100%;
@@ -144,18 +144,18 @@ padding:0 12px;border:0;border-radius:5px;font-size:11px;font-weight:800;cursor:
 .header-login{background:#ffffff24;color:white}
 .hero{width:100%;margin:0;overflow:hidden;border-bottom:1px solid var(--line);background:var(--surface2)}
 .hero-banner{width:100%;aspect-ratio:16/5;max-height:320px;overflow:hidden;background:var(--surface2)}
-.hero-banner img{display:block;width:100%;height:100%;object-fit:cover;object-position:85% center}
+.hero-banner img{display:block;width:100%;height:100%;object-fit:cover;object-position:42% center}
 main{min-height:65vh}
 .page{padding:27px 0 55px}
 .page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:21px}
 .page-heading h1{margin:0;font-family:var(--display);font-size:26px;font-weight:700}
 .page-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
-.ranked-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ranked-header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;flex-wrap:wrap}
 .season-inline-select{
 appearance:none;-webkit-appearance:none;
-padding:3px 26px 3px 10px;border:1px solid var(--line);border-radius:6px;
-background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 8px center;
-color:var(--accent);font-family:var(--display);font-size:22px;font-weight:700;cursor:pointer
+padding:5px 28px 5px 12px;border:1px solid var(--line);border-radius:6px;
+background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 9px center;
+color:var(--accent);font-family:var(--display);font-size:14px;font-weight:700;cursor:pointer;margin-left:auto
 }
 .season-inline-select:disabled{opacity:.7;cursor:default}
 .panel{padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -201,57 +201,57 @@ color:var(--accent);font-family:var(--display);font-size:22px;font-weight:700;cu
 .rank-tab.active{background:var(--surface3);color:var(--ink)}
 .rank-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rank-controls input,.rank-controls select{min-height:35px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:11px}
-.table-wrap{width:100%;overflow-x:auto}
+.table-wrap{width:100%;max-height:440px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
 .data-table{width:100%;border-collapse:collapse;white-space:nowrap}
-.data-table th{position:sticky;top:0;z-index:2;padding:10px 11px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
-.data-table td{padding:11px;border-bottom:1px solid var(--line);font-size:11px}
+.data-table th{position:sticky;top:0;z-index:2;height:36px;padding:0 11px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
+.data-table td{height:44px;padding:0 11px;border-bottom:1px solid var(--line);font-size:11px;vertical-align:middle}
 .data-table tbody tr:last-child td{border-bottom:0}
 .data-table tbody tr:hover{background:var(--surface2)}
 .data-table tr.is-me{background:var(--accent-soft)}
 .data-table tbody:hover tr.is-me:not(:hover){background:transparent}
 .data-table tbody tr.is-me:hover{background:var(--surface2)}
-.rank-number{color:var(--accent);font-family:var(--display);font-weight:700}
+.rank-number{color:var(--muted);font-family:var(--display);font-weight:700}
 .player-name{font-weight:700}
 .player-handle{margin-left:5px;color:var(--muted);font-size:9px}
 .stat{font-variant-numeric:tabular-nums}
 .pp-stat{color:var(--accent);font-family:var(--display);font-weight:800;font-variant-numeric:tabular-nums}
 .player-summary{margin-bottom:15px}
-.player-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.player-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px}
 .summary-stat{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
 .summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
 .summary-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:19px}
 .player-summary-name{margin:0 0 13px;font-family:var(--display);font-size:21px;font-weight:800;color:var(--accent)}
-.performance-scroll{border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.performance-table{table-layout:fixed}
-.performance-table th:nth-child(1),.performance-table td:nth-child(1){width:48px}
-.performance-table th:nth-child(2),.performance-table td:nth-child(2){width:70px}
-.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:75px}
+.performance-scroll{max-height:440px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
+.performance-table{width:100%;table-layout:fixed}
+.performance-table th:nth-child(1),.performance-table td:nth-child(1){width:68px}
+.performance-table th:nth-child(2),.performance-table td:nth-child(2){width:72px}
+.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:calc(100% - 140px)}
 .performance-table tbody tr.performance-row{cursor:pointer}
-.performance-table tbody tr.performance-row td{height:46px;padding:0 11px;vertical-align:middle}
-.performance-song{display:flex;align-items:center;gap:9px;min-width:0;height:46px}
+.performance-table tbody tr.performance-row td{height:44px;padding:0 11px;vertical-align:middle}
+.performance-song{display:flex;align-items:center;gap:9px;width:100%;min-width:0;height:44px;overflow:hidden}
 .performance-jacket{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:4px;object-fit:cover;background:var(--surface3)}
-.performance-song-title-scroll{min-width:0;flex:1;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none}
+.performance-song-title-scroll{min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
 .performance-song-title-scroll::-webkit-scrollbar{display:none}
-.performance-song-title{font-weight:700;line-height:1}
+.performance-song-title{display:inline-block;font-weight:700;line-height:1.2;padding-right:14px}
 .constant-badge{
 display:inline-flex;align-items:center;justify-content:center;
-min-width:44px;padding:3px 7px;border:1.5px solid var(--line);border-radius:5px;
-background:var(--surface);color:var(--ink);
+min-width:44px;padding:3px 7px;border:1.5px solid var(--line);border-radius:999px;
+background:var(--surface2);color:var(--ink);
 font-family:var(--display);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums
 }
-.constant-badge.diff-easy{border-color:#56a98e}
-.constant-badge.diff-normal{border-color:#c4a52f}
-.constant-badge.diff-hard{border-color:#e28b42}
-.constant-badge.diff-expert{border-color:#e45b68}
-.constant-badge.diff-master{border-color:#a487dc}
-.constant-badge.diff-append{border-color:#dc82b5}
+.constant-badge.diff-easy{border-color:#56a98e;background:#56a98e1f}
+.constant-badge.diff-normal{border-color:#c4a52f;background:#c4a52f1f}
+.constant-badge.diff-hard{border-color:#e28b42;background:#e28b421f}
+.constant-badge.diff-expert{border-color:#e45b68;background:#e45b681f}
+.constant-badge.diff-master{border-color:#a487dc;background:#a487dc1f}
+.constant-badge.diff-append{border-color:#dc82b5;background:#dc82b51f}
 .diff-easy{color:#56a98e}
 .diff-normal{color:#c4a52f}
 .diff-hard{color:#e28b42}
 .diff-expert{color:#e45b68}
 .diff-master{color:#a487dc}
 .diff-append{color:#dc82b5}
-.performance-detail-row td{padding:15px;background:var(--surface2)}
+.performance-detail-row td{height:auto!important;padding:15px!important;background:var(--surface2);white-space:normal}
 .performance-detail{display:flex;align-items:flex-start;gap:16px;white-space:normal}
 .performance-detail-jacket{width:104px;height:104px;flex:0 0 104px;border:1px solid var(--line);border-radius:7px;object-fit:cover;background:var(--surface3)}
 .performance-detail-main{min-width:0;flex:1}
@@ -267,19 +267,15 @@ background:linear-gradient(135deg,#ff80c8 0%,#9d8cff 50%,#5ce6ff 100%);
 -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#9d8cff
 }
 .performance-detail-level{font-family:var(--display);font-size:22px;font-weight:800;line-height:1.2}
-.performance-detail-judgment{margin-top:4px;color:var(--ink);font-size:11px;font-weight:600}
 .performance-detail-meta{margin-top:4px;color:var(--muted);font-size:10px}
 .performance-judgments{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:14px}
 .judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
 .judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase}
 .judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px}
-.judg-perfect{
-background:linear-gradient(135deg,#8cd4ff 0%,#a8f0dc 100%);
--webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#8cd4ff
-}
-.judg-great{color:#f499d0}
-.judg-good{color:#56b2f5}
-.judg-miss{color:#8f96a3}
+.judg-perfect{color:#8eb9ff}
+.judg-great{color:#f380d6}
+.judg-good{color:#55a7fb}
+.judg-miss{color:#aeb6c4}
 .judgment-stat.is-combo{border-color:var(--accent);background:var(--accent-soft)}
 .judgment-stat.is-combo span{color:var(--accent-light)}
 .judgment-stat.is-combo strong{color:var(--accent-light)}
@@ -303,11 +299,11 @@ background:linear-gradient(135deg,#8cd4ff 0%,#a8f0dc 100%);
 .admin-post-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .admin-post-form .field.full{grid-column:1/-1}
 .image-preview{display:none;width:100%;max-height:180px;margin-top:8px;border-radius:5px;object-fit:contain;background:var(--surface2)}
-.admin-room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.admin-room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:440px;overflow-y:auto}
 .admin-room{padding:11px;border:1px solid var(--line);border-radius:5px;background:var(--surface2);font-size:11px}
 .admin-room strong{display:block;margin-bottom:4px}
 .admin-room span{color:var(--muted);font-size:10px;overflow-wrap:anywhere}
-.registered-user-list{display:grid;gap:7px}
+.registered-user-list{display:grid;gap:7px;max-height:440px;overflow-y:auto}
 .registered-user-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--surface2)}
 .registered-user-details{min-width:0;display:grid;gap:3px}
 .registered-user-details strong{font-size:11px;overflow-wrap:anywhere}
@@ -348,9 +344,9 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .shell{width:calc(100% - 22px)}.topbar{height:61px;padding:0 11px}
 .brand{gap:7px;font-size:17px}.brand-icon{width:32px;height:32px;flex-basis:32px}
 .header-actions{gap:5px}.header-link,.header-login{min-height:32px;padding:0 8px;font-size:10px}
-.topbar:after{right:11px;font-size:61px}
+.topbar:after{font-size:59px}
 .hero-banner{aspect-ratio:16/7}
-.page{padding-top:21px}.page-heading h1{font-size:23px}.season-inline-select{font-size:19px}.panel{padding:14px}
+.page{padding-top:21px}.page-heading h1{font-size:23px}.season-inline-select{font-size:13px}.panel{padding:14px}
 .settings-grid,.admin-post-form{grid-template-columns:1fr}
 .field.full,.admin-post-form .field.full{grid-column:auto}
 .admin-room-list{grid-template-columns:1fr}.dialog-content{padding:17px}
@@ -365,7 +361,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </style>
 </head>
 <body>
-<header class="topbar" id="topbar" data-user-watermark="Λstra#283420">
+<header class="topbar" id="topbar" data-user-watermark="Λstra#283420Λstra#283420Λstra#283420Λstra#283420Λstra#283420Λstra#283420">
 <div class="topbar-inner">
 <a class="brand" href="/" aria-label="XX! home"><img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'"><span>XX!</span></a>
 <div class="header-actions" id="headerActions">
@@ -391,7 +387,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <section class="join-section"><div><h2>XX! Community</h2><p>Join the community and play through Sonolus.</p></div><div class="join-actions"><a class="button discord" id="discordButton" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a><a class="button sonolus" href="${escapeHtml(sonolusUrl)}" target="_blank" rel="noopener">Sonolus ↗</a></div></section>
 </section>
 <section class="page hidden" id="rankedPage">
-<div class="page-heading"><div><div class="ranked-title-row"><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select><h1>Ranked match</h1></div><p>Season rankings and ranked performances.</p></div></div>
+<div class="page-heading"><div class="ranked-header-row"><div><h1>Ranked</h1><p>Season rankings and ranked performances.</p></div><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select></div></div>
 <section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 <div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
 <section class="panel">
@@ -452,7 +448,7 @@ var state={
 posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
 rankData:null,handle:'',playerName:'',
 playerData:null,adminToken:'',admin:false,theme:'system',
-registeredUsers:[],
+registeredUsers:[],playerNames:{},
 editingRegisteredHandle:'',seasons:[],expandedPerformance:''
 };
 var LABELS={announcements:'Announcement',posts:'Post',results:'Results'};
@@ -532,10 +528,15 @@ setPage(b.getAttribute('data-page'));
 window.scrollTo({top:0,behavior:'smooth'});
 }));
 
+function buildWatermarkText(label){
+var base=String(label||'Λstra#283420').trim()||'Λstra#283420';
+return base.repeat(12);
+}
 function updateHeader(){
 var logged=!!state.handle;
 $('headerLogin').classList.toggle('hidden',logged);
-$('topbar').setAttribute('data-user-watermark',logged?(state.playerName||'Player')+'#'+state.handle:'Λstra#283420');
+var tag=logged?(state.playerName||'Player')+'#'+state.handle:'Λstra#283420';
+$('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
 $('playerLogout').classList.toggle('hidden',!logged);
 $('adminPanel').classList.toggle('hidden',!state.admin);
 $('createPostOpen').classList.toggle('hidden',!state.admin);
@@ -565,6 +566,7 @@ function setPlayer(handle,name,data){
 state.handle=handle;
 state.playerName=name||'Player';
 state.playerData=data||null;
+if(handle&&name&&name!=='Player')state.playerNames[String(handle)]=name;
 try{
 localStorage.setItem('xx_player_handle',handle);
 localStorage.setItem('xx_player_name',state.playerName);
@@ -601,7 +603,7 @@ if(!data.token)throw new Error('The server did not return a session token.');
 state.adminToken=data.token;
 state.admin=true;
 try{localStorage.setItem('xx_admin_token',data.token);}catch(e){}
-setPlayer(handle,'Admin',null);
+setPlayer(handle,'AXX!A',null);
 updateHeader();
 return checkAdminSession().then(()=>({admin:true}));
 }));
@@ -907,7 +909,7 @@ return '';
 function addPerformanceDetails(body,p){
 var tr=make('tr','performance-detail-row');
 var td=make('td');
-td.colSpan=4;
+td.colSpan=3;
 var wrap=make('div','performance-detail');
 if(p.jacketUrl){
 var img=make('img','performance-detail-jacket');
@@ -926,9 +928,6 @@ header.appendChild(make('div','performance-grade '+gradeClass(p.grade),String(p.
 main.appendChild(header);
 var diffText=String(p.difficulty||'').toUpperCase().trim()||'Unknown';
 main.appendChild(make('div','performance-detail-level '+difficultyClass(p.difficulty),diffText));
-if(p.judgment!==null&&p.judgment!==undefined&&String(p.judgment).trim()!==''){
-main.appendChild(make('div','performance-detail-judgment','Judgment: '+p.judgment));
-}
 var dtLabel=longDateTimeText(p.playedAt);
 if(dtLabel){
 main.appendChild(make('div','performance-detail-meta',dtLabel));
@@ -954,7 +953,7 @@ tr.appendChild(td);
 body.appendChild(tr);
 }
 function buildPerformanceTable(perfs){
-var headers=['#','PP','Constant','Song'];
+var headers=['PP','Constant','Song'];
 var rows=[];
 perfs.forEach((p,i)=>{
 var tr=make('tr','performance-row');
@@ -962,7 +961,6 @@ tr.tabIndex=0;
 tr.setAttribute('role','button');
 tr.setAttribute('aria-expanded','false');
 var id=String(p.id||p.rank||i);
-tr.appendChild(make('td','rank-number','#'+(p.rank||i+1)));
 tr.appendChild(make('td','pp-stat',numberText(p.pp,1)));
 var constCell=make('td');
 constCell.appendChild(make('span','constant-badge '+difficultyClass(p.difficulty),numberText(p.rating,1)));
@@ -1028,7 +1026,7 @@ c.textContent='';
 var h=make('h3','player-summary-name',(data.name||'Player')+'#'+data.handle);
 c.appendChild(h);
 var stats=make('div','player-summary-grid');
-[['Rank','#'+(data.rank||'—')],['Index',intText(data.index)],['Total PP',numberText(data.totalPP,1)],['Performances',(data.performances||[]).length]].forEach(x=>{
+[['Rank','#'+(data.rank||'—')],['!NDEX',intText(data.index)],['Total PP',numberText(data.totalPP,1)],['Performances',(data.performances||[]).length]].forEach(x=>{
 var box=make('div','summary-stat');
 box.append(make('span','',x[0]),make('strong','',x[1]));
 stats.appendChild(box);
@@ -1036,7 +1034,6 @@ stats.appendChild(box);
 c.appendChild(stats);
 var perfs=Array.isArray(data.performances)?data.performances:[];
 if(perfs.length){
-c.appendChild(make('h3','','Best performances'));
 c.appendChild(buildPerformanceTable(perfs));
 }else{
 c.appendChild(make('p','muted','No saved ranked performances.'));
@@ -1053,6 +1050,7 @@ return fetch('/api/best-performances?'+query,{headers:{Accept:'application/json'
 if(!r.ok){$('myPlayerPanel').classList.add('hidden');return null;}
 state.playerData=data;
 state.playerName=data.name||state.playerName||'Player';
+if(data.name)state.playerNames[String(state.handle)]=data.name;
 updateHeader();
 renderPlayerProfile(data);
 return data;
@@ -1123,6 +1121,9 @@ return out;
 }
 function renderLeaderboard(data){
 var players=Array.isArray(data.players)?data.players:[];
+players.forEach(p=>{
+if(p.handle&&p.name)state.playerNames[String(p.handle)]=p.name;
+});
 if(!players.length){
 $('rankContent').textContent='';
 $('rankContent').appendChild(make('div','empty-state','No ranked players found for this season.'));
@@ -1138,7 +1139,7 @@ tr.append(n,make('td','stat',intText(p.index)),make('td','stat',p.plays),make('t
 return tr;
 });
 $('rankContent').textContent='';
-$('rankContent').appendChild(buildTable(['Rank','Player','Index','Plays','Wins','Losses'],rows));
+$('rankContent').appendChild(buildTable(['Rank','Player','!NDEX','Plays','Wins','Losses'],rows));
 }
 function renderTopPerformances(data){
 var perfs=Array.isArray(data.performances)?data.performances:[];
@@ -1188,8 +1189,28 @@ if(b)setRankTab(b.getAttribute('data-rank-tab'));
 });
 $('rankRefresh').addEventListener('click',loadRanking);
 
+function formatRegisteredPlayerLabel(user){
+var h=String(user.handle||'').trim();
+var knownName=user.name||user.playerName||state.playerNames[h]||(h==='163292'?'AXX!A':'');
+return knownName?knownName+'#'+h:h;
+}
+function resolveMissingPlayerNames(users){
+var missing=(users||[]).map(u=>String(u.handle||'').trim()).filter(h=>h&&h!=='163292'&&!state.playerNames[h]);
+if(!missing.length)return Promise.resolve();
+return Promise.all(missing.map(h=>
+fetch('/api/best-performances?handle='+encodeURIComponent(h),{headers:{Accept:'application/json'}})
+.then(r=>r.ok?r.json().catch(()=>null):null)
+.then(data=>{if(data&&data.name)state.playerNames[h]=data.name;})
+.catch(()=>{})
+)).then(()=>{
+if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
+});
+}
 function renderRegisteredUsers(users){
 state.registeredUsers=Array.isArray(users)?users:[];
+state.registeredUsers.forEach(u=>{
+if(u.handle&&(u.name||u.playerName))state.playerNames[String(u.handle)]=u.name||u.playerName;
+});
 $('registeredUsersTotal').textContent=state.registeredUsers.length+' registered players';
 var list=$('registeredUsersList');
 list.textContent='';
@@ -1201,7 +1222,7 @@ state.registeredUsers.forEach(user=>{
 var row=make('div','registered-user-row');
 var details=make('div','registered-user-details');
 var actions=make('div','registered-user-actions');
-details.append(make('strong','',user.handle),make('span','',user.discordId||'No Discord ID linked'));
+details.append(make('strong','',formatRegisteredPlayerLabel(user)),make('span','',user.discordId||'No Discord ID linked'));
 var edit=make('button','button small','Edit');
 edit.type='button';
 edit.addEventListener('click',()=>{
@@ -1211,14 +1232,14 @@ $('registeredUserHandle').value=String(user.handle);
 $('registeredUserDiscord').value=String(user.discordId||'');
 $('registeredUserSave').textContent='Save changes';
 $('registeredUserCancel').classList.remove('hidden');
-setStatus($('registeredUsersStatus'),'Editing '+user.handle+'.');
+setStatus($('registeredUsersStatus'),'Editing '+formatRegisteredPlayerLabel(user)+'.');
 });
 var remove=make('button','button danger small','Remove');
 remove.type='button';
 remove.disabled=String(user.handle)==='163292';
 remove.title=remove.disabled?'Administrator account cannot be removed here.':'Remove registered player';
 remove.addEventListener('click',()=>{
-if(!state.admin||!confirm('Remove handle '+user.handle+' from registered players?'))return;
+if(!state.admin||!confirm('Remove '+formatRegisteredPlayerLabel(user)+' from registered players?'))return;
 saveRegisteredUsers(state.registeredUsers.filter(x=>String(x.handle)!==String(user.handle)));
 });
 actions.append(edit,remove);
@@ -1230,6 +1251,7 @@ function loadRegisteredUsers(){
 if(!state.admin)return Promise.resolve();
 return api('/api/admin/registered-users').then(data=>{
 renderRegisteredUsers(data.users);
+resolveMissingPlayerNames(data.users);
 setStatus($('registeredUsersStatus'),'Registered players loaded.','success');
 }).catch(err=>setStatus($('registeredUsersStatus'),err.message||'Could not load registered players.','error'));
 }
@@ -1243,6 +1265,7 @@ headers:{'Content-Type':'application/json'},
 body:JSON.stringify({users})
 }).then(data=>{
 renderRegisteredUsers(data.users||users);
+resolveMissingPlayerNames(data.users||users);
 setStatus($('registeredUsersStatus'),'Registered players saved.','success');
 return data;
 }).catch(err=>{
@@ -1329,6 +1352,8 @@ api('/api/ranked?page=1'),
 api('/api/top-performance?page=1')
 ]).then(results=>{
 var site=results[0];
+(results[1].players||[]).forEach(p=>{if(p.handle&&p.name)state.playerNames[String(p.handle)]=p.name;});
+if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
 renderAdminStats(site,results[1],results[2]);
 renderAdminRooms(Array.isArray(site.rooms)?site.rooms:[]);
 if(site.settings){
