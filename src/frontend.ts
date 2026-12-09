@@ -223,7 +223,7 @@ color:var(--ink);font-family:var(--body);font-size:12px;font-weight:600;cursor:p
 .stat{font-variant-numeric:tabular-nums}
 .pp-stat{color:var(--accent);font-family:var(--display);font-weight:800;font-variant-numeric:tabular-nums}
 .player-summary{margin-bottom:15px}
-.player-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.player-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
 .summary-stat{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
 .summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
 .summary-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:19px}
@@ -232,8 +232,9 @@ color:var(--ink);font-family:var(--body);font-size:12px;font-weight:600;cursor:p
 .performance-table{width:100%;table-layout:fixed}
 .performance-table th:nth-child(1),.performance-table td:nth-child(1){width:64px}
 .performance-table th:nth-child(2),.performance-table td:nth-child(2){width:68px}
-.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:140px}
-.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:calc(100% - 272px)}
+.performance-table.has-user th:nth-child(3),.performance-table.has-user td:nth-child(3){width:140px}
+.performance-table.has-user th:nth-child(4),.performance-table.has-user td:nth-child(4){width:calc(100% - 272px)}
+.performance-table:not(.has-user) th:nth-child(3),.performance-table:not(.has-user) td:nth-child(3){width:calc(100% - 132px)}
 .performance-table tbody tr.performance-row{cursor:pointer}
 .performance-table tbody tr.performance-row td{height:44px;padding:0 11px;vertical-align:middle}
 .performance-user-cell{overflow:hidden}
@@ -278,16 +279,12 @@ background:linear-gradient(135deg,#ff80c8 0%,#9d8cff 50%,#5ce6ff 100%);
 .performance-detail-level{font-family:var(--display);font-size:22px;font-weight:800;line-height:1.2}
 .performance-detail-meta{margin-top:4px;color:var(--muted);font-size:10px}
 .performance-judgments{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:14px}
-.judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
-.judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase}
-.judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px}
-.judg-perfect{color:#8eb9ff}
-.judg-great{color:#f380d6}
-.judg-good{color:#55a7fb}
-.judg-miss{color:#aeb6c4}
+.judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface);text-align:center}
+.judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;text-align:center}
+.judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px;color:var(--ink);text-align:center}
 .judgment-stat.is-combo{border-color:var(--accent);background:var(--accent-soft)}
-.judgment-stat.is-combo span{color:var(--accent-light)}
-.judgment-stat.is-combo strong{color:var(--accent-light)}
+.judgment-stat.is-combo span{color:var(--accent)}
+.judgment-stat.is-combo strong{color:var(--accent)}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .field{min-width:0}
 .field.full{grid-column:1/-1}
@@ -341,12 +338,11 @@ padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-b
 border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 }
 .bottom-tab{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:6px;background:transparent;color:#ffffffb8;font-size:10px;font-weight:700;cursor:pointer}
-.bottom-tab .tab-icon{font-size:17px;line-height:1}
+.bottom-tab .tab-icon{display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1}
 .bottom-tab.active{background:#ffffff24;color:white}
 @media(max-width:760px){
 .shell{width:calc(100% - 30px)}.post-list{grid-template-columns:1fr}
 .join-section{align-items:flex-start;flex-direction:column}
-.player-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:540px){
@@ -360,8 +356,8 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .field.full,.admin-post-form .field.full{grid-column:auto}
 .admin-room-list{grid-template-columns:1fr}.dialog-content{padding:17px}
 .dialog-title{font-size:20px}
-.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:105px}
-.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:calc(100% - 237px)}
+.performance-table.has-user th:nth-child(3),.performance-table.has-user td:nth-child(3){width:105px}
+.performance-table.has-user th:nth-child(4),.performance-table.has-user td:nth-child(4){width:calc(100% - 237px)}
 .performance-detail{align-items:flex-start;gap:11px}
 .performance-detail-jacket{width:88px;height:88px;flex-basis:88px}
 .performance-detail-level{font-size:19px}
@@ -409,10 +405,10 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <section class="page hidden" id="settingsPage">
 <div class="page-heading"><div><h1>Settings</h1><p>Account and display preferences.</p></div></div>
 <section class="panel"><div class="panel-heading"><div><h2>Appearance</h2><p>Choose the website theme.</p></div></div><div class="field"><label for="themeSelect">Theme</label><select id="themeSelect" class="theme-select"><option value="light">Light</option><option value="dark">Dark</option><option value="system" selected>System</option></select></div></section>
-<section class="panel">
+<section class="panel" id="playerLoginPanel">
 <div class="panel-heading"><div><h2>Player login</h2><p>Enter your Sonolus handle to load your ranked profile.</p></div></div>
 <form id="playerLoginForm"><div class="settings-grid"><div class="field"><label for="playerHandle">Sonolus handle</label><input id="playerHandle" type="text" inputmode="numeric" autocomplete="username" maxlength="24" placeholder="Player handle" required></div><div class="field hidden" id="adminPasswordField"><label for="adminPassword">Administrator password</label><input id="adminPassword" type="password" autocomplete="current-password"></div></div>
-<div class="form-actions"><button class="button primary" id="playerLoginButton" type="submit">Log in</button><button class="button hidden" id="playerLogout" type="button">Log out</button><span class="status" id="playerLoginStatus" role="status"></span></div></form>
+<div class="form-actions"><button class="button primary" id="playerLoginButton" type="submit">Log in</button><span class="status" id="playerLoginStatus" role="status"></span></div></form>
 </section>
 <section class="panel admin-panel hidden" id="adminPanel">
 <div class="panel-heading"><div><h2>Administrator</h2><p>Website and ranked data.</p></div><span class="admin-heading-status"><span class="admin-dot"></span> Authenticated</span></div>
@@ -435,11 +431,14 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <div class="field full"><label for="siteDiscord">Discord invite URL</label><input id="siteDiscord" type="url" maxlength="300" required></div>
 </div><div class="form-actions"><button class="button primary" id="siteSettingsSave" type="submit">Save information</button><span class="status" id="siteSettingsStatus" role="status"></span></div></form></div>
 </section>
+<section class="panel hidden" id="logoutSection">
+<div class="form-actions" style="margin-top:0"><button class="button danger" id="playerLogout" type="button">Log out</button><span class="status" id="logoutStatus" role="status"></span></div>
+</section>
 </section>
 </main>
 <nav class="bottom-nav" aria-label="Main navigation">
 <button class="bottom-tab active" type="button" data-page="home"><span class="tab-icon">⌂</span><span>Home</span></button>
-<button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span>Ranked</span></button>
+<button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span><span>Ranked</span></button>
 <button class="bottom-tab" type="button" data-page="settings"><span class="tab-icon">⚙</span><span>Settings</span></button>
 </nav>
 <dialog class="dialog" id="loginDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category">Player login</span><button class="dialog-close" id="loginDialogClose" type="button">×</button></div><div class="dialog-content"><form id="headerLoginForm"><div class="field"><label for="headerHandle">Sonolus handle</label><input id="headerHandle" type="text" inputmode="numeric" maxlength="24" required></div><div class="field hidden" id="headerPasswordField" style="margin-top:13px"><label for="headerPassword">Administrator password</label><input id="headerPassword" type="password" autocomplete="current-password"></div><div class="form-actions"><button class="button primary" id="headerLoginSubmit" type="submit">Log in</button><span class="status" id="headerLoginStatus" role="status"></span></div></form></div></div></dialog>
@@ -600,7 +599,8 @@ $('headerLogin').classList.toggle('hidden',logged);
 var effectiveName=(state.playerName&&state.playerName!=='Admin')?state.playerName:(state.playerNames[state.handle]||'Player');
 var tag=logged?effectiveName+'#'+state.handle:'';
 $('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
-$('playerLogout').classList.toggle('hidden',!logged);
+$('playerLoginPanel').classList.toggle('hidden',logged);
+$('logoutSection').classList.toggle('hidden',!logged);
 $('adminPanel').classList.toggle('hidden',!state.admin);
 $('createPostOpen').classList.toggle('hidden',!state.admin);
 }
@@ -724,6 +724,7 @@ state.admin=false;
 try{localStorage.removeItem('xx_admin_token');}catch(e){}
 clearPlayer();
 setStatus($('playerLoginStatus'),'Logged out.','success');
+setStatus($('logoutStatus'),'Logged out.','success');
 renderPosts();
 });
 function checkAdminSession(){
@@ -1042,14 +1043,14 @@ td.appendChild(wrap);
 
 var stats=make('div','performance-judgments');
 [
-['Perfect',p.perfect,'judg-perfect',false],
-['Great',p.great,'judg-great',false],
-['Good',p.good,'judg-good',false],
-['Miss',p.miss,'judg-miss',false],
-['Combo',p.combo,'',true]
+['Perfect',p.perfect,false],
+['Great',p.great,false],
+['Good',p.good,false],
+['Miss',p.miss,false],
+['Combo',p.combo,true]
 ].forEach(item=>{
-var box=make('div','judgment-stat'+(item[3]?' is-combo':''));
-var val=make('strong',item[2],item[1]===null||item[1]===undefined?'—':item[1]);
+var box=make('div','judgment-stat'+(item[2]?' is-combo':''));
+var val=make('strong','',item[1]===null||item[1]===undefined?'—':item[1]);
 box.append(make('span','',item[0]),val);
 stats.appendChild(box);
 });
@@ -1142,9 +1143,8 @@ if(data.handle&&resolvedName!=='Player')state.playerNames[String(data.handle)]=r
 var h=make('h3','player-summary-name',resolvedName+'#'+data.handle);
 c.appendChild(h);
 var perfs=Array.isArray(data.performances)?data.performances:[];
-var totalMatches=data.totalMatches!==undefined?data.totalMatches:(data.plays!==undefined?data.plays:(data.matches!==undefined?data.matches:perfs.length));
 var stats=make('div','player-summary-grid');
-[['Rank','#'+(data.rank||'—')],['!NDEX',intText(data.index)],['Total matches',intText(totalMatches)],['Performances',perfs.length]].forEach(x=>{
+[['Rank','#'+(data.rank||'—')],['!NDEX',intText(data.index)]].forEach(x=>{
 var box=make('div','summary-stat');
 box.append(make('span','',x[0]),make('strong','',x[1]));
 stats.appendChild(box);
