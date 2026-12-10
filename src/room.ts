@@ -33,7 +33,6 @@ import {
     type RoundKind,
     type RoundRecord,
 } from './scoring.ts'
-import { readChampionshipEditions } from './championship.ts'
 import {
     getAvailableEditions,
     getLiveEdition,
@@ -1007,15 +1006,10 @@ export class Room extends DurableObject<Env> {
             settings.title = defaultCustomRoomTitle(host.name)
         }
 
-        const championshipEditions = await readChampionshipEditions(this.env).catch((error) => {
-            console.error('[ROOM CONFIG] Could not load Championship editions:', error)
+        const editionOptions = await getAvailableEditions().catch((error) => {
+            console.error('[ROOM CONFIG] Could not load edition options:', error)
             return []
         })
-        const legacyEditions = await getAvailableEditions().catch((error) => {
-            console.error('[ROOM CONFIG] Could not load legacy edition options:', error)
-            return []
-        })
-        const editionOptions = [...championshipEditions.map(edition => edition.name), ...legacyEditions.filter(name => /^ULTIMATE\\s+\\d{4}$/i.test(name))].filter((name, index, all) => all.indexOf(name) === index)
 
         this.st.editionOptions = editionOptions
 
@@ -1083,32 +1077,8 @@ export class Room extends DurableObject<Env> {
                     ...(ultimateData.ultimate ? [ultimateData.ultimate] : []),
                 ]
             } else if (settings.type === 'tournament') {
-                const storedEdition = championshipEditions.find(edition => edition.name.toUpperCase() === settings.edition.toUpperCase() || edition.code.toUpperCase() === settings.edition.toUpperCase())
-                if (storedEdition) {
-                    const toSheetCharts = (items: typeof storedEdition.groupStage.A): SheetChart[] => items.map(chart => {
-                        const parsed = new URL(chart.url.replace(/^sonolus:\/\//i, 'https://'))
-                        const match = parsed.pathname.match(/\/levels\/([^/]+)\/?$/i)
-                        const name = match ? decodeURIComponent(match[1]!) : ''
-                        return { id: chart.id, url: chart.url, address: parsed.origin, name, displayTitle: chart.title || name, coverUrl: chart.jacketUrl || null }
-                    }).filter(chart => chart.name)
-                    const group = storedEdition.groups.find(item => item.id === settings.group || item.name.toLowerCase() === settings.group.toLowerCase())
-                    const set = group?.set ?? 'A'
-                    const groupCharts = storedEdition.groupStage.enabled ? storedEdition.groupStage[set] : storedEdition.groupStage.A
-                    const finalCharts = storedEdition.finalsCharts.separateBrackets ? storedEdition.finalsCharts.upper : storedEdition.finalsCharts.standard
-                    const groupPool = toSheetCharts(groupCharts)
-                    const finalPool = toSheetCharts(finalCharts)
-                    poolCharts = settings.group ? groupPool : finalPool
-                    editionData = {
-                        edition: storedEdition.name,
-                        groupStage: groupPool,
-                        final: finalPool,
-                        divisions: Object.fromEntries(storedEdition.participants.map(participant => [participant.handle, storedEdition.groups.find(item => item.id === participant.groupId)?.name ?? ''])),
-                        ultimateParticipants: [],
-                    }
-                } else {
-                    editionData = await getEditionData(settings.edition)
-                    poolCharts = chartsForTournament(editionData, settings.group)
-                }
+                editionData = await getEditionData(settings.edition)
+                poolCharts = chartsForTournament(editionData, settings.group)
             }
         } catch (error) {
             console.error(

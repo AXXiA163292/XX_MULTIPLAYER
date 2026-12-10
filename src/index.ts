@@ -29,9 +29,6 @@ export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
 import { DEFAULT_REGISTERED_USERS, handleForDiscordId, isRegistered, normalizeRegisteredUsers, seasonById } from './ranking.ts'
-import { readChampionshipStore, writeChampionshipStore, normalizeChampionshipStore } from './championship.ts'
-import { readUserDirectory, writeUserDirectory, normalizeUserDirectory, isDirectoryRankedUser } from './users.ts'
-import { calculatePP } from './pp.ts'
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
     SONOLUS_ASSETS_BUCKET?: R2Bucket
@@ -77,15 +74,15 @@ const REGISTERED_USERS_KEY = 'ranking/registered-users.json'
 
 async function readRegisteredUsers(env: WorkerEnv) {
     const bucket = communityBucket(env)
-    if (!bucket) return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
+    if (!bucket) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
 
     const object = await bucket.get(REGISTERED_USERS_KEY)
-    if (!object) return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
+    if (!object) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
 
     try {
-        return normalizeRegisteredUsers(await object.json()).filter(user => Boolean(user.discordId))
+        return normalizeRegisteredUsers(await object.json())
     } catch {
-        return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
+        return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
     }
 }
 
@@ -1248,8 +1245,48 @@ export default {
         }
 
         if (path === '/api/admin/registered-users' && req.method === 'PUT') {
-            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
-            return message(410, 'Manage users from the user directory. Only users with a Discord ID are included in Rankma.')
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            const bucket = communityBucket(env)
+
+            if (!bucket) {
+                return message(503, 'Community storage is unavailable.')
+            }
+
+            let body: any
+
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid registered-player data.')
+            }
+
+            if (!Array.isArray(body?.users)) {
+                return message(400, 'A users array is required.')
+            }
+
+            const users = normalizeRegisteredUsers(body.users)
+
+            if (users.length !== body.users.length) {
+                return message(400, 'Some entries are invalid or duplicated.')
+            }
+
+            await bucket.put(
+                REGISTERED_USERS_KEY,
+                JSON.stringify(users),
+                {
+                    httpMetadata: {
+                        contentType: 'application/json',
+                    },
+                },
+            )
+
+            return json({
+                ok: true,
+                users,
+            })
         }
 
         if (path === '/api/admin/login' && req.method === 'POST') {

@@ -63,8 +63,8 @@ export function renderSitePage(args: {
     const bannerUrl = `${base}/sonolus/server/banner`
     const sonolusHost = base.replace(/^https?:\/\//, '')
     const sonolusUrl = `https://open.sonolus.com/${sonolusHost}/`
-    const embedTitle = config.tagline || DEFAULT_SITE_CONFIG.tagline
-    const embedDescription = config.title || 'XX!'
+    const embedTitle = "AXX!A's Server"
+    const embedDescription = 'XX!'
 
     const favicon = args.hasIcon
         ? `<link rel="icon" type="image/png" href="${escapeHtml(iconUrl)}">`
@@ -80,7 +80,9 @@ export function renderSitePage(args: {
 <meta name="apple-mobile-web-app-title" content="XX!">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#a34e79">
+<link rel="canonical" href="https://xx.axxia163292.workers.dev/">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://xx.axxia163292.workers.dev/">
 <meta property="og:title" content="${escapeHtml(embedTitle)}">
 <meta property="og:description" content="${escapeHtml(embedDescription)}">
 <meta property="og:image" content="${escapeHtml(iconUrl)}">
@@ -366,13 +368,14 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .performance-judgments{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .judgment-stat{padding:7px 3px}.judgment-stat strong{font-size:13px}
 }
+.championship-chart{display:flex;align-items:center;gap:12px;padding:8px 0}.championship-chart img{width:48px;height:48px;object-fit:cover;border-radius:9px;background:var(--surface2)}.championship-chart a{color:var(--accent);font-weight:700;text-decoration:none}.championship-meta{color:var(--muted);font-size:13px}.championship-group,.championship-phase{padding:12px 0;border-top:1px solid var(--line)}.championship-participant{display:flex;justify-content:space-between;gap:12px;padding:6px 0}.admin-json{width:100%;min-height:300px;font:12px/1.5 ui-monospace,monospace}.pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pp-result{font-family:var(--display);font-size:28px;font-weight:800;color:var(--accent)}@media(max-width:600px){.pp-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
 </style>
 </head>
 <body>
 <header class="topbar" id="topbar" data-user-watermark="">
 <div class="topbar-inner">
-<a class="brand" href="/" aria-label="XX! home"><img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'"><span>XX!</span></a>
+<div class="brand"><img class="brand-icon" src="${escapeHtml(iconUrl)}" alt="" onerror="this.style.display='none'"><span>AXX!A's Server</span><a href="https://xx.axxia163292.workers.dev" aria-label="XX! website">XX!</a></div>
 <div class="header-actions" id="headerActions">
 <button class="header-login" id="headerLogin" type="button">Log in</button>
 <a class="header-link discord" id="discordNav" href="${escapeHtml(config.discordUrl)}" target="_blank" rel="noopener">Discord</a>
@@ -397,13 +400,28 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </section>
 <section class="page hidden" id="rankedPage">
 <div class="page-heading"><div class="ranked-header-row"><div><h1>Ranked Match</h1><p>Season rankings and ranked performances.</p></div><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select></div></div>
-<div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
+<div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button><button class="rank-tab" type="button" data-rank-tab="calculator">PP calculator</button></div>
 <section class="panel">
 <div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><div class="rank-controls"><select id="rankSort" class="hidden" aria-label="Sort performances"><option value="pp">Sort: PP</option><option value="date">Sort: Date</option></select><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div></div>
 <div id="rankContent"><div class="empty-state"><strong>Loading ranking</strong></div></div>
 </section>
+<section class="panel hidden" id="ppCalculatorPanel"><div class="panel-heading"><div><h2>PP calculator</h2><p>Uses the same formula as the XX! multiplayer worker.</p></div></div>
+<form id="ppCalculatorForm"><div class="pp-grid">
+<div class="field"><label for="ppRating">Chart rating</label><input id="ppRating" type="number" min="1" max="60" step="0.1" value="31" required></div>
+<div class="field"><label for="ppNoteCount">Note count</label><input id="ppNoteCount" type="number" min="1" step="1" value="1000" required></div>
+<div class="field"><label for="ppDifficulty">Difficulty</label><select id="ppDifficulty"><option>MASTER</option><option>APPEND</option><option>EXPERT</option><option>HARD</option><option>NORMAL</option><option>EASY</option></select></div>
+<div class="field"><label for="ppSpeed">Speed</label><input id="ppSpeed" type="number" min="0.5" max="2" step="0.01" value="1" required></div>
+<div class="field"><label for="ppGreat">Great</label><input id="ppGreat" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppGood">Good</label><input id="ppGood" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppBad">Bad</label><input id="ppBad" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppMiss">Miss</label><input id="ppMiss" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppCombo">Max combo</label><input id="ppCombo" type="number" min="0" step="1" value="1000" required></div>
+<div class="field"><label for="ppSource">Constant source</label><select id="ppSource"><option value="rating">Rating</option><option value="custom">Custom</option><option value="39s">39s</option></select></div>
+</div><div class="form-actions"><button class="button primary" type="submit">Calculate PP</button><span class="status" id="ppStatus" role="status"></span></div></form>
+<div class="panel hidden" id="ppResultPanel" style="margin-top:14px"><div class="pp-result" id="ppResultValue">0.0 pp</div><div class="muted" id="ppResultDetails"></div></div></section>
 <section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 </section>
+<section class="page hidden" id="championshipPage"><div class="page-heading"><div><h1>Championship</h1><p>Current editions, groups, schedules and results.</p></div><button class="button small" id="championshipRefresh" type="button">↻ Refresh</button></div><div id="championshipContent"><div class="empty-state">Loading Championship...</div></div></section>
 <section class="page hidden" id="settingsPage">
 <div class="page-heading"><div><h1>Settings</h1><p>Account and display preferences.</p></div></div>
 <section class="panel"><div class="panel-heading"><div><h2>Appearance</h2><p>Choose the website theme.</p></div></div><div class="field"><label for="themeSelect">Theme</label><select id="themeSelect" class="theme-select"><option value="light">Light</option><option value="dark">Dark</option><option value="system" selected>System</option></select></div></section>
@@ -426,7 +444,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </form>
 </div>
 <div class="admin-subsection"><div class="panel-heading"><div><h3>Active rooms</h3><p id="adminRoomsTotal"></p></div><button class="button small" id="adminRoomsRefresh" type="button">Refresh</button></div><div class="admin-room-list" id="adminRooms"></div></div>
-<div class="admin-subsection"><h3>Public site information</h3><form id="siteSettingsForm"><div class="settings-grid">
+<div class="admin-subsection"><h3>Championship management</h3><p class="muted">Edit complete edition data, including chart sets, phase dates, groups, participants, SK!LL and results.</p><div class="form-actions"><button class="button" id="championshipAdminLoad" type="button">Load editions</button><button class="button primary" id="championshipAdminSave" type="button">Save editions</button><span class="status" id="championshipAdminStatus"></span></div><div class="field"><label for="championshipJson">Editions JSON</label><textarea id="championshipJson" class="admin-json" spellcheck="false"></textarea></div></div><div class="admin-subsection"><h3>User directory</h3><p class="muted">Users with a Discord ID are synchronized to Rankma. Users without one remain available for Championship participants.</p><div class="form-actions"><button class="button" id="userDirectoryLoad" type="button">Load users</button><button class="button primary" id="userDirectorySave" type="button">Save users</button><span class="status" id="userDirectoryStatus"></span></div><div class="field"><label for="userDirectoryJson">Users JSON</label><textarea id="userDirectoryJson" class="admin-json" spellcheck="false"></textarea></div></div><div class="admin-subsection"><h3>Public site information</h3><form id="siteSettingsForm"><div class="settings-grid">
 <div class="field"><label for="siteTitle">Site title</label><input id="siteTitle" maxlength="60"></div>
 <div class="field"><label for="siteTagline">Tagline</label><input id="siteTagline" maxlength="100"></div>
 <div class="field full"><label for="siteDescription">Description</label><textarea id="siteDescription" maxlength="500"></textarea></div>
@@ -441,6 +459,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <nav class="bottom-nav" aria-label="Main navigation">
 <button class="bottom-tab active" type="button" data-page="home"><span class="tab-icon">⌂</span><span>Home</span></button>
 <button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span><span>Ranked</span></button>
+<button class="bottom-tab" type="button" data-page="championship"><span class="tab-icon">✦</span><span>Championship</span></button>
 <button class="bottom-tab" type="button" data-page="settings"><span class="tab-icon">⚙</span><span>Settings</span></button>
 </nav>
 <dialog class="dialog" id="loginDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category">Player login</span><button class="dialog-close" id="loginDialogClose" type="button">×</button></div><div class="dialog-content"><form id="headerLoginForm"><div class="field"><label for="headerHandle">Sonolus handle</label><input id="headerHandle" type="text" inputmode="numeric" maxlength="24" required></div><div class="field hidden" id="headerPasswordField" style="margin-top:13px"><label for="headerPassword">Administrator password</label><input id="headerPassword" type="password" autocomplete="current-password"></div><div class="form-actions"><button class="button primary" id="headerLoginSubmit" type="submit">Log in</button><span class="status" id="headerLoginStatus" role="status"></span></div></form></div></div></dialog>
@@ -460,7 +479,7 @@ var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
 var PLACEHOLDER_JACKET="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23888' fill-opacity='.25'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='%23888'%3E%3F%3C/text%3E%3C/svg%3E";
 var state={
-posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
+posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',championships:[],
 rankData:null,handle:'',playerName:'',
 playerData:null,adminToken:'',admin:false,theme:'system',
 registeredUsers:[],playerNames:{},perfSort:'pp',
@@ -588,16 +607,18 @@ $('themeSelect').addEventListener('change',function(){applyTheme(this.value);});
 if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(state.theme==='system')applyTheme('system');});
 
 function setPage(page){
-if(!['home','ranked','settings'].includes(page))page='home';
+if(!['home','ranked','championship','settings'].includes(page))page='home';
 state.page=page;
 $('homePage').classList.toggle('hidden',page!=='home');
 $('rankedPage').classList.toggle('hidden',page!=='ranked');
+$('championshipPage').classList.toggle('hidden',page!=='championship');
 $('settingsPage').classList.toggle('hidden',page!=='settings');
 document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===page));
 if(page==='ranked'){
 loadSeasons().then(()=>loadRanking());
 if(state.handle)loadPlayerProfile();
 }
+if(page==='championship')loadChampionship();
 if(page==='settings'&&state.admin)loadAdminDashboard();
 history.replaceState(null,'','#'+page);
 }
@@ -1331,16 +1352,62 @@ function setRankTab(tab){
 state.rankTab=tab;
 state.expandedPerformance='';
 document.querySelectorAll('[data-rank-tab]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-rank-tab')===tab));
-$('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':'Top performances';
-$('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':'Top ranked performances for the selected season.';
+$('ppCalculatorPanel').classList.toggle('hidden',tab!=='calculator');
+$('rankContent').classList.toggle('hidden',tab==='calculator');
+$('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':tab==='performances'?'Top performances':'PP calculator';
+$('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':tab==='performances'?'Top ranked performances for the selected season.':'Calculate PP with the multiplayer worker formula.';
 $('rankSort').classList.toggle('hidden',tab!=='performances');
-loadRanking();
+if(tab!=='calculator')loadRanking();
 }
 $('rankTabs').addEventListener('click',e=>{
 var b=e.target.closest('[data-rank-tab]');
 if(b)setRankTab(b.getAttribute('data-rank-tab'));
 });
 $('rankRefresh').addEventListener('click',loadRanking);
+$('championshipRefresh').addEventListener('click',loadChampionship);
+$('ppCalculatorForm').addEventListener('submit',function(e){
+e.preventDefault();
+var payload={rating:Number($('ppRating').value),noteCount:Number($('ppNoteCount').value),great:Number($('ppGreat').value),good:Number($('ppGood').value),bad:Number($('ppBad').value),miss:Number($('ppMiss').value),combo:Number($('ppCombo').value),difficulty:$('ppDifficulty').value,speed:Number($('ppSpeed').value),constantSource:$('ppSource').value};
+setStatus($('ppStatus'),'Calculating...',null,0);
+api('/api/pp/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(result=>{
+$('ppResultPanel').classList.remove('hidden');
+$('ppResultValue').textContent=numberText(result.pp,1)+' pp';
+$('ppResultDetails').textContent='Chart rating '+numberText(result.chartRating,2)+' · ARC '+numberText(result.arc,4)+' · AIM '+numberText(result.aim,4)+' · SKILL '+numberText(result.skill,4)+' · Perfect '+intText(result.perfect);
+setStatus($('ppStatus'),'Calculated.','success');
+}).catch(err=>setStatus($('ppStatus'),err.message||'Could not calculate PP.','error'));
+});
+function renderChampionshipChart(chart){
+var row=make('div','championship-chart'),img=make('img'),details=make('div');
+img.src=chart.jacketUrl||PLACEHOLDER_JACKET;img.alt='';
+var link=make('a','',chart.title||chart.id||'Open chart');link.href=chart.url;link.target='_blank';link.rel='noopener';
+details.appendChild(link);details.appendChild(make('div','championship-meta',chart.url||''));row.append(img,details);return row;
+}
+function renderChampionship(){
+var root=$('championshipContent');root.textContent='';
+if(!state.championships.length){root.appendChild(make('div','empty-state','No active Championship editions have been published yet.'));return;}
+state.championships.forEach(edition=>{
+var card=make('section','panel'),periods=edition.periods||{};
+card.append(make('h2','',edition.name+' · '+edition.code),make('div','championship-meta',edition.theme||'Championship edition'));
+[['Spotlight',periods.spotlight],['Qualification',periods.qualification],['Finals',periods.finals]].forEach(pair=>{var p=pair[1]||{},phase=make('div','championship-phase');phase.append(make('strong','',pair[0]),make('div','championship-meta',(p.startsAt||'Date to be announced')+' → '+(p.endsAt||'Date to be announced')));card.appendChild(phase);});
+var q=edition.qualification||{};['A','B'].forEach(set=>{var charts=q.enabled?(q[set]||[]):set==='A'?(q.A||[]):[];if(charts.length){card.appendChild(make('h3','','Qualification'+(q.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
+var gs=edition.groupStage||{};['A','B'].forEach(set=>{var charts=gs.enabled?(gs[set]||[]):set==='A'?(gs.A||[]):[];if(charts.length){card.appendChild(make('h3','','Group stage'+(gs.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
+var fs=edition.finalsCharts||{},finals=fs.separateBrackets?[...(fs.upper||[]),...(fs.lower||[])]:fs.standard||[];
+if(finals.length){card.appendChild(make('h3','','Finals'));finals.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
+(edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+' · Set '+group.set));var p=group.period||periods.groups&&periods.groups[group.id]||{};g.appendChild(make('div','championship-meta',(p.startsAt||'Schedule pending')+' → '+(p.endsAt||'Schedule pending')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);});card.appendChild(g);});
+root.appendChild(card);
+});
+}
+function loadChampionship(){
+$('championshipContent').textContent='Loading Championship...';
+return api('/api/championship').then(data=>{state.championships=Array.isArray(data.editions)?data.editions:[];renderChampionship();}).catch(err=>{$('championshipContent').textContent=err.message||'Could not load Championship.';});
+}
+function loadChampionshipAdmin(){if(!state.admin)return Promise.resolve();return api('/api/admin/championship').then(data=>{$('championshipJson').value=JSON.stringify(data,null,2);setStatus($('championshipAdminStatus'),'Edit the JSON and save.','success');}).catch(err=>setStatus($('championshipAdminStatus'),err.message||'Could not load editions.','error'));}
+$('championshipAdminLoad').addEventListener('click',loadChampionshipAdmin);
+$('championshipAdminSave').addEventListener('click',function(){if(!state.admin)return;var data;try{data=JSON.parse($('championshipJson').value);}catch(e){setStatus($('championshipAdminStatus'),'Invalid JSON.','error');return;}api('/api/admin/championship',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(result=>{$('championshipJson').value=JSON.stringify(result,null,2);setStatus($('championshipAdminStatus'),'Championship saved.','success');loadChampionship();}).catch(err=>setStatus($('championshipAdminStatus'),err.message||'Could not save editions.','error'));});
+function loadUserDirectory(){if(!state.admin)return Promise.resolve();return api('/api/admin/users').then(data=>{$('userDirectoryJson').value=JSON.stringify({users:data.users||[]},null,2);setStatus($('userDirectoryStatus'),'User directory loaded.','success');}).catch(err=>setStatus($('userDirectoryStatus'),err.message||'Could not load users.','error'));}
+$('userDirectoryLoad').addEventListener('click',loadUserDirectory);
+$('userDirectorySave').addEventListener('click',function(){if(!state.admin)return;var data;try{data=JSON.parse($('userDirectoryJson').value);}catch(e){setStatus($('userDirectoryStatus'),'Invalid JSON.','error');return;}api('/api/admin/users',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(result=>{$('userDirectoryJson').value=JSON.stringify({users:result.users||[]},null,2);setStatus($('userDirectoryStatus'),'User directory saved. Rankma registrations synchronized.','success');}).catch(err=>setStatus($('userDirectoryStatus'),err.message||'Could not save users.','error'));});
+
 $('rankSort').addEventListener('change',function(){
 state.perfSort=this.value==='date'?'date':'pp';
 state.expandedPerformance='';
@@ -1512,6 +1579,8 @@ function loadAdminDashboard(){
 if(!state.admin||!state.adminToken)return Promise.resolve();
 setStatus($('adminStatus'),'Loading dashboard...',null,0);
 loadRegisteredUsers();
+loadChampionshipAdmin();
+loadUserDirectory();
 return Promise.all([
 api('/api/site'),
 api('/api/ranked?page=1'),
@@ -1585,7 +1654,7 @@ updateHeader();
 });
 safeRun('init-page',function(){
 var initialPage=String(location.hash||'').replace('#','');
-if(['home','ranked','settings'].indexOf(initialPage)===-1)initialPage='home';
+if(['home','ranked','championship','settings'].indexOf(initialPage)===-1)initialPage='home';
 setPage(initialPage);
 });
 safeRun('init-posts',loadPosts);

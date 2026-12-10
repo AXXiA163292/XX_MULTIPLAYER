@@ -38,6 +38,7 @@ export type ChampionshipResult = {
 
 export type ChampionshipParticipant = {
     handle: string
+    displayName: string
     groupId: string
     skill: number | null
     results: ChampionshipResult[]
@@ -171,6 +172,7 @@ const cleanParticipant = (value: unknown): ChampionshipParticipant | null => {
 
     return {
         handle,
+        displayName: cleanText(raw.displayName, 48),
         groupId: cleanText(raw.groupId, 32),
         skill: skill !== null && Number.isFinite(skill) && skill >= 0
             ? Math.min(skill, 100000)
