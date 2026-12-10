@@ -671,18 +671,42 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 
 <script>
 (function(){
-window.__XX_BOOT_ERRORS__=[];
-function recordBootError(kind,err){
-var msg=String(err&&(err.stack||err.message)||err||'Unknown error');
-window.__XX_BOOT_ERRORS__.push('['+kind+'] '+msg);
+var diag=window.__XX_DIAG__={version:2,bootAt:Date.now(),bootRecorderStarted:true,events:[],errors:[],rejections:[],csp:[]};
+function safeString(value){
+try{return String(value&&value.stack||value&&value.message||value||'Unknown');}catch(e){return '[unprintable]';}
 }
+function record(kind,detail){
+var item={kind:kind,at:Date.now(),detail:safeString(detail)};
+diag.events.push(item);
+if(kind==='error')diag.errors.push(item);
+if(kind==='unhandledrejection')diag.rejections.push(item);
+if(kind==='csp')diag.csp.push(item);
+if(diag.events.length>100)diag.events.shift();
+}
+window.__XX_BOOT_ERRORS__=[];
+window.__XX_DIAG_RECORD__=record;
+record('boot-recorder','First inline diagnostic script executed');
 window.addEventListener('error',function(e){
+var target=e.target&&e.target!==window?((e.target.tagName||'element')+' '+(e.target.src||e.target.href||'')):'window';
 var where=(e.filename||location.href)+':'+(e.lineno||0)+':'+(e.colno||0);
-recordBootError('error',(e.message||'JavaScript error')+' @ '+where+(e.error&&e.error.stack?'\n'+e.error.stack:''));
-});
+var detail=(e.message||'Resource or JavaScript error')+' @ '+where+' | target='+target;
+if(e.error&&e.error.stack)detail+='\n'+e.error.stack;
+window.__XX_BOOT_ERRORS__.push('[error] '+detail);
+record('error',detail);
+},true);
 window.addEventListener('unhandledrejection',function(e){
-recordBootError('unhandledrejection',e.reason);
+var detail=safeString(e.reason);
+window.__XX_BOOT_ERRORS__.push('[unhandledrejection] '+detail);
+record('unhandledrejection',detail);
 });
+window.addEventListener('securitypolicyviolation',function(e){
+record('csp','directive='+e.violatedDirective+' | blocked='+e.blockedURI+' | source='+e.sourceFile+' | line='+e.lineNumber+' | disposition='+e.disposition);
+});
+['readystatechange','DOMContentLoaded','load','pageshow'].forEach(function(name){
+var target=name==='readystatechange'||name==='DOMContentLoaded'?document:window;
+target.addEventListener(name,function(){record('lifecycle',name+' | readyState='+document.readyState);});
+});
+record('document','url='+location.href+' | readyState='+document.readyState+' | scripts='+document.scripts.length);
 })();
 </script>
 <script>
@@ -2762,21 +2786,29 @@ frame.onload=function(){clearTimeout(timer);resolve();};
 });
 var w=frame.contentWindow;
 var d=frame.contentDocument;
+await new Promise(function(resolve){setTimeout(resolve,1200);});
+var scripts=d?Array.from(d.querySelectorAll('script')):[];
+var mainScript=scripts.find(function(s){return (s.textContent||'').includes('__XX_MAIN_STATE__');});
+var boot=w&&w.__XX_DIAG__?w.__XX_DIAG__:null;
 var waitStarted=Date.now();
 while(w&&w.__XX_MAIN_STATE__&&!w.__XX_MAIN_STATE__.loadPostsSettled&&Date.now()-waitStarted<10000){await new Promise(function(resolve){setTimeout(resolve,100);});}
 var mainState=w&&w.__XX_MAIN_STATE__;
 add('Homepage iframe','OK','The actual homepage loaded in an isolated frame.');
 add('Iframe script state',d&&d.querySelector('script')?'OK':'FAIL','Script element: '+!!(d&&d.querySelector('script')));
-add('Main script execution',mainState&&mainState.started?'OK':'FAIL',mainState?'Started: '+mainState.started+' | loadPosts calls: '+mainState.loadPostsCalls:'Main script did not set its execution marker');
+add('Main script execution',mainState&&mainState.started?'OK':'FAIL',mainState?'Started: '+mainState.started+' | loadPosts calls: '+mainState.loadPostsCalls+' | rendered: '+mainState.postsRendered:'Main script did not set its execution marker');
 add('Homepage posts request',mainState&&mainState.loadPostsSettled?'OK':mainState?'WARN':'FAIL',mainState?'settled: '+mainState.loadPostsSettled+' | calls: '+mainState.loadPostsCalls+' | error: '+(mainState.loadPostsError||'none'):'No main-script state');
 add('Iframe posts state',d&&d.getElementById('postList')?'OK':'FAIL','Posts panel exists: '+!!(d&&d.getElementById('postList')));
-add('Iframe page state',d&&d.documentElement.getAttribute('data-theme')?'OK':'WARN','Theme: '+(d&&d.documentElement.getAttribute('data-theme')));
+add('Iframe page state',d&&d.documentElement.getAttribute('data-theme')?'OK':'WARN','Theme: '+(d&&d.documentElement.getAttribute('data-theme'))+' | readyState: '+(d&&d.readyState));
 var bootErrors=w&&Array.isArray(w.__XX_BOOT_ERRORS__)?w.__XX_BOOT_ERRORS__:[];
 var postListEl=d&&d.getElementById('postList');
 var postListText=postListEl?postListEl.textContent:'';
 var postCards=postListEl?postListEl.querySelectorAll('.post-card').length:0;
-add('Iframe runtime errors',bootErrors.length?'FAIL':'OK',bootErrors.length?bootErrors.join(' | '):'No uncaught errors captured');
-add('Iframe posts render',postCards>0?'OK':mainState&&mainState.loadPostsSettled?'WARN':'FAIL','postCards: '+postCards+' | API posts: '+(mainState?mainState.postCount:'unknown')+' | postList text: '+(postListText||'').slice(0,120));
+add('Captured JavaScript/resource errors',bootErrors.length?'FAIL':'OK',bootErrors.length?bootErrors.join(' | '):'No error events captured');
+add('Captured CSP violations',boot&&boot.csp.length?'FAIL':'OK',boot&&boot.csp.length?boot.csp.map(function(x){return x.detail;}).join(' || '):'No CSP violations captured');
+add('Boot event timeline',boot&&boot.events.length?'OK':'WARN',boot?boot.events.map(function(x){return x.kind+'@'+x.at+': '+x.detail;}).join(' || '):'No boot timeline available');
+var resources=w&&w.performance?w.performance.getEntriesByType('resource').filter(function(x){return /api\/site|debug-frame/.test(x.name);}):[];
+add('Iframe network resources',resources.length?'OK':'WARN',resources.map(function(x){return x.name+' | '+Math.round(x.duration)+'ms | '+(x.transferSize||0)+' bytes';}).join(' || ')||'No matching resource timing entries');
+add('Iframe posts render',postCards>0?'OK':mainState&&mainState.loadPostsSettled?'WARN':'FAIL','postCards: '+postCards+' | API posts: '+(mainState?mainState.postCount:'unknown')+' | postList text: '+(postListText||'').slice(0,160));
 frame.remove();
 }catch(e){
 add('Homepage iframe','FAIL',errorText(e));
