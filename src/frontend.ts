@@ -1392,7 +1392,7 @@ var fs=edition.finalsCharts||{},finals=fs.separateBrackets?[...(fs.upper||[]),..
 if(finals.length){card.appendChild(make('h3','','Finals'));if(fs.separateBrackets){card.appendChild(make('h4','','Upper bracket'));(fs.upper||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));card.appendChild(make('h4','','Lower bracket'));(fs.lower||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));}else finals.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
 (edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+' · Set '+group.set));var p=group.period||periods.groups&&periods.groups[group.id]||{};g.appendChild(make('div','championship-meta',(p.startsAt||'Schedule pending')+' → '+(p.endsAt||'Schedule pending')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);(u.results||[]).forEach(result=>{var detail=make('div','championship-meta',(result.label||result.phase)+': '+(result.value||'')+(result.note?' · '+result.note:''));g.appendChild(detail);});});card.appendChild(g);});
 root.appendChild(card);
-});});
+});
 }
 function loadChampionship(){
 $('championshipContent').textContent='Loading Championship...';

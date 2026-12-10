@@ -690,10 +690,11 @@ export class Room extends DurableObject<Env> {
                     : null,
             }
 
+            const storedRoomType = String(this.st.settings.type)
             if (
-                this.st.settings.type === 'groupStage' ||
-                this.st.settings.type === 'final' ||
-                this.st.settings.type === 'ultimateEdition'
+                storedRoomType === 'groupStage' ||
+                storedRoomType === 'final' ||
+                storedRoomType === 'ultimateEdition'
             ) {
                 this.st.settings.type = 'tournament'
             }
