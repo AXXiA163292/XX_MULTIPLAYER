@@ -673,16 +673,35 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 (function(){
 'use strict';
 var $=function(id){var n=document.getElementById(id);if(n)return n;n=document.createElement('div');n.showModal=n.close=function(){};return n;};
+function showInitError(label,err){
+var list=document.getElementById('postList');
+if(!list)return;
+list.textContent='';
+var box=document.createElement('div');
+box.className='empty-state';
+var title=document.createElement('strong');
+title.textContent='Frontend initialization error';
+var detail=document.createElement('div');
+detail.textContent=label+': '+String(err&&err.message?err.message:err||'Unknown error');
+box.appendChild(title);
+box.appendChild(detail);
+list.appendChild(box);
+}
 function safeRun(label,fn){
 try{
 return fn();
 }catch(err){
-if(typeof console!=='undefined'&&console.warn){
-console.warn('[Init:'+label+']',err);
-}
+if(typeof console!=='undefined'&&console.warn)console.warn('[Init:'+label+']',err);
+if(String(label).indexOf('init-')===0)showInitError(label,err);
 return undefined;
 }
 }
+window.addEventListener('error',function(e){
+if(e.message||e.error)showInitError('JavaScript',e.error||e.message);
+});
+window.addEventListener('unhandledrejection',function(e){
+showInitError('Promise',e.reason);
+});
 var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
 var PLACEHOLDER_JACKET="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23888' fill-opacity='.25'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='%23888'%3E%3F%3C/text%3E%3C/svg%3E";
@@ -1124,7 +1143,7 @@ var list=$('postList');
 list.textContent='';
 list.appendChild(make('div','empty-state','Loading updates...'));
 }
-return api('/api/site',{timeout:8000}).then(data=>{
+return Promise.resolve().then(()=>api('/api/site',{timeout:8000})).then(data=>{
 state.posts=Array.isArray(data.posts)?data.posts:[];
 state.rooms=Array.isArray(data.rooms)?data.rooms:[];
 if(data.settings){
