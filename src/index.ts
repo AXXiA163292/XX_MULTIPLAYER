@@ -2290,3 +2290,962 @@ export default {
                 items: slice.map(buildPostItemWithBadges),
                 searches: [],
             })
+        }
+
+        if (path === '/sonolus/posts/create' && req.method === 'POST') {
+            const session = await sessionOf(req, env, url)
+            if (!session) return new Response(null, { status: 401 })
+
+            if (!canManagePosts(session)) {
+                return message(403, 'Only handle 163292 can publish posts.')
+            }
+
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid post data.')
+            }
+
+            const values = new URLSearchParams(String(body.values ?? ''))
+            const category = resolveCategory(url, req, body, values)
+            if (!category) {
+                return message(400, 'Invalid or missing post category.')
+            }
+
+            return createCategoryPost(env, session, category, values, false)
+        }
+
+        const postCommunityInfo = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/info$/)
+
+        if (postCommunityInfo && req.method === 'GET') {
+            const itemName = postCommunityInfo[1]!
+            const session = await sessionOf(req, env, url)
+
+            if (isChatItemName(itemName)) {
+                if (!session || !isStaffChatHandle(session.user.handle)) {
+                    return json({ creates: [], actions: [], topComments: [] })
+                }
+
+                await chatStub(env).markRead(session.user.handle)
+
+                const messages = await chatStub(env).listMessages().catch(() => [])
+                return json({
+                    creates: [],
+                    actions: [chatActionForm],
+                    topComments: formatChatCommunityComments(messages, session, 0).comments.slice(0, 3),
+                })
+            }
+
+            const post = await lobby(env).getPost(itemName).catch(() => null)
+            if (!post) {
+                return json({ creates: [], actions: [], topComments: [] })
+            }
+
+            return json({
+                creates: [],
+                actions: [postCommentForm],
+                topComments: formatPostComments(post, session, 0).comments.slice(0, 3),
+            })
+        }
+
+        const postCommunitySubmit = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/submit$/)
+
+        if (postCommunitySubmit && req.method === 'POST') {
+            const itemName = postCommunitySubmit[1]!
+            const session = await sessionOf(req, env, url)
+            if (!session) return new Response(null, { status: 401 })
+
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid community action.')
+            }
+
+            const values = new URLSearchParams(String(body.values ?? ''))
+            const actionType = values.get('type')
+
+            if (isChatItemName(itemName)) {
+                if (!isStaffChatHandle(session.user.handle)) {
+                    return message(403, 'Chat is restricted.')
+                }
+
+                const text = extractCommentText(values)
+                if (!text) {
+                    return message(400, 'Message cannot be empty.')
+                }
+
+                await chatStub(env).addMessage({
+                    handle: session.user.handle,
+                    author: session.user.name || session.user.handle,
+                    text: text.slice(0, 500),
+                })
+
+                return json({
+                    key: '',
+                    hashes: [],
+                    shouldUpdateCommunity: true,
+                    shouldUpdateComments: true,
+                })
+            }
+
+            const post = await lobby(env).getPost(itemName).catch(() => null)
+            if (!post) return new Response(null, { status: 404 })
+
+            if (actionType === 'likePost') {
+                await lobby(env).togglePostLike(itemName, session.user.handle)
+                return json({
+                    key: '',
+                    hashes: [],
+                    shouldUpdateCommunity: true,
+                    shouldUpdateComments: true,
+                })
+            }
+
+            if (actionType === 'pinPost') {
+                if (!canManagePosts(session)) {
+                    return message(403, 'Only handle 163292 can pin posts.')
+                }
+                await lobby(env).togglePostPin(itemName)
+                return json({
+                    key: '',
+                    hashes: [],
+                    shouldUpdateCommunity: true,
+                    shouldUpdateComments: true,
+                })
+            }
+
+            const text = extractCommentText(values)
+            if (!text) {
+                return message(400, 'Comment cannot be empty.')
+            }
+
+            await lobby(env).addPostComment(itemName, {
+                handle: session.user.handle,
+                author: session.user.name || session.user.handle,
+                text: text.slice(0, 500),
+            })
+
+            return json({
+                key: '',
+                hashes: [],
+                shouldUpdateCommunity: true,
+                shouldUpdateComments: true,
+            })
+        }
+
+        const postCommentsList = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/comments\/list$/)
+
+        if (postCommentsList && req.method === 'GET') {
+            const itemName = postCommentsList[1]!
+            const session = await sessionOf(req, env, url)
+            const page = Math.max(0, Number(url.searchParams.get('page') ?? '0') || 0)
+
+            if (isChatItemName(itemName)) {
+                if (!session || !isStaffChatHandle(session.user.handle)) {
+                    return json({ pageCount: 1, comments: [] })
+                }
+
+                const messages = await chatStub(env).listMessages().catch(() => [])
+                return json(formatChatCommunityComments(messages, session, page))
+            }
+
+            const post = await lobby(env).getPost(itemName).catch(() => null)
+            if (!post) {
+                return json({ pageCount: 1, comments: [] })
+            }
+
+            return json(formatPostComments(post, session, page))
+        }
+
+        const postCommentSubmit = path.match(
+            /^\/sonolus\/posts\/([\w-]+)\/community\/comments\/([^/]+)\/submit$/,
+        )
+
+        if (postCommentSubmit && req.method === 'POST') {
+            const itemName = postCommentSubmit[1]!
+            const session = await sessionOf(req, env, url)
+            if (!session) return new Response(null, { status: 401 })
+
+            const commentName = decodeURIComponent(postCommentSubmit[2]!)
+
+            if (isChatItemName(itemName)) {
+                if (!isStaffChatHandle(session.user.handle)) {
+                    return message(403, 'Chat is restricted.')
+                }
+
+                const messages = await chatStub(env).listMessages().catch(() => [])
+                const target = messages.find((m) => m.id === commentName)
+                if (!target || !canDeleteComment(session, target.handle)) {
+                    return message(403, 'You cannot delete this comment.')
+                }
+
+                await chatStub(env).deleteMessage(commentName)
+                return json({
+                    key: '',
+                    hashes: [],
+                    shouldUpdateCommunity: true,
+                    shouldUpdateComments: true,
+                })
+            }
+
+            const post = await lobby(env).getPost(itemName).catch(() => null)
+            if (!post) return new Response(null, { status: 404 })
+
+            const target = (post.comments ?? []).find((c) => c.id === commentName)
+            if (!target || !canDeleteComment(session, target.handle)) {
+                return message(403, 'You cannot delete this comment.')
+            }
+
+            await lobby(env).deletePostComment(itemName, commentName)
+            return json({
+                key: '',
+                hashes: [],
+                shouldUpdateCommunity: true,
+                shouldUpdateComments: true,
+            })
+        }
+
+        const postSubmitPath = path.match(/^\/sonolus\/posts\/([\w-]+)\/submit$/)
+
+        if (postSubmitPath && req.method === 'POST') {
+            const session = await sessionOf(req, env, url)
+            if (!session) return new Response(null, { status: 401 })
+
+            const postName = postSubmitPath[1]!
+
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid post action.')
+            }
+
+            const values = new URLSearchParams(String(body.values ?? ''))
+            const actionType = values.get('type')
+            const hub = hubCategory(postName)
+            if (hub) {
+                if (!canManagePosts(session)) return message(403, 'Administrator only.')
+                if (actionType !== hub) return message(400, 'Unknown category action.')
+                return createCategoryPost(env, session, hub, values, true)
+            }
+
+            if (isChatItemName(postName)) {
+                if (!isStaffChatHandle(session.user.handle)) {
+                    return message(403, 'Chat is restricted.')
+                }
+
+                const text = extractCommentText(values)
+                if (!text) {
+                    return message(400, 'Message cannot be empty.')
+                }
+
+                await chatStub(env).addMessage({
+                    handle: session.user.handle,
+                    author: session.user.name || session.user.handle,
+                    text: text.slice(0, 500),
+                })
+
+                return json({
+                    key: '',
+                    hashes: [],
+                    shouldUpdateItem: true,
+                })
+            }
+
+            const post = await lobby(env).getPost(postName).catch(() => null)
+            if (!post) return new Response(null, { status: 404 })
+
+            if (actionType === 'likePost') {
+                await lobby(env).togglePostLike(postName, session.user.handle)
+                return json({
+                    key: '',
+                    hashes: [],
+                    shouldUpdateItem: true,
+                })
+            }
+
+            if (actionType === 'editPost') {
+                if (!canManagePosts(session)) {
+                    return message(403, 'Only handle 163292 can edit posts.')
+                }
+
+                const nextTitle = (values.get('title') ?? String(post.item?.title ?? '')).trim()
+                const nextDescription = (values.get('description') ?? String(post.description ?? '')).trim()
+                const nextThumbHash = (values.get('thumbnail') ?? '').trim().toLowerCase()
+                if (nextThumbHash && !/^[a-f0-9]{40}$/.test(nextThumbHash)) return message(400, 'Invalid thumbnail hash.')
+
+                if (!nextTitle || !nextDescription) {
+                    return message(400, 'A title and content are required.')
+                }
+
+                if (nextTitle.length > 100 || nextDescription.length > 2000) {
+                    return message(400, 'Post title or description exceeds maximum length.')
+                }
+
+                const needsUpload = Boolean(nextThumbHash && nextThumbHash !== post.item.thumbnail?.hash)
+                const uploadKey = needsUpload ? randomId(24) : post.uploadKey
+
+                await lobby(env).createPost({
+                    ...post,
+                    item: {
+                        ...post.item,
+                        title: nextTitle,
+                    },
+                    description: nextDescription,
+                    uploadKey,
+                    ...(needsUpload ? { thumbnailHash: nextThumbHash } : {}),
+                })
+
+                return json({
+                    key: needsUpload ? uploadKey : '',
+                    hashes: needsUpload ? [nextThumbHash] : [],
+                    shouldUpdateItem: true,
+                })
+            }
+
+            if (actionType === 'pinPost') {
+                if (!canManagePosts(session)) {
+                    return message(403, 'Only handle 163292 can pin posts.')
+                }
+                await lobby(env).togglePostPin(postName)
+                return json({
+                    key: '',
+                    hashes: [],
+                    shouldUpdateItem: true,
+                })
+            }
+
+            if (!canManagePosts(session)) {
+                return message(403, 'Only handle 163292 can delete posts.')
+            }
+
+            if (actionType !== 'deletePost') {
+                return message(400, 'Unknown post action.')
+            }
+
+            await Promise.all([
+                ...bucketsForRead(env).map(async b => {
+                    for (const prefix of new Set([`${post.category}/${postName}/thumbnail`, `posts/${postName}/thumbnail`])) {
+                        await b.delete(prefix).catch(() => {})
+                        let cursor: string | undefined
+                        do {
+                            const listed = await b.list({ prefix: prefix + '/', cursor })
+                            if (listed.objects.length) await b.delete(listed.objects.map(o => o.key))
+                            cursor = listed.truncated ? listed.cursor : undefined
+                        } while (cursor)
+                    }
+                }).map(p => p.catch(console.warn)),
+                lobby(env).removePost(postName),
+            ])
+
+            return json({
+                key: '',
+                hashes: [],
+                shouldRemoveItem: true,
+            })
+        }
+
+        const postItemUpload = path.match(/^\/sonolus\/posts\/([\w-]+)\/upload$/)
+        if ((path === '/sonolus/posts/upload' || postItemUpload) && req.method === 'POST') {
+            const session = await sessionOf(req, env, url)
+            if (!session) return new Response(null, { status: 401 })
+
+            if (!canManagePosts(session)) {
+                return message(403, 'Only handle 163292 can upload post images.')
+            }
+
+            const key = req.headers.get('Sonolus-Upload-Key')
+            if (!key) return message(400, 'Missing upload key.')
+
+            const post = await lobby(env).findPostByUploadKey(key)
+            if (!post || !post.thumbnailHash || (postItemUpload && postItemUpload[1] !== post.item.name && hubCategory(postItemUpload[1]!) !== post.category)) {
+                return message(403, 'Invalid upload key.')
+            }
+
+            let form: FormData
+            try {
+                form = await req.formData()
+            } catch {
+                return message(400, 'Invalid image upload.')
+            }
+
+            const file = form
+                .getAll('files')
+                .find((value): value is File => value instanceof File)
+
+            if (!file) return message(400, 'No image was uploaded.')
+            if (file.size > 5 * 1024 * 1024) return message(400, 'Image is too large.')
+
+            const bytes = await file.arrayBuffer()
+            const image = new Uint8Array(bytes)
+
+            const isPng =
+                image.length >= 8 &&
+                image[0] === 0x89 &&
+                image[1] === 0x50 &&
+                image[2] === 0x4e &&
+                image[3] === 0x47 &&
+                image[4] === 0x0d &&
+                image[5] === 0x0a &&
+                image[6] === 0x1a &&
+                image[7] === 0x0a
+
+            const isJpeg =
+                image.length >= 3 &&
+                image[0] === 0xff &&
+                image[1] === 0xd8 &&
+                image[2] === 0xff
+
+            const isWebp =
+                image.length >= 12 &&
+                String.fromCharCode(...image.slice(0, 4)) === 'RIFF' &&
+                String.fromCharCode(...image.slice(8, 12)) === 'WEBP'
+
+            const contentType = isPng
+                ? 'image/png'
+                : isJpeg
+                    ? 'image/jpeg'
+                    : isWebp
+                        ? 'image/webp'
+                        : null
+
+            if (!contentType) {
+                return message(400, 'Unsupported image format. Use PNG, JPEG, or WebP.')
+            }
+
+            const dims = getImageDimensions(image, contentType)
+            if (!dims || dims.width < 1 || dims.height < 1 || dims.width > 2048 || dims.height > 2048) {
+                return message(400, 'Image dimensions must be between 1×1 and 2048×2048 px.')
+            }
+
+            const digest = await crypto.subtle.digest('SHA-1', bytes)
+            const hash = Array.from(
+                new Uint8Array(digest),
+                (byte) => byte.toString(16).padStart(2, '0'),
+            ).join('')
+
+            if (hash.toLowerCase() !== post.thumbnailHash.toLowerCase()) {
+                return message(400, 'Image hash does not match.')
+            }
+
+            const targetBucket = communityBucket(env)
+            if (!targetBucket) return message(503, 'Community storage is unavailable.')
+            const objectKey = `${post.category}/${post.item.name}/thumbnail/${hash}`
+            await targetBucket.put(objectKey, bytes, { httpMetadata: { contentType } })
+            const updated = await lobby(env).setPostThumbnail(post.item.name, hash, `/sonolus/posts/${post.item.name}/thumbnail/${hash}`, key)
+            if (!updated) return message(409, 'Upload was superseded by another edit.')
+            if (postItemUpload) return json({ shouldUpdateItem: true, ...(hubCategory(postItemUpload[1]!) ? { shouldNavigateToItem: post.item.name } : {}) })
+            return json({ shouldUpdateInfo: true, shouldNavigateToItem: post.item.name })
+        }
+
+        const thumbnailPath = path.match(/^\/sonolus\/posts\/([\w-]+)\/thumbnail(?:\/([a-f0-9]{40}))?$/i)
+
+        if (thumbnailPath && req.method === 'GET') {
+            const name = thumbnailPath[1]!
+            const post = await lobby(env).getPost(name).catch(() => null)
+            if (!post) return new Response(null, { status: 404 })
+            const cat = post.category
+            const requestedHash = thumbnailPath[2]?.toLowerCase()
+            const currentHash = post.item.thumbnail?.hash
+            const version = requestedHash ?? currentHash
+            const legacy = !requestedHash || requestedHash === currentHash
+            const object = await getBucketObject(communityBucket(env), [
+                ...(version ? [`${cat}/${name}/thumbnail/${version}`] : []),
+                ...(legacy ? [`${cat}/${name}/thumbnail`, `posts/${name}/thumbnail`, `announcements/${name}/thumbnail`, `results/${name}/thumbnail`] : []),
+            ])
+
+            if (!object) return new Response(null, { status: 404 })
+
+            return new Response(object.body, {
+                headers: {
+                    'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
+                    'Cache-Control': requestedHash ? 'public, max-age=31536000, immutable' : 'no-cache',
+                },
+            })
+        }
+
+        const postPath = path.match(/^\/sonolus\/posts\/([\w-]+)$/)
+
+        if (postPath && req.method === 'GET') {
+            const session = await sessionOf(req, env, url)
+
+            const hub = hubCategory(postPath[1]!)
+            if (hub) {
+                const posts = sortPostsPinnedFirst(await lobby(env).listPosts(hub))
+                return json({
+                    item: { name: postPath[1], version: 1, title: POST_LABELS[hub].section, time: posts[0]?.item.time ?? Date.now(), author: SERVER_TITLE, tags: [] },
+                    description: '', actions: canManagePosts(session) ? [postForm(hub)] : [], hasCommunity: false, leaderboards: [],
+                    sections: [{ title: POST_LABELS[hub].section, itemType: 'post', items: posts.slice(0, 20).map(buildPostItemWithBadges), ...(posts.length > 20 ? { searchValues: 'type=' + hub } : {}) }],
+                })
+            }
+            if (isChatItemName(postPath[1]!)) {
+                if (!session || !isStaffChatHandle(session.user.handle)) {
+                    return message(403, 'Chat is restricted.')
+                }
+
+                await chatStub(env).markRead(session.user.handle)
+
+                const [messages, pinnedId] = await Promise.all([
+                    chatStub(env).listMessages().catch(() => []),
+                    chatStub(env).getPinnedId().catch(() => null),
+                ])
+
+                return json({
+                    item: buildChatPostItem(messages, pinnedId),
+                    description: '',
+                    actions: [],
+                    hasCommunity: true,
+                    leaderboards: [],
+                    sections: [],
+                })
+            }
+
+            const postId = postPath[1]!
+            const post = await lobby(env).getPost(postId).catch(() => null)
+            if (!post) return new Response(null, { status: 404 })
+
+            return json({
+                item: buildPostItemWithBadges(post),
+                description: post.description,
+                actions: postActionsFor(post, session),
+                hasCommunity: true,
+                leaderboards: [],
+                sections: [],
+            })
+        }
+
+        if (path === '/sonolus/levels/info' && req.method === 'GET') {
+            try {
+                const { charts, pageCount } = await getCustomLevelPage(0, env)
+                const cached = await getCachedLevelItemsForCharts(env, charts)
+                const items = cached ?? (await loadLevelItems(charts)).map((entry) => entry.item)
+
+                console.log(
+                    `[Levels] Info page 0: ${items.length}/${charts.length} levels loaded (${cached ? 'R2 cache' : 'live'}). ${pageCount} pages total.`,
+                )
+
+                return json({
+                    creates: [],
+                    searches: [],
+                    sections: [
+                        {
+                            title: 'Custom Levels',
+                            itemType: 'level',
+                            items,
+                        },
+                    ],
+                })
+            } catch (error) {
+                console.error('Could not read custom levels:', error)
+                return message(502, 'Could not read the custom levels.')
+            }
+        }
+
+        if (path === '/sonolus/levels/list' && req.method === 'GET') {
+            try {
+                const requestedPage = Number(url.searchParams.get('page') ?? '0')
+                const page = Number.isInteger(requestedPage) && requestedPage >= 0
+                    ? requestedPage
+                    : 0
+
+                const { charts, pageCount } = await getCustomLevelPage(page, env)
+
+                if (page >= pageCount) {
+                    return json({
+                        pageCount,
+                        items: [],
+                        searches: [],
+                    })
+                }
+
+                const cached = await getCachedLevelItemsForCharts(env, charts)
+                const items = cached ?? (await loadLevelItems(charts)).map((entry) => entry.item)
+
+                return json({
+                    pageCount,
+                    items,
+                    searches: [],
+                })
+            } catch (error) {
+                console.error('Could not read custom levels:', error)
+                return message(502, 'Could not read the custom levels.')
+            }
+        }
+
+        const levelSub = path.match(
+            /^\/sonolus\/levels\/([^/]+)\/((?:community|leaderboards|submit|upload)(?:\/.*)?)$/,
+        )
+
+        if (levelSub) {
+            const chart = await findChart(decodeURIComponent(levelSub[1]!), env).catch(() => null)
+            if (!chart || !isUnch(chart)) return new Response(null, { status: 404 })
+            return proxyToUnch(req, url, chart, levelSub[2]!)
+        }
+
+        const levelPath = path.match(/^\/sonolus\/levels\/([^/]+)$/)
+
+        if (levelPath && req.method === 'GET') {
+            const requestedName = decodeURIComponent(levelPath[1]!)
+
+            try {
+                const [customCharts, playlists] = await Promise.all([
+                    getCustomLevels(env),
+                    getPlaylists(env),
+                ])
+
+                const allCharts = [
+                    ...customCharts,
+                    ...playlists.flatMap((playlist) => playlist.charts),
+                ]
+
+                const chart = allCharts.find(
+                    (entry) =>
+                        entry.name === requestedName ||
+                        entry.id === requestedName,
+                )
+
+                if (!chart) return new Response(null, { status: 404 })
+
+                const details = await remoteLevelDetails(chart)
+                if (!details) return new Response(null, { status: 502 })
+
+                return json({
+                    ...details,
+                    item: details.item,
+                    description: details.description ?? details.item.description ?? '',
+                    actions: isUnch(chart) && Array.isArray(details.actions) ? details.actions : [],
+                    hasCommunity: isUnch(chart) ? details.hasCommunity ?? false : false,
+                    leaderboards: isUnch(chart) && Array.isArray(details.leaderboards)
+                        ? details.leaderboards
+                        : [],
+                    sections: Array.isArray(details.sections) ? details.sections : [],
+                })
+            } catch (error) {
+                console.error('Could not load level details:', error)
+                return message(502, 'Could not load level details.')
+            }
+        }
+
+        const makePlaylistItems = async () => {
+            const [playlists, cachedPlaylistsRaw] = await Promise.all([
+                getPlaylists(env),
+                getCachedJsonFromAssets<any>(env, ['server/playlists/index.json']),
+            ])
+
+            const cachedList: any[] = Array.isArray(cachedPlaylistsRaw)
+                ? cachedPlaylistsRaw
+                : Array.isArray(cachedPlaylistsRaw?.items)
+                    ? cachedPlaylistsRaw.items
+                    : []
+
+            const cachedBySlug = new Map<string, any>()
+            for (const entry of cachedList) {
+                const item = entry?.item ?? entry
+                if (item && typeof item.name === 'string') {
+                    cachedBySlug.set(item.name.toLowerCase(), item)
+                }
+            }
+
+            return Promise.all(
+                playlists.map(async (playlist) => {
+                    const slug = playlistSlug(playlist.name)
+                    const cachedItem = cachedBySlug.get(slug.toLowerCase())
+                    if (cachedItem && Array.isArray(cachedItem.levels)) {
+                        return {
+                            ...cachedItem,
+                            name: slug,
+                            title: playlist.name,
+                            subtitle: `${cachedItem.levels.length} levels`,
+                        }
+                    }
+
+                    const loaded = await loadLevelItems(playlist.charts)
+
+                    return {
+                        name: slug,
+                        version: 1 as const,
+                        title: playlist.name,
+                        subtitle: `${loaded.length} levels`,
+                        author: 'XX!',
+                        tags: [],
+                        levels: loaded.map((entry) => entry.item),
+                    }
+                }),
+            )
+        }
+
+        if (path === '/sonolus/playlists/info' && req.method === 'GET') {
+            try {
+                const items = await makePlaylistItems()
+
+                return json({
+                    creates: [],
+                    searches: [],
+                    sections: [
+                        {
+                            title: 'Playlists',
+                            itemType: 'playlist',
+                            items,
+                        },
+                    ],
+                })
+            } catch (error) {
+                console.error('Could not read playlists:', error)
+                return message(502, 'Could not read the playlists.')
+            }
+        }
+
+        if (path === '/sonolus/playlists/list' && req.method === 'GET') {
+            try {
+                const items = await makePlaylistItems()
+
+                return json({
+                    pageCount: 1,
+                    items,
+                    searches: [],
+                })
+            } catch (error) {
+                console.error('Could not read playlists:', error)
+                return message(502, 'Could not read the playlists.')
+            }
+        }
+
+        const playlistPath = path.match(/^\/sonolus\/playlists\/([\w-]+)$/)
+
+        if (playlistPath && req.method === 'GET') {
+            const requestedName = decodeURIComponent(playlistPath[1]!)
+
+            try {
+                const playlists = await getPlaylists(env)
+                const playlist = playlists.find(
+                    (entry) => samePlaylist(playlistSlug(entry.name), requestedName),
+                )
+
+                if (!playlist) return new Response(null, { status: 404 })
+
+                const allItems = await makePlaylistItems()
+                const item = allItems.find((entry) => samePlaylist(entry.name, playlistSlug(playlist.name)))
+
+                return json({
+                    item,
+                    description: '',
+                    actions: [],
+                    hasCommunity: false,
+                    leaderboards: [],
+                    sections: [],
+                })
+            } catch (error) {
+                console.error('Could not load playlist details:', error)
+                return message(502, 'Could not load playlist details.')
+            }
+        }
+
+        const userPath = path.match(/^\/sonolus\/users\/([^/]+)$/)
+
+        if (userPath && req.method === 'GET') {
+            let userId: string
+
+            try {
+                userId = decodeURIComponent(userPath[1]!)
+            } catch {
+                return message(400, 'Invalid user ID.')
+            }
+
+            const profile = await cachedUserProfile(env, userId)
+
+            if (!profile) {
+                return new Response(null, { status: 404 })
+            }
+
+            return json({
+                item: {
+                    name: profile.id,
+                    title: profile.name || profile.handle,
+                    handle: profile.handle,
+                    tags: [],
+                },
+                description: profile.aboutMe ?? '',
+                actions: [],
+                hasCommunity: false,
+                leaderboards: [],
+                sections: [],
+            })
+        }
+
+        if (path === '/sonolus/rooms/info' && req.method === 'GET') {
+            const session = await sessionOf(req, env, url)
+            const isHost = session?.user.handle === TOURNAMENT_HOST_HANDLE
+
+            let availableEditions: string[]
+
+            try {
+                availableEditions = await getAvailableEditions(env)
+            } catch (error) {
+                console.error('[ROOMS] Could not load editions:', error)
+                availableEditions = []
+            }
+
+            let title: string | undefined
+
+            if (session && isRegistered(session.user.handle, await readStoredUsers(env))) {
+                const position = await rankingStub(env)
+                    .playerPosition(session.user.handle)
+                    .catch((error) => {
+                        console.error('[ROOMS] Could not load player ranking:', error)
+                        return { rank: null, index: 0 }
+                    })
+
+                const username = (
+                    session.user.name.trim() || session.user.handle
+                ).replace(/[\r\n]+/g, ' ')
+
+                title = [
+                    `Hi ${username}!`,
+                    `Ranking ${position.rank ?? 'N/A'} • !NDEX ${position.index}`,
+                ].join('\n')
+            }
+
+            return json({
+                ...(title ? { title } : {}),
+                creates: session
+                    ? roomForms(isHost, availableEditions, getLiveEdition())
+                    : [],
+                searches: [],
+                sections: [
+                    {
+                        title: 'Rooms',
+                        itemType: 'room',
+                        items: await roomItems(env, session),
+                    },
+                ],
+            })
+        }
+
+        if (path === '/sonolus/rooms/list' && req.method === 'GET') {
+            const session = await sessionOf(req, env, url)
+
+            return json({
+                pageCount: 1,
+                items: await roomItems(env, session),
+                searches: [],
+            })
+        }
+
+        if (path === '/sonolus/rooms/create' && req.method === 'POST') {
+            const session = await sessionOf(req, env, url)
+            if (!session) return new Response(null, { status: 401 })
+
+            const name = randomId(8)
+            const key = randomId(24)
+
+            const reservation = {
+                key,
+                hostId: session.user.id,
+                hostName: session.user.name,
+                hostHandle: session.user.handle,
+            }
+
+            await env.LOBBY
+                .get(env.LOBBY.idFromName('main'))
+                .reserveHostRoom(session.user.id, name, reservation)
+
+            return json({ name, key })
+        }
+
+        const roomPath = path.match(/^\/sonolus\/rooms\/([\w-]+)$/)
+
+        if (roomPath && req.method === 'GET') {
+            const current = await roomStub(env, roomPath[1]!).summary()
+            if (!current) return new Response(null, { status: 404 })
+
+            const cover = await resolveRoomCover(env, current)
+
+            return json({
+                item: {
+                    name: current.name,
+                    title: current.title,
+                    subtitle: current.subtitle,
+                    master: current.master,
+                    ...(cover ? { cover } : {}),
+                    tags: [],
+                },
+                actions: [],
+                hasCommunity: false,
+                leaderboards: [],
+                sections: [],
+            })
+        }
+
+        if (roomPath && req.method === 'POST') {
+            const name = roomPath[1]!
+            const raw = new Uint8Array(await req.arrayBuffer())
+
+            const body = await verifySigned(
+                req,
+                env,
+                raw,
+                'authenticateMultiplayer',
+            )
+
+            if (!body || body.room !== name) {
+                return new Response(null, { status: 400 })
+            }
+
+            const user = profileOf(body.userProfile)
+            await cacheUserProfile(env, body.userProfile)
+            const stub = roomStub(env, name)
+            const key = req.headers.get('Sonolus-Room-Key')
+
+            if (key) {
+                const params = new URLSearchParams(url.searchParams)
+                const rawSettings = parseSettings(params, undefined, user.name || user.handle)
+                if (!rawSettings) {
+                    return new Response(null, { status: 400 })
+                }
+
+                const existingSummary = await stub.summary().catch(() => null)
+                const isAlreadyOpened = Boolean(existingSummary)
+                const settings = rawSettings.type === 'rankedRoom' && isAlreadyOpened
+                    ? {
+                        ...rawSettings,
+                        title: existingSummary?.title || rawSettings.title,
+                    }
+                    : rawSettings
+
+                if (!(await stub.configure(key, settings, user))) {
+                    return new Response(null, { status: 400 })
+                }
+            } else {
+                if (!(await stub.isOpen())) {
+                    return new Response(null, { status: 404 })
+                }
+
+                const denied = await stub.canJoin(user)
+                if (denied) return message(403, denied)
+            }
+
+            const session = await signToken(env.SESSION_SECRET, {
+                room: name,
+                user,
+                roomUser: {
+                    authentication: b64encode(raw),
+                    signature: req.headers.get('Sonolus-Signature') ?? '',
+                },
+                exp: Date.now() + 2 * 60_000,
+            } satisfies JoinSession)
+
+            const wsUrl =
+                addressOf(req, env).replace(/^http/, 'ws') + `/ws/${name}`
+
+            return json({
+                url: wsUrl,
+                type: 'round',
+                session,
+            })
+        }
+
+        return new Response('Not found', { status: 404 })
+    },
+} satisfies ExportedHandler<WorkerEnv>
