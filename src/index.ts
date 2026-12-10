@@ -1193,6 +1193,50 @@ export default {
             })
         }
 
+        if (path === '/__debug' && req.method === 'GET') {
+            const probe = async (task: () => Promise<unknown>) => {
+                const started = Date.now()
+                let timer: ReturnType<typeof setTimeout> | undefined
+
+                try {
+                    await Promise.race([
+                        Promise.resolve().then(task),
+                        new Promise<never>((_, reject) => {
+                            timer = setTimeout(() => reject(new Error('Timed out after 3000ms')), 3000)
+                        }),
+                    ])
+
+                    return { ok: true, ms: Date.now() - started }
+                } catch (error) {
+                    return {
+                        ok: false,
+                        ms: Date.now() - started,
+                        error: error instanceof Error ? error.message : String(error),
+                    }
+                } finally {
+                    if (timer !== undefined) clearTimeout(timer)
+                }
+            }
+
+            const [siteConfig, siteIcon, posts, roomList] = await Promise.all([
+                probe(() => readSiteConfig(env)),
+                probe(() => getBucketObject(assetsBucket(env), ['server/XX!.png'])),
+                probe(() => lobby(env).listPosts()),
+                probe(() => lobby(env).list()),
+            ])
+
+            return json({
+                ok: true,
+                path,
+                bindings: {
+                    communityBucket: Boolean(env.COMMUNITY_BUCKET),
+                    sonolusAssetsBucket: Boolean(env.SONOLUS_ASSETS_BUCKET),
+                    lobby: Boolean(env.LOBBY),
+                },
+                checks: { siteConfig, siteIcon, posts, roomList },
+            })
+        }
+
         const tournamentCoverMatch = path.match(
             /^\/sonolus\/rooms\/cover\/([WPSFU]\d{2}|XX)$/i,
         )
