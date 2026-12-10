@@ -794,6 +794,107 @@ async function roomItems(env: WorkerEnv, _session: AuthSession | null) {
     return items.filter((item) => item !== null)
 }
 
+
+async function buildSiteOverview(env: WorkerEnv) {
+    const settings = await readSiteConfig(env)
+
+    const [rooms, allPosts] = await Promise.all([
+        roomItems(env, null).catch(() => []),
+        lobby(env).listPosts().catch(() => []),
+    ])
+
+    const posts = sortPostsPinnedFirst(allPosts)
+        .slice(0, 100)
+        .map((post) => ({
+            id: post.item.name,
+            title: post.item.title,
+            author: post.item.author,
+            time: post.item.time,
+            category: post.category,
+            description: post.description,
+            pinned: post.pinned,
+            image: post.webImage?.url ?? null,
+        }))
+
+    return { settings, rooms, posts }
+}
+
+function renderDebugPage(report: any): string {
+    const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+    } as Record<string, string>)[char]!)
+
+    const labels: Record<string, string> = {
+        siteConfig: 'Site configuration',
+        siteIcon: 'Site icon',
+        posts: 'Posts storage',
+        roomIndex: 'Lobby room index',
+        homepageData: 'Homepage data endpoint logic',
+    }
+
+    const serverRows = Object.entries(report.checks as Record<string, any>).map(([key, check]) => {
+        const label = labels[key] ?? key
+        const status = check.ok ? 'PASS' : 'FAIL'
+        const detail = String(check.ms) + ' ms' + (check.error ? ' · ' + check.error : '')
+        return '<div class="check-row"><div class="check-main"><strong>' + escapeHtml(label) +
+            '</strong><span>' + escapeHtml(detail) + '</span></div><span class="state ' +
+            (check.ok ? 'good' : 'bad') + '">' + status + '</span></div>'
+    }).join('')
+
+    const bindingRows = Object.entries(report.bindings as Record<string, boolean>).map(([key, value]) =>
+        '<span class="binding ' + (value ? 'good' : 'bad') + '">' +
+        escapeHtml(key.replace(/([A-Z])/g, ' $1')) + ' · ' + (value ? 'Available' : 'Missing') +
+        '</span>',
+    ).join('')
+
+    const serverOk = Boolean(report.ok)
+    const generatedAt = escapeHtml(report.generatedAt || new Date().toISOString())
+
+    return [
+        '<!doctype html><html lang="en" data-theme="light"><head>',
+        '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<title>XX! · Diagnostics</title><meta name="theme-color" content="#a34e79">',
+        '<style>',
+        ':root{color-scheme:light;--bg:#f7f8fa;--surface:#fff;--surface2:#f0f2f5;--ink:#242832;--muted:#737b89;--line:#dfe3e9;--accent:#a34e79;--success:#238b5b;--danger:#c94c58;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}',
+        '*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg)}a{color:inherit;text-decoration:none}.topbar{height:68px;padding:0 24px;background:#a34e79;color:#fff}.topbar-inner{width:min(1120px,100%);height:100%;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:14px}.brand{font-size:20px;font-weight:800;letter-spacing:-.5px}.top-actions{display:flex;gap:8px}.top-link{padding:9px 12px;border-radius:5px;background:#ffffff20;font-size:12px;font-weight:700}.shell{width:min(920px,calc(100% - 32px));margin:0 auto}.page{padding:30px 0 56px}.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:20px}.heading h1{margin:0;font-size:27px;letter-spacing:-.7px}.heading p{margin:6px 0 0;color:var(--muted);font-size:13px}.panel{padding:20px;margin-top:14px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.panel h2{margin:0 0 13px;font-size:16px}.check-list{display:grid;gap:0}.check-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}.check-row:last-child{border-bottom:0}.check-main{min-width:0;display:grid;gap:4px}.check-main strong{font-size:13px}.check-main span{color:var(--muted);font-size:11px;overflow-wrap:anywhere}.state{flex:0 0 auto;min-width:50px;text-align:center;padding:5px 8px;border-radius:5px;font-size:10px;font-weight:800}.good{color:var(--success);background:#238b5b14}.bad{color:var(--danger);background:#c94c5814}.pending{color:var(--muted);background:var(--surface2)}.bindings{display:flex;flex-wrap:wrap;gap:8px}.binding{padding:8px 10px;border-radius:5px;font-size:11px;font-weight:700}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}.button{min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:5px;background:var(--surface2);color:var(--ink);font:inherit;font-size:11px;font-weight:700;cursor:pointer}.button.primary{border-color:var(--accent);background:var(--accent);color:#fff}.foot{margin-top:14px;color:var(--muted);font-size:10px}.summary{margin-top:18px;padding:13px 15px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-size:12px;font-weight:700}.summary.good{color:var(--success)}.summary.bad{color:var(--danger)}@media(max-width:560px){.topbar{padding:0 16px}.page{padding-top:23px}.heading{align-items:flex-start;flex-direction:column}.panel{padding:15px}.check-row{gap:9px}.top-link{padding:8px 9px}}',
+        '</style></head>',
+        '<body data-server-ok="' + String(serverOk) + '">',
+        '<header class="topbar"><div class="topbar-inner"><a class="brand" href="/">XX!</a><div class="top-actions"><a class="top-link" href="/">Open site</a><a class="top-link" href="/sonolus/">Sonolus</a></div></div></header>',
+        '<main class="shell page"><div class="heading"><div><h1>System diagnostics</h1><p>Checks for the XX! website and its Worker.</p></div><button class="button" id="refreshChecks" type="button">Refresh checks</button></div>',
+        '<section class="panel"><h2>Worker bindings</h2><div class="bindings">' + bindingRows + '</div></section>',
+        '<section class="panel"><h2>Server checks</h2><div class="check-list">' + serverRows + '</div></section>',
+        '<section class="panel"><h2>Browser checks</h2><div class="check-list" id="browserChecks">',
+        '<div class="check-row" id="browser-home"><div class="check-main"><strong>Homepage HTML</strong><span>Waiting for test...</span></div><span class="state pending">WAIT</span></div>',
+        '<div class="check-row" id="browser-script"><div class="check-main"><strong>Homepage JavaScript syntax</strong><span>Waiting for test...</span></div><span class="state pending">WAIT</span></div>',
+        '<div class="check-row" id="browser-api"><div class="check-main"><strong>Homepage API request</strong><span>Waiting for test...</span></div><span class="state pending">WAIT</span></div>',
+        '</div><div class="summary pending" id="summary">Running browser checks...</div></section>',
+        '<p class="foot">Generated ' + generatedAt + ' · Refresh this page to repeat all server and browser checks.</p></main>',
+        '<script>',
+        'const serverOk=document.body.getAttribute("data-server-ok")==="true";',
+        'const updateRow=(id,ok,detail)=>{const row=document.getElementById(id);row.querySelector(".check-main span").textContent=detail;const badge=row.querySelector(".state");badge.textContent=ok?"PASS":"FAIL";badge.className="state "+(ok?"good":"bad");};',
+        'let homePromise;',
+        'async function readWithTimeout(path){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);try{const response=await fetch(path,{cache:"no-store",signal:controller.signal});const text=await response.text();return {response,text};}finally{clearTimeout(timer);}}',
+        'function getHome(){if(!homePromise)homePromise=readWithTimeout("/");return homePromise;}',
+        'async function runCheck(id,fn){const start=performance.now();try{const detail=await fn();updateRow(id,true,Math.round(performance.now()-start)+" ms · "+detail);}catch(error){updateRow(id,false,Math.round(performance.now()-start)+" ms · "+(error&&error.message?error.message:String(error)));}}',
+        'async function browserChecks(){',
+        'await Promise.all([',
+        'runCheck("browser-home",async()=>{const result=await getHome();if(!result.response.ok)throw new Error("HTTP "+result.response.status);const doc=new DOMParser().parseFromString(result.text,"text/html");const required=["homePage","postList","postFilters","rankedPage","championshipPage","settingsPage"];const missing=required.filter(id=>!doc.getElementById(id));if(missing.length)throw new Error("Missing page elements: "+missing.join(", "));return "HTTP "+result.response.status+" · "+result.text.length+" bytes · core elements found";}),',
+        'runCheck("browser-script",async()=>{const result=await getHome();const match=result.text.match(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/i);if(!match)throw new Error("Inline page script not found");new Function(match[1]);return "Inline script parsed successfully";}),',
+        'runCheck("browser-api",async()=>{const result=await readWithTimeout("/api/site");if(!result.response.ok)throw new Error("HTTP "+result.response.status+" · "+result.text.slice(0,160));let data;try{data=JSON.parse(result.text);}catch(e){throw new Error("Response is not valid JSON");}if(!Array.isArray(data.posts)||!Array.isArray(data.rooms)||!data.settings)throw new Error("Response is missing posts, rooms or settings");return "HTTP "+result.response.status+" · "+data.posts.length+" posts · "+data.rooms.length+" rooms";})',
+        ']);',
+        'const rows=Array.from(document.querySelectorAll("#browserChecks .check-row"));const passed=rows.filter(row=>row.querySelector(".state").classList.contains("good")).length;const summary=document.getElementById("summary");const allOk=serverOk&&passed===rows.length;summary.className="summary "+(allOk?"good":"bad");summary.textContent="Server checks: "+(serverOk?"passed":"one or more failed")+" · Browser checks: "+passed+"/"+rows.length+" passed";',
+        '}',
+        'document.getElementById("refreshChecks").addEventListener("click",()=>location.reload());',
+        'browserChecks();',
+        '</script></body></html>',
+    ].join('')
+}
+
+
 const canManagePosts = (session: AuthSession | null) =>
     session?.user.handle === TOURNAMENT_HOST_HANDLE
 
@@ -1194,7 +1295,7 @@ export default {
         }
 
         if (path === '/__debug' && req.method === 'GET') {
-            const probe = async (task: () => Promise<unknown>) => {
+            const probe = async (task: () => Promise<unknown>, timeoutMs = 3000) => {
                 const started = Date.now()
                 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -1202,7 +1303,7 @@ export default {
                     await Promise.race([
                         Promise.resolve().then(task),
                         new Promise<never>((_, reject) => {
-                            timer = setTimeout(() => reject(new Error('Timed out after 3000ms')), 3000)
+                            timer = setTimeout(() => reject(new Error('Timed out after ' + timeoutMs + 'ms')), timeoutMs)
                         }),
                     ])
 
@@ -1218,22 +1319,36 @@ export default {
                 }
             }
 
-            const [siteConfig, siteIcon, posts, roomList] = await Promise.all([
+            const [siteConfig, siteIcon, posts, roomIndex, homepageData] = await Promise.all([
                 probe(() => readSiteConfig(env)),
-                probe(() => getBucketObject(assetsBucket(env), ['server/XX!.png'])),
+                probe(async () => {
+                    const object = await getBucketObject(assetsBucket(env), ['server/XX!.png'])
+                    if (!object) throw new Error('server/XX!.png was not found')
+                }),
                 probe(() => lobby(env).listPosts()),
                 probe(() => lobby(env).list()),
+                probe(() => buildSiteOverview(env), 8000),
             ])
 
-            return json({
-                ok: true,
-                path,
-                bindings: {
-                    communityBucket: Boolean(env.COMMUNITY_BUCKET),
-                    sonolusAssetsBucket: Boolean(env.SONOLUS_ASSETS_BUCKET),
-                    lobby: Boolean(env.LOBBY),
+            const bindings = {
+                communityBucket: Boolean(env.COMMUNITY_BUCKET),
+                sonolusAssetsBucket: Boolean(env.SONOLUS_ASSETS_BUCKET),
+                lobby: Boolean(env.LOBBY),
+            }
+            const checks = { siteConfig, siteIcon, posts, roomIndex, homepageData }
+            const ok = Object.values(bindings).every(Boolean) &&
+                Object.values(checks).every((check) => check.ok)
+
+            return new Response(renderDebugPage({
+                ok,
+                generatedAt: new Date().toISOString(),
+                bindings,
+                checks,
+            }), {
+                headers: {
+                    'Content-Type': 'text/html; charset=UTF-8',
+                    'Cache-Control': 'no-store',
                 },
-                checks: { siteConfig, siteIcon, posts, roomList },
             })
         }
 
@@ -1454,31 +1569,7 @@ export default {
         }
 
         if (path === '/api/site' && req.method === 'GET') {
-            const settings = await readSiteConfig(env)
-
-            const [rooms, allPosts] = await Promise.all([
-                roomItems(env, null).catch(() => []),
-                lobby(env).listPosts().catch(() => []),
-            ])
-
-            const posts = sortPostsPinnedFirst(allPosts)
-                .slice(0, 100)
-                .map((post) => ({
-                    id: post.item.name,
-                    title: post.item.title,
-                    author: post.item.author,
-                    time: post.item.time,
-                    category: post.category,
-                    description: post.description,
-                    pinned: post.pinned,
-                    image: post.webImage?.url ?? null,
-                }))
-
-            return json({
-                settings,
-                rooms,
-                posts,
-            })
+            return json(await buildSiteOverview(env))
         }
 
         if (path === '/api/site' && req.method === 'POST') {
