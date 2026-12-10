@@ -56,6 +56,17 @@ export type UltimateEditionData = {
     charts: SheetChart[]
 }
 
+export type RefreshTask =
+    | { type: 'prepare' }
+    | { type: 'custom' }
+    | { type: 'official'; tier: RankedTier }
+
+export type RefreshResult = {
+    updated: number
+    errors: string[]
+    completedAt: string
+}
+
 function toSheetChart(chart: ChampionshipChart, index: number): SheetChart {
     return {
         id: chart.name || `chart-${index + 1}`,
@@ -251,6 +262,15 @@ async function readAssetJson<T>(env: Env, key: string): Promise<T | null> {
     }
 }
 
+async function writeAssetJson(env: Env, key: string, payload: unknown): Promise<boolean> {
+    const bucket = env.SONOLUS_ASSETS_BUCKET
+    if (!bucket) return false
+    await bucket.put(key, JSON.stringify(payload), {
+        httpMetadata: { contentType: 'application/json' },
+    })
+    return true
+}
+
 export async function getCustomLevels(env: Env): Promise<SheetChart[]> {
     const cached = await readAssetJson<any>(env, 'server/custom-levels/index.json')
     if (Array.isArray(cached)) return cached as SheetChart[]
@@ -336,12 +356,107 @@ export async function pickRankedLevel(
     return pool[pickIdx] ?? null
 }
 
+const inFlightTasks = new Map<string, Promise<RefreshResult>>()
+let lastRefreshResult: RefreshResult = {
+    updated: 0,
+    errors: [],
+    completedAt: '',
+}
+
+function taskKey(task: RefreshTask): string {
+    return task.type === 'official'
+        ? `official:${String(task.tier ?? 'master').toUpperCase()}`
+        : task.type
+}
+
+export function getRefreshStatus(): {
+    runningKeys: string[]
+    lastResult: RefreshResult
+} {
+    return {
+        runningKeys: Array.from(inFlightTasks.keys()),
+        lastResult: lastRefreshResult,
+    }
+}
+
+async function runRefreshTask(env: Env, task: RefreshTask): Promise<RefreshResult> {
+    const errors: string[] = []
+    let updated = 0
+
+    try {
+        if (!env?.SONOLUS_ASSETS_BUCKET) {
+            errors.push('SONOLUS_ASSETS_BUCKET binding is missing')
+            return { updated: 0, errors, completedAt: new Date().toISOString() }
+        }
+
+        if (task.type === 'prepare') {
+            const currentEdition = await getCurrentEdition(env)
+            if (currentEdition) {
+                const editionData = await getEditionData(currentEdition, env)
+                if (editionData) {
+                    const playlists: SheetPlaylist[] = [
+                        { name: 'Qualifications', charts: editionData.qualifications },
+                        { name: 'Group Stage', charts: editionData.groupStage },
+                        { name: 'Final', charts: editionData.final },
+                    ].filter((p) => p.charts.length > 0)
+
+                    const ok = await writeAssetJson(
+                        env,
+                        'server/playlists-sheet/index.json',
+                        playlists,
+                    )
+                    if (ok) updated += playlists.length
+                }
+            }
+        } else if (task.type === 'custom') {
+            const existing = await getCustomLevels(env)
+            const ok = await writeAssetJson(
+                env,
+                'server/custom-levels/index.json',
+                existing,
+            )
+            if (ok) updated += existing.length
+        } else if (task.type === 'official') {
+            const tierUpper = String(task.tier ?? 'master').toUpperCase()
+            const key = `ranked-match/${tierUpper}/levels.json`
+            const existing = await readAssetJson<any>(env, key)
+            const list = Array.isArray(existing)
+                ? existing
+                : Array.isArray(existing?.charts)
+                    ? existing.charts
+                    : Array.isArray(existing?.levels)
+                        ? existing.levels
+                        : []
+            const ok = await writeAssetJson(env, key, list)
+            if (ok) updated += list.length
+        }
+    } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err))
+    }
+
+    const result: RefreshResult = {
+        updated,
+        errors,
+        completedAt: new Date().toISOString(),
+    }
+    lastRefreshResult = result
+    return result
+}
+
 export async function refreshDailyAssets(
-    _env: Env,
-    _task:
-        | { type: 'prepare' }
-        | { type: 'custom' }
-        | { type: 'official'; tier: RankedTier },
-): Promise<{ updated: number; errors: string[] }> {
-    return { updated: 0, errors: [] }
+    env: Env,
+    task: RefreshTask,
+): Promise<RefreshResult> {
+    const key = taskKey(task)
+    const existingPromise = inFlightTasks.get(key)
+    if (existingPromise) {
+        return existingPromise
+    }
+
+    const promise = runRefreshTask(env, task).finally(() => {
+        inFlightTasks.delete(key)
+    })
+
+    inFlightTasks.set(key, promise)
+    return promise
 }
