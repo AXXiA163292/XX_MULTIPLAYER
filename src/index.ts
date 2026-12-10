@@ -1326,7 +1326,7 @@ export default {
                     const groupsByName = new Map<string, string>()
                     for (const groupName of Object.values(legacy.divisions)) {
                         const clean = String(groupName || '').trim()
-                        if (clean && !groupsByName.has(clean)) groupsByName.set(clean, 'group-' + groupsByName.size + 1)
+                        if (clean && !groupsByName.has(clean)) groupsByName.set(clean, 'group-' + (groupsByName.size + 1))
                     }
                     const groups = Array.from(groupsByName, ([groupName, id]) => ({
                         id, name: groupName, set: 'A' as const, period: { startsAt: '', endsAt: '' },
