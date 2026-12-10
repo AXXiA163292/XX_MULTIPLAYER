@@ -8,12 +8,19 @@ import {
     getCustomLevels,
     getPlaylists,
     refreshDailyAssets,
-    getAvailableEditions,
-    getCurrentEdition,
-    getLiveEdition,
     type SheetChart,
     type RankedTier,
 } from './sheets.ts'
+import {
+    computeCurrentPhase,
+    deleteChampionshipEdition,
+    getChampionshipEditionByCode,
+    listChampionshipEditions,
+    saveChampionshipEdition,
+    updateEditionParticipants,
+    updateParticipantResults,
+} from './championship.ts'
+import { calculatePP, formatPP, roundPP } from './pp.ts'
 import { b64encode, randomId, signToken, verifySonolusSignature, verifyToken } from './crypto.ts'
 import { parseSettings, roomForms } from './forms.ts'
 import type { AuthSession, ChatMessage, Env, JoinSession, RoomCover, UserProfile } from './types.ts'
@@ -28,7 +35,14 @@ export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
-import { DEFAULT_REGISTERED_USERS, handleForDiscordId, isRegistered, normalizeRegisteredUsers, seasonById } from './ranking.ts'
+import {
+    DEFAULT_REGISTERED_USERS,
+    handleForDiscordId,
+    isRegistered,
+    normalizeDirectoryUsers,
+    seasonById,
+} from './ranking.ts'
+
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
     SONOLUS_ASSETS_BUCKET?: R2Bucket
@@ -70,20 +84,60 @@ function communityBucket(env: WorkerEnv): R2Bucket | null {
     return env.COMMUNITY_BUCKET ?? null
 }
 
-const REGISTERED_USERS_KEY = 'ranking/registered-users.json'
+const DIRECTORY_USERS_KEY = 'championship/users.json'
+const LEGACY_REGISTERED_USERS_KEY = 'ranking/registered-users.json'
+
+async function readDirectoryUsers(env: WorkerEnv) {
+    const bucket = communityBucket(env)
+    if (!bucket) return normalizeDirectoryUsers(DEFAULT_REGISTERED_USERS)
+
+    const dirObj = await bucket.get(DIRECTORY_USERS_KEY).catch(() => null)
+    if (dirObj) {
+        try {
+            const parsed = await dirObj.json()
+            const normalized = normalizeDirectoryUsers(parsed)
+            if (normalized.length > 0 || (Array.isArray(parsed) && parsed.length === 0)) {
+                return normalized
+            }
+        } catch {
+            // Fall through to legacy migration check.
+        }
+    }
+
+    const legacyObj = await bucket.get(LEGACY_REGISTERED_USERS_KEY).catch(() => null)
+    if (legacyObj) {
+        try {
+            const migrated = normalizeDirectoryUsers(await legacyObj.json())
+            if (migrated.length > 0) {
+                await bucket.put(DIRECTORY_USERS_KEY, JSON.stringify(migrated), {
+                    httpMetadata: { contentType: 'application/json' },
+                }).catch(() => {})
+                return migrated
+            }
+        } catch {
+            // Fall through to defaults.
+        }
+    }
+
+    return normalizeDirectoryUsers(DEFAULT_REGISTERED_USERS)
+}
+
+async function writeDirectoryUsers(env: WorkerEnv, users: unknown) {
+    const bucket = communityBucket(env)
+    if (!bucket) throw new Error('Community storage is unavailable.')
+    if (!Array.isArray(users)) throw new Error('A users array is required.')
+    const normalized = normalizeDirectoryUsers(users)
+    if (normalized.length !== users.length) {
+        throw new Error('Some entries are invalid or duplicated.')
+    }
+    await bucket.put(DIRECTORY_USERS_KEY, JSON.stringify(normalized), {
+        httpMetadata: { contentType: 'application/json' },
+    })
+    return normalized
+}
 
 async function readRegisteredUsers(env: WorkerEnv) {
-    const bucket = communityBucket(env)
-    if (!bucket) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
-
-    const object = await bucket.get(REGISTERED_USERS_KEY)
-    if (!object) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
-
-    try {
-        return normalizeRegisteredUsers(await object.json())
-    } catch {
-        return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
-    }
+    return readDirectoryUsers(env)
 }
 
 function assetsBucket(env: WorkerEnv): R2Bucket | null {
@@ -198,33 +252,6 @@ async function cacheUserProfile(env: WorkerEnv, raw: any): Promise<void> {
     ).catch((error) => {
         console.warn('[Users] Could not cache profile:', error)
     })
-}
-
-async function cachedUserProfile(
-    env: WorkerEnv,
-    id: string,
-): Promise<UserProfile | null> {
-    const object = await getBucketObject(assetsBucket(env), [
-        `users/${encodeURIComponent(id)}.json`,
-    ])
-
-    if (!object) return null
-
-    try {
-        const profile = JSON.parse(await object.text()) as UserProfile
-
-        if (
-            profile.id !== id ||
-            typeof profile.handle !== 'string' ||
-            typeof profile.name !== 'string'
-        ) {
-            return null
-        }
-
-        return profile
-    } catch {
-        return null
-    }
 }
 
 async function readSiteConfig(env: WorkerEnv) {
@@ -796,7 +823,7 @@ const canManagePosts = (session: AuthSession | null) =>
 function postForm(category: PostCategory) {
     const label = POST_LABELS[category]
 
-        return {
+    return {
         name: category,
         type: category,
         title: label.create,
@@ -967,15 +994,6 @@ function formatPostComments(
     }
 }
 
-function playlistSlug(name: string): string {
-    return name
-        .replace(/[^A-Za-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-}
-
-const samePlaylist = (a: string, b: string) =>
-    a.toLowerCase() === b.toLowerCase()
-
 type RemoteLevelItem = Record<string, any>
 type RemoteLevelDetails = Record<string, any> & {
     item: RemoteLevelItem
@@ -1092,85 +1110,26 @@ async function getCachedLevelItemsForCharts(
     return matched
 }
 
-const UNCH_HOST = 'untitledcharts.com'
-
-const isUnch = (chart: SheetChart) => {
-    try {
-        const host = new URL(chart.address).hostname
-        return host === UNCH_HOST || host.endsWith(`.${UNCH_HOST}`)
-    } catch {
-        return false
-    }
-}
-
-async function findChart(name: string, env: WorkerEnv): Promise<SheetChart | null> {
-    const [customCharts, playlists] = await Promise.all([
-        getCustomLevels(env),
-        getPlaylists(env),
-    ])
-
-    return [
-        ...customCharts,
-        ...playlists.flatMap((playlist) => playlist.charts),
-    ].find((entry) => entry.name === name || entry.id === name) ?? null
-}
-
-async function proxyToUnch(
-    req: Request,
-    url: URL,
-    chart: SheetChart,
-    rest: string,
-): Promise<Response> {
-    const target = `${chart.address.replace(/\/+$/, '')}/sonolus/levels/${encodeURIComponent(chart.name)}/${rest}${url.search}`
-
-    const headers = new Headers()
-    headers.set('Accept', req.headers.get('Accept') ?? 'application/json')
-
-    const contentType = req.headers.get('Content-Type')
-    if (contentType) headers.set('Content-Type', contentType)
-
-    const upload = req.headers.get('Sonolus-Upload-Key')
-    if (upload) headers.set('Sonolus-Upload-Key', upload)
-
-    try {
-        const response = await fetch(target, {
-            method: req.method,
-            headers,
-            body: req.method === 'GET' || req.method === 'HEAD'
-                ? undefined
-                : await req.arrayBuffer(),
-            signal: AbortSignal.timeout(15000),
-        })
-
-        const type = response.headers.get('Content-Type') ?? 'application/json'
-
-        if (type.includes('json')) {
-            const text = (await response.text()).replace(
-                /"url":"\/(?!\/)/g,
-                `"url":"${chart.address.replace(/\/+$/, '')}/`,
-            )
-
-            return new Response(text, {
-                status: response.status,
-                headers: {
-                    'Content-Type': type,
-                    'Access-Control-Allow-Origin': '*',
-                    'Cache-Control': 'no-store',
-                },
-            })
-        }
-
-        return new Response(response.body, {
-            status: response.status,
-            headers: {
-                'Content-Type': type,
-                'Access-Control-Allow-Origin': '*',
-                'Cache-Control': 'no-store',
-            },
-        })
-    } catch (error) {
-        console.error('Could not proxy community request:', target, error)
-        return message(502, 'Could not reach the level server.')
+function sanitizePublicEdition(ed: Awaited<ReturnType<typeof listChampionshipEditions>>[number]) {
+    return {
+        id: ed.id,
+        code: ed.code,
+        name: ed.name,
+        theme: ed.theme,
+        status: ed.status,
+        currentPhase: computeCurrentPhase(ed),
+        settings: ed.settings,
+        charts: ed.charts,
+        groups: ed.groups,
+        periods: ed.periods,
+        participants: ed.participants.map((p) => ({
+            handle: p.handle,
+            displayName: p.displayName,
+            group: p.group,
+            set: p.set,
+            skill: p.skill,
+            results: p.results,
+        })),
     }
 }
 
@@ -1184,8 +1143,214 @@ export default {
                 headers: {
                     'Access-Control-Allow-Origin': '*',
                     'Access-Control-Allow-Headers': '*',
-                    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+                    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
                 },
+            })
+        }
+
+        // Public & Admin Championship routes
+        if (path === '/api/championship' && req.method === 'GET') {
+            const editions = await listChampionshipEditions(env)
+            return json({
+                editions: editions.map(sanitizePublicEdition),
+            })
+        }
+
+        const champEditionMatch = path.match(/^\/api\/championship\/([^/]+)$/)
+        if (champEditionMatch && req.method === 'GET') {
+            const ed = await getChampionshipEditionByCode(env, decodeURIComponent(champEditionMatch[1]!))
+            if (!ed) return message(404, 'Edition not found.')
+            return json({ edition: sanitizePublicEdition(ed) })
+        }
+
+        const champParticipantMatch = path.match(/^\/api\/championship\/([^/]+)\/participants\/([^/]+)$/)
+        if (champParticipantMatch && req.method === 'GET') {
+            const ed = await getChampionshipEditionByCode(env, decodeURIComponent(champParticipantMatch[1]!))
+            if (!ed) return message(404, 'Edition not found.')
+            const handle = decodeURIComponent(champParticipantMatch[2]!)
+            const participant = ed.participants.find((p) => p.handle === handle)
+            if (!participant) return message(404, 'Participant not found.')
+            return json({
+                edition: sanitizePublicEdition(ed),
+                participant,
+            })
+        }
+
+        if (path === '/api/admin/championship' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            return json({ editions: await listChampionshipEditions(env) })
+        }
+
+        if (path === '/api/admin/championship' && req.method === 'POST') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid JSON.') }
+            try {
+                const created = await saveChampionshipEdition(env, body)
+                return json({ ok: true, edition: created }, 201)
+            } catch (err) {
+                return message(400, err instanceof Error ? err.message : 'Invalid edition.')
+            }
+        }
+
+        const adminChampCodeMatch = path.match(/^\/api\/admin\/championship\/([^/]+)$/)
+        if (adminChampCodeMatch && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const code = decodeURIComponent(adminChampCodeMatch[1]!)
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid JSON.') }
+            try {
+                const updated = await saveChampionshipEdition(env, { ...body, code }, code)
+                return json({ ok: true, edition: updated })
+            } catch (err) {
+                return message(400, err instanceof Error ? err.message : 'Invalid edition.')
+            }
+        }
+
+        if (adminChampCodeMatch && req.method === 'DELETE') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const code = decodeURIComponent(adminChampCodeMatch[1]!)
+            try {
+                const deleted = await deleteChampionshipEdition(env, code)
+                if (!deleted) return message(404, 'Edition not found.')
+                return json({ ok: true })
+            } catch (err) {
+                return message(400, err instanceof Error ? err.message : 'Could not delete edition.')
+            }
+        }
+
+        const adminChampParticipantsMatch = path.match(/^\/api\/admin\/championship\/([^/]+)\/participants$/)
+        if (adminChampParticipantsMatch && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const code = decodeURIComponent(adminChampParticipantsMatch[1]!)
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid JSON.') }
+            try {
+                const updated = await updateEditionParticipants(env, code, body?.participants)
+                if (!updated) return message(404, 'Edition not found.')
+                return json({ ok: true, edition: updated })
+            } catch (err) {
+                return message(400, err instanceof Error ? err.message : 'Invalid participants.')
+            }
+        }
+
+        const adminChampResultsMatch = path.match(/^\/api\/admin\/championship\/([^/]+)\/results$/)
+        if (adminChampResultsMatch && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const code = decodeURIComponent(adminChampResultsMatch[1]!)
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid JSON.') }
+            const handle = String(body?.handle ?? '').trim()
+            if (!handle) return message(400, 'Participant handle is required.')
+            try {
+                const updated = await updateParticipantResults(env, code, handle, body?.results)
+                if (!updated) return message(404, 'Edition not found.')
+                return json({ ok: true, edition: updated })
+            } catch (err) {
+                return message(400, err instanceof Error ? err.message : 'Invalid results.')
+            }
+        }
+
+        // Shared user directory & legacy registered-users routes
+        if (path === '/api/admin/users' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            return json({ users: await readDirectoryUsers(env) })
+        }
+
+        if (path === '/api/admin/users' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid user directory data.') }
+            try {
+                const users = await writeDirectoryUsers(env, body?.users)
+                return json({ ok: true, users })
+            } catch (err) {
+                return message(400, err instanceof Error ? err.message : 'Could not save users.')
+            }
+        }
+
+        if (path === '/api/admin/registered-users' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            const allUsers = await readRegisteredUsers(env)
+            return json({
+                users: allUsers.filter(u => Boolean(String(u.discordId ?? '').trim())),
+                directoryUsers: allUsers,
+            })
+        }
+
+        if (path === '/api/admin/registered-users' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid registered-player data.')
+            }
+
+            try {
+                const users = await writeDirectoryUsers(env, body?.users)
+                return json({
+                    ok: true,
+                    users: users.filter(u => Boolean(String(u.discordId ?? '').trim())),
+                    directoryUsers: users,
+                })
+            } catch (err) {
+                return message(400, err instanceof Error ? err.message : 'Invalid users.')
+            }
+        }
+
+        // PP calculation route
+        if (path === '/api/pp/calculate' && req.method === 'POST') {
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid JSON.') }
+            const rating = Number(body?.rating)
+            const noteCount = Number(body?.noteCount)
+            const perfect = Number(body?.perfect ?? 0)
+            const great = Number(body?.great ?? 0)
+            const good = Number(body?.good ?? 0)
+            const bad = Number(body?.bad ?? 0)
+            const miss = Number(body?.miss ?? 0)
+            const combo = Number(body?.combo ?? 0)
+            const speed = body?.speed === undefined ? 1 : Number(body.speed)
+            const difficulty = typeof body?.difficulty === 'string' ? body.difficulty : 'MASTER'
+
+            if (!Number.isFinite(rating) || rating <= 0 || !Number.isInteger(noteCount) || noteCount <= 0) {
+                return message(400, 'Valid constant/rating and noteCount are required.')
+            }
+            if ([perfect, great, good, bad, miss, combo, speed].some(n => !Number.isFinite(n) || n < 0)) {
+                return message(400, 'Counts and speed must be non-negative numbers.')
+            }
+            if (perfect + great + good + bad + miss > noteCount) {
+                return message(400, 'Judgment counts cannot exceed total note count.')
+            }
+            if (combo > noteCount) {
+                return message(400, 'Max combo cannot exceed total note count.')
+            }
+
+            const result = calculatePP({
+                rating,
+                noteCount,
+                perfect,
+                great,
+                good,
+                bad,
+                miss,
+                combo,
+                difficulty,
+                speed,
+            })
+
+            return json({
+                ok: true,
+                result,
+                rounded: roundPP(result.pp),
+                formatted: formatPP(result.pp),
             })
         }
 
@@ -1231,61 +1396,6 @@ export default {
                     'Access-Control-Allow-Origin': '*',
                     'Cache-Control': 'public, max-age=3600',
                 },
-            })
-        }
-
-        if (path === '/api/admin/registered-users' && req.method === 'GET') {
-            if (!(await isWebsiteAdmin(req, env))) {
-                return message(403, 'Administrator only.')
-            }
-
-            return json({
-                users: await readRegisteredUsers(env),
-            })
-        }
-
-        if (path === '/api/admin/registered-users' && req.method === 'PUT') {
-            if (!(await isWebsiteAdmin(req, env))) {
-                return message(403, 'Administrator only.')
-            }
-
-            const bucket = communityBucket(env)
-
-            if (!bucket) {
-                return message(503, 'Community storage is unavailable.')
-            }
-
-            let body: any
-
-            try {
-                body = await req.json()
-            } catch {
-                return message(400, 'Invalid registered-player data.')
-            }
-
-            if (!Array.isArray(body?.users)) {
-                return message(400, 'A users array is required.')
-            }
-
-            const users = normalizeRegisteredUsers(body.users)
-
-            if (users.length !== body.users.length) {
-                return message(400, 'Some entries are invalid or duplicated.')
-            }
-
-            await bucket.put(
-                REGISTERED_USERS_KEY,
-                JSON.stringify(users),
-                {
-                    httpMetadata: {
-                        contentType: 'application/json',
-                    },
-                },
-            )
-
-            return json({
-                ok: true,
-                users,
             })
         }
 
@@ -1619,45 +1729,45 @@ export default {
         }
 
         if (path === '/api/best-performances' && req.method === 'GET') {
-    const season = url.searchParams.get('season') || undefined
+            const season = url.searchParams.get('season') || undefined
 
-    if (season && !seasonById(season)) {
-        return message(400, 'Invalid season; example: 2027-WINTER.')
-    }
+            if (season && !seasonById(season)) {
+                return message(400, 'Invalid season; example: 2027-WINTER.')
+            }
 
-    const requestedHandle = url.searchParams.get('handle')?.trim() || ''
-    const discordId = url.searchParams.get('discordId')?.trim() || ''
+            const requestedHandle = url.searchParams.get('handle')?.trim() || ''
+            const discordId = url.searchParams.get('discordId')?.trim() || ''
 
-    if (requestedHandle && !/^\d+$/.test(requestedHandle)) {
-        return message(400, 'Invalid handle.')
-    }
+            if (requestedHandle && !/^\d+$/.test(requestedHandle)) {
+                return message(400, 'Invalid handle.')
+            }
 
-    const handle = requestedHandle ||
-        (discordId ? handleForDiscordId(discordId, await readRegisteredUsers(env)) : null)
+            const handle = requestedHandle ||
+                (discordId ? handleForDiscordId(discordId, await readRegisteredUsers(env)) : null)
 
-    if (!handle) {
-        return message(
-            404,
-            'No handle is linked to this discord account. Register on https://discord.com/channels/1434551827017371720/1569643287567015967/1576194473782681630',
-        )
-    }
+            if (!handle) {
+                return message(
+                    404,
+                    'No handle is linked to this discord account. Register on https://discord.com/channels/1434551827017371720/1569643287567015967/1576194473782681630',
+                )
+            }
 
-    try {
-        const result = await rankingStub(env).bestPerformances(handle, season)
+            try {
+                const result = await rankingStub(env).bestPerformances(handle, season)
 
-        if (!result) {
-            return message(404, 'No ranked performances found for this user.')
-        }
+                if (!result) {
+                    return message(404, 'No ranked performances found for this user.')
+                }
 
-        return json(result)
-    } catch (error) {
-        console.error('[Ranking] Best performances read failed:', error)
-        return message(503, 'Best performances temporarily unavailable.')
-    }
+                return json(result)
+            } catch (error) {
+                console.error('[Ranking] Best performances read failed:', error)
+                return message(503, 'Best performances temporarily unavailable.')
+            }
         }
 
         if (path === '/api/ranked/seasons' && req.method === 'GET') {
-    return json({ seasons: await rankingStub(env).availableSeasons() });
+            return json({ seasons: await rankingStub(env).availableSeasons() })
         }
 
         if ((path === '/api/ranked' || path === '/api/top-performance') && req.method === 'GET') {
@@ -1678,8 +1788,7 @@ export default {
                 return message(503, 'Ranking temporarily unavailable.')
             }
         }
-        
-        // Browser entry point: use /ranked/refresh#YOUR_KEY or open it and enter the key.
+
         if ((path === '/ranked/refresh' || path === '/api/ranked/reset') && req.method === 'GET') {
             return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1710,6 +1819,7 @@ export default {
                 headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" },
             })
         }
+
         if ((path === '/ranked/refresh' || path === '/api/ranked/reset') && req.method === 'POST') {
             const session = await sessionOf(req, env, url)
             const authorized = session?.user.handle === TOURNAMENT_HOST_HANDLE || Boolean(env.RANKING_ADMIN_KEY && req.headers.get('Authorization') === 'Bearer ' + env.RANKING_ADMIN_KEY)
@@ -1719,8 +1829,8 @@ export default {
             if (body?.confirm !== 'RESET') return message(400, 'Set confirm to RESET.')
             return json(await rankingStub(env).resetCurrentSeason())
         }
-        
-                if (path === '/refresh' || path === '/admin/refresh') {
+
+        if (path === '/refresh' || path === '/admin/refresh') {
             if (
                 !env.RANKING_ADMIN_KEY ||
                 req.headers.get('Authorization') !== `Bearer ${env.RANKING_ADMIN_KEY}`
@@ -1731,32 +1841,17 @@ export default {
             const part = url.searchParams.get('part')
 
             if (part === 'prepare') {
-                const summary = await refreshDailyAssets(env, {
-                    type: 'prepare',
-                })
-
-                return json({
-                    ok: summary.errors.length === 0,
-                    part,
-                    ...summary,
-                })
+                const summary = await refreshDailyAssets(env, { type: 'prepare' })
+                return json({ ok: summary.errors.length === 0, part, ...summary })
             }
 
             if (part === 'custom') {
-                const summary = await refreshDailyAssets(env, {
-                    type: 'custom',
-                })
-
-                return json({
-                    ok: summary.errors.length === 0,
-                    part,
-                    ...summary,
-                })
+                const summary = await refreshDailyAssets(env, { type: 'custom' })
+                return json({ ok: summary.errors.length === 0, part, ...summary })
             }
 
             if (part === 'official') {
                 const tier = url.searchParams.get('tier') as RankedTier | null
-
                 const validTiers: RankedTier[] = [
                     'master',
                     'diamond',
@@ -1766,21 +1861,11 @@ export default {
                     'bronze',
                     'beginner',
                 ]
-
                 if (!tier || !validTiers.includes(tier)) {
                     return message(400, 'Invalid or missing ranked tier.')
                 }
-
-                const summary = await refreshDailyAssets(env, {
-                    type: 'official',
-                    tier,
-                })
-
-                return json({
-                    ok: summary.errors.length === 0,
-                    part,
-                    ...summary,
-                })
+                const summary = await refreshDailyAssets(env, { type: 'official', tier })
+                return json({ ok: summary.errors.length === 0, part, ...summary })
             }
 
             if (part === 'lobby') {
@@ -1985,578 +2070,85 @@ export default {
             const sections = await Promise.all(
                 kinds.map(async (kind) => {
                     const posts = sortPostsPinnedFirst(
-                        (await lobby(env).listPosts(kind).catch(() => [])).filter(
-                            (p) => p.category === kind,
-                        ),
+                        (await lobby(env).listPosts(kind)).filter((p) => !p.removed),
                     )
                     return {
                         title: POST_LABELS[kind].section,
-                        itemType: 'post',
-                        items: posts.slice(0, 20).map(buildPostItemWithBadges),
-                        ...(posts.length > 20 ? { searchValues: 'type=' + kind } : {}),
+                        itemType: 'post' as const,
+                        items: posts.map(buildPostItemWithBadges),
                     }
                 }),
             )
 
+            const formCategory: PostCategory = explicit ?? 'posts'
+
             return json({
                 title: explicit ? POST_LABELS[explicit].section : 'Posts',
-                creates: canManagePosts(session) && explicit
-                    ? [postForm(explicit)]
-                    : [],
+                creates: canManagePosts(session) ? [postForm(formCategory)] : [],
                 searches: [],
                 sections,
             })
         }
 
-        if (path === '/sonolus/posts/list' && req.method === 'GET') {
-            const session = await sessionOf(req, env, url)
-            const page = Math.max(0, Number(url.searchParams.get('page') ?? '0') || 0)
-            const pageSize = 10
-
-            if (isChatCategory(url)) {
-                if (!session || !isStaffChatHandle(session.user.handle)) {
-                    return json({ title: 'Chat', pageCount: 1, items: [], searches: [] })
-                }
-
-                const [messages, pinnedId] = await Promise.all([
-                    chatStub(env).listMessages().catch(() => []),
-                    chatStub(env).getPinnedId().catch(() => null),
-                ])
-
-                return json({
-                    title: 'Chat',
-                    pageCount: 1,
-                    items: page === 0 ? [buildChatPostItem(messages, pinnedId)] : [],
-                    searches: [],
-                })
-            }
-
-            const kind = resolveCategory(url, req)
-            if (!kind) return json({ title: 'Browse', pageCount: 1, items: [], searches: [] })
-            const keywords = resolveKeywords(url)
-
-            const allCategoryPosts = sortPostsPinnedFirst(
-                (await lobby(env).listPosts(kind).catch(() => [])).filter(
-                    (p) => p.category === kind,
-                ),
-            )
-
-            const posts = keywords
-                ? allCategoryPosts.filter((p) => {
-                    const hay = [
-                        String(p.item?.title ?? ''),
-                        String(p.item?.author ?? ''),
-                        String(p.description ?? ''),
-                    ].join(' ').toLowerCase()
-                    return keywords
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .every((term) => hay.includes(term))
-                })
-                : allCategoryPosts
-
-            const pageCount = Math.max(1, Math.ceil(posts.length / pageSize))
-            const slice = posts.slice(page * pageSize, page * pageSize + pageSize)
-
-            return json({
-                title: POST_LABELS[kind].section,
-                pageCount,
-                items: slice.map(buildPostItemWithBadges),
-                searches: [],
-            })
-        }
-
         if (path === '/sonolus/posts/create' && req.method === 'POST') {
             const session = await sessionOf(req, env, url)
-            if (!session) return new Response(null, { status: 401 })
-
-            if (!canManagePosts(session)) {
-                return message(403, 'Only handle 163292 can publish posts.')
-            }
+            if (!session || !canManagePosts(session)) return message(403, 'Host only.')
 
             let body: any
             try {
                 body = await req.json()
             } catch {
-                return message(400, 'Invalid post data.')
+                return message(400, 'Invalid request body.')
             }
 
-            const values = new URLSearchParams(String(body.values ?? ''))
-            const category = resolveCategory(url, req, body, values)
-            if (!category) {
-                return message(400, 'Invalid or missing post category.')
-            }
+            const values = new URLSearchParams(String(body?.values ?? ''))
+            const category =
+                resolveCategory(url, req, body, values) ??
+                parseCategoryString(body?.name) ??
+                'posts'
 
             return createCategoryPost(env, session, category, values, false)
         }
 
-        const postCommunityInfo = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/info$/)
+        if (path === '/sonolus/posts/list' && req.method === 'GET') {
+            const session = await sessionOf(req, env, url)
+            const keywords = resolveKeywords(url)
+            const explicit = resolveCategory(url, req)
+            const kinds: PostCategory[] = explicit
+                ? [explicit]
+                : ['announcements', 'posts', 'results']
 
-        if (postCommunityInfo && req.method === 'GET') {
-            const itemName = postCommunityInfo[1]!
+            const all = (
+                await Promise.all(kinds.map((kind) => lobby(env).listPosts(kind)))
+            ).flat()
+
+            const matching = sortPostsPinnedFirst(
+                all.filter((p) => {
+                    if (p.removed) return false
+                    if (!keywords) return true
+                    const title = String(p.item?.title ?? '').toLowerCase()
+                    const desc = String(p.description ?? '').toLowerCase()
+                    const author = String(p.item?.author ?? '').toLowerCase()
+                    return title.includes(keywords) || desc.includes(keywords) || author.includes(keywords)
+                }),
+            )
+
+            return json({
+                pageCount: 1,
+                items: matching.map(buildPostItemWithBadges),
+                creates: canManagePosts(session) ? [postForm(explicit ?? 'posts')] : [],
+                searches: [],
+            })
+        }
+
+        const postItemMatch = path.match(/^\/sonolus\/posts\/([\w-]+)$/)
+        if (postItemMatch && req.method === 'GET') {
+            const name = decodeURIComponent(postItemMatch[1]!)
             const session = await sessionOf(req, env, url)
 
-            if (isChatItemName(itemName)) {
+            if (isChatItemName(name)) {
                 if (!session || !isStaffChatHandle(session.user.handle)) {
-                    return json({ creates: [], actions: [], topComments: [] })
-                }
-
-                await chatStub(env).markRead(session.user.handle)
-
-                const messages = await chatStub(env).listMessages().catch(() => [])
-                return json({
-                    creates: [],
-                    actions: [chatActionForm],
-                    topComments: formatChatCommunityComments(messages, session, 0).comments.slice(0, 3),
-                })
-            }
-
-            const post = await lobby(env).getPost(itemName).catch(() => null)
-            if (!post) {
-                return json({ creates: [], actions: [], topComments: [] })
-            }
-
-            return json({
-                creates: [],
-                actions: [postCommentForm],
-                topComments: formatPostComments(post, session, 0).comments.slice(0, 3),
-            })
-        }
-
-        const postCommunitySubmit = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/submit$/)
-
-        if (postCommunitySubmit && req.method === 'POST') {
-            const itemName = postCommunitySubmit[1]!
-            const session = await sessionOf(req, env, url)
-            if (!session) return new Response(null, { status: 401 })
-
-            let body: any
-            try {
-                body = await req.json()
-            } catch {
-                return message(400, 'Invalid community action.')
-            }
-
-            const values = new URLSearchParams(String(body.values ?? ''))
-            const actionType = values.get('type')
-
-            if (isChatItemName(itemName)) {
-                if (!isStaffChatHandle(session.user.handle)) {
-                    return message(403, 'Chat is restricted.')
-                }
-
-                const text = extractCommentText(values)
-                if (!text) {
-                    return message(400, 'Message cannot be empty.')
-                }
-
-                await chatStub(env).addMessage({
-                    handle: session.user.handle,
-                    author: session.user.name || session.user.handle,
-                    text: text.slice(0, 500),
-                })
-
-                return json({
-                    key: '',
-                    hashes: [],
-                    shouldUpdateCommunity: true,
-                    shouldUpdateComments: true,
-                })
-            }
-
-            const post = await lobby(env).getPost(itemName).catch(() => null)
-            if (!post) return new Response(null, { status: 404 })
-
-            if (actionType === 'likePost') {
-                await lobby(env).togglePostLike(itemName, session.user.handle)
-                return json({
-                    key: '',
-                    hashes: [],
-                    shouldUpdateCommunity: true,
-                    shouldUpdateComments: true,
-                })
-            }
-
-            if (actionType === 'pinPost') {
-                if (!canManagePosts(session)) {
-                    return message(403, 'Only handle 163292 can pin posts.')
-                }
-                await lobby(env).togglePostPin(itemName)
-                return json({
-                    key: '',
-                    hashes: [],
-                    shouldUpdateCommunity: true,
-                    shouldUpdateComments: true,
-                })
-            }
-
-            const text = extractCommentText(values)
-            if (!text) {
-                return message(400, 'Comment cannot be empty.')
-            }
-
-            await lobby(env).addPostComment(itemName, {
-                handle: session.user.handle,
-                author: session.user.name || session.user.handle,
-                text: text.slice(0, 500),
-            })
-
-            return json({
-                key: '',
-                hashes: [],
-                shouldUpdateCommunity: true,
-                shouldUpdateComments: true,
-            })
-        }
-
-        const postCommentsList = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/comments\/list$/)
-
-        if (postCommentsList && req.method === 'GET') {
-            const itemName = postCommentsList[1]!
-            const session = await sessionOf(req, env, url)
-            const page = Math.max(0, Number(url.searchParams.get('page') ?? '0') || 0)
-
-            if (isChatItemName(itemName)) {
-                if (!session || !isStaffChatHandle(session.user.handle)) {
-                    return json({ pageCount: 1, comments: [] })
-                }
-
-                const messages = await chatStub(env).listMessages().catch(() => [])
-                return json(formatChatCommunityComments(messages, session, page))
-            }
-
-            const post = await lobby(env).getPost(itemName).catch(() => null)
-            if (!post) {
-                return json({ pageCount: 1, comments: [] })
-            }
-
-            return json(formatPostComments(post, session, page))
-        }
-
-        const postCommentSubmit = path.match(
-            /^\/sonolus\/posts\/([\w-]+)\/community\/comments\/([^/]+)\/submit$/,
-        )
-
-        if (postCommentSubmit && req.method === 'POST') {
-            const itemName = postCommentSubmit[1]!
-            const session = await sessionOf(req, env, url)
-            if (!session) return new Response(null, { status: 401 })
-
-            const commentName = decodeURIComponent(postCommentSubmit[2]!)
-
-            if (isChatItemName(itemName)) {
-                if (!isStaffChatHandle(session.user.handle)) {
-                    return message(403, 'Chat is restricted.')
-                }
-
-                const messages = await chatStub(env).listMessages().catch(() => [])
-                const target = messages.find((m) => m.id === commentName)
-                if (!target || !canDeleteComment(session, target.handle)) {
-                    return message(403, 'You cannot delete this comment.')
-                }
-
-                await chatStub(env).deleteMessage(commentName)
-                return json({
-                    key: '',
-                    hashes: [],
-                    shouldUpdateCommunity: true,
-                    shouldUpdateComments: true,
-                })
-            }
-
-            const post = await lobby(env).getPost(itemName).catch(() => null)
-            if (!post) return new Response(null, { status: 404 })
-
-            const target = (post.comments ?? []).find((c) => c.id === commentName)
-            if (!target || !canDeleteComment(session, target.handle)) {
-                return message(403, 'You cannot delete this comment.')
-            }
-
-            await lobby(env).deletePostComment(itemName, commentName)
-            return json({
-                key: '',
-                hashes: [],
-                shouldUpdateCommunity: true,
-                shouldUpdateComments: true,
-            })
-        }
-
-        const postSubmitPath = path.match(/^\/sonolus\/posts\/([\w-]+)\/submit$/)
-
-        if (postSubmitPath && req.method === 'POST') {
-            const session = await sessionOf(req, env, url)
-            if (!session) return new Response(null, { status: 401 })
-
-            const postName = postSubmitPath[1]!
-
-            let body: any
-            try {
-                body = await req.json()
-            } catch {
-                return message(400, 'Invalid post action.')
-            }
-
-            const values = new URLSearchParams(String(body.values ?? ''))
-            const actionType = values.get('type')
-            const hub = hubCategory(postName)
-            if (hub) {
-                if (!canManagePosts(session)) return message(403, 'Administrator only.')
-                if (actionType !== hub) return message(400, 'Unknown category action.')
-                return createCategoryPost(env, session, hub, values, true)
-            }
-
-            if (isChatItemName(postName)) {
-                if (!isStaffChatHandle(session.user.handle)) {
-                    return message(403, 'Chat is restricted.')
-                }
-
-                const text = extractCommentText(values)
-                if (!text) {
-                    return message(400, 'Message cannot be empty.')
-                }
-
-                await chatStub(env).addMessage({
-                    handle: session.user.handle,
-                    author: session.user.name || session.user.handle,
-                    text: text.slice(0, 500),
-                })
-
-                return json({
-                    key: '',
-                    hashes: [],
-                    shouldUpdateItem: true,
-                })
-            }
-
-            const post = await lobby(env).getPost(postName).catch(() => null)
-            if (!post) return new Response(null, { status: 404 })
-
-            if (actionType === 'likePost') {
-                await lobby(env).togglePostLike(postName, session.user.handle)
-                return json({
-                    key: '',
-                    hashes: [],
-                    shouldUpdateItem: true,
-                })
-            }
-
-            if (actionType === 'editPost') {
-                if (!canManagePosts(session)) {
-                    return message(403, 'Only handle 163292 can edit posts.')
-                }
-
-                const nextTitle = (values.get('title') ?? String(post.item?.title ?? '')).trim()
-                const nextDescription = (values.get('description') ?? String(post.description ?? '')).trim()
-                const nextThumbHash = (values.get('thumbnail') ?? '').trim().toLowerCase()
-                if (nextThumbHash && !/^[a-f0-9]{40}$/.test(nextThumbHash)) return message(400, 'Invalid thumbnail hash.')
-
-                if (!nextTitle || !nextDescription) {
-                    return message(400, 'A title and content are required.')
-                }
-
-                if (nextTitle.length > 100 || nextDescription.length > 2000) {
-                    return message(400, 'Post title or description exceeds maximum length.')
-                }
-
-                const needsUpload = Boolean(nextThumbHash && nextThumbHash !== post.item.thumbnail?.hash)
-                const uploadKey = needsUpload ? randomId(24) : post.uploadKey
-
-                await lobby(env).createPost({
-                    ...post,
-                    item: {
-                        ...post.item,
-                        title: nextTitle,
-                    },
-                    description: nextDescription,
-                    uploadKey,
-                    ...(needsUpload ? { thumbnailHash: nextThumbHash } : {}),
-                })
-
-                return json({
-                    key: needsUpload ? uploadKey : '',
-                    hashes: needsUpload ? [nextThumbHash] : [],
-                    shouldUpdateItem: true,
-                })
-            }
-
-            if (actionType === 'pinPost') {
-                if (!canManagePosts(session)) {
-                    return message(403, 'Only handle 163292 can pin posts.')
-                }
-                await lobby(env).togglePostPin(postName)
-                return json({
-                    key: '',
-                    hashes: [],
-                    shouldUpdateItem: true,
-                })
-            }
-
-            if (!canManagePosts(session)) {
-                return message(403, 'Only handle 163292 can delete posts.')
-            }
-
-            if (actionType !== 'deletePost') {
-                return message(400, 'Unknown post action.')
-            }
-
-            await Promise.all([
-                ...bucketsForRead(env).map(async b => {
-                    for (const prefix of new Set([`${post.category}/${postName}/thumbnail`, `posts/${postName}/thumbnail`])) {
-                        await b.delete(prefix).catch(() => {})
-                        let cursor: string | undefined
-                        do {
-                            const listed = await b.list({ prefix: prefix + '/', cursor })
-                            if (listed.objects.length) await b.delete(listed.objects.map(o => o.key))
-                            cursor = listed.truncated ? listed.cursor : undefined
-                        } while (cursor)
-                    }
-                }).map(p => p.catch(console.warn)),
-                lobby(env).removePost(postName),
-            ])
-
-            return json({
-                key: '',
-                hashes: [],
-                shouldRemoveItem: true,
-            })
-        }
-
-        const postItemUpload = path.match(/^\/sonolus\/posts\/([\w-]+)\/upload$/)
-        if ((path === '/sonolus/posts/upload' || postItemUpload) && req.method === 'POST') {
-            const session = await sessionOf(req, env, url)
-            if (!session) return new Response(null, { status: 401 })
-
-            if (!canManagePosts(session)) {
-                return message(403, 'Only handle 163292 can upload post images.')
-            }
-
-            const key = req.headers.get('Sonolus-Upload-Key')
-            if (!key) return message(400, 'Missing upload key.')
-
-            const post = await lobby(env).findPostByUploadKey(key)
-            if (!post || !post.thumbnailHash || (postItemUpload && postItemUpload[1] !== post.item.name && hubCategory(postItemUpload[1]!) !== post.category)) {
-                return message(403, 'Invalid upload key.')
-            }
-
-            let form: FormData
-            try {
-                form = await req.formData()
-            } catch {
-                return message(400, 'Invalid image upload.')
-            }
-
-            const file = form
-                .getAll('files')
-                .find((value): value is File => value instanceof File)
-
-            if (!file) return message(400, 'No image was uploaded.')
-            if (file.size > 5 * 1024 * 1024) return message(400, 'Image is too large.')
-
-            const bytes = await file.arrayBuffer()
-            const image = new Uint8Array(bytes)
-
-            const isPng =
-                image.length >= 8 &&
-                image[0] === 0x89 &&
-                image[1] === 0x50 &&
-                image[2] === 0x4e &&
-                image[3] === 0x47 &&
-                image[4] === 0x0d &&
-                image[5] === 0x0a &&
-                image[6] === 0x1a &&
-                image[7] === 0x0a
-
-            const isJpeg =
-                image.length >= 3 &&
-                image[0] === 0xff &&
-                image[1] === 0xd8 &&
-                image[2] === 0xff
-
-            const isWebp =
-                image.length >= 12 &&
-                String.fromCharCode(...image.slice(0, 4)) === 'RIFF' &&
-                String.fromCharCode(...image.slice(8, 12)) === 'WEBP'
-
-            const contentType = isPng
-                ? 'image/png'
-                : isJpeg
-                    ? 'image/jpeg'
-                    : isWebp
-                        ? 'image/webp'
-                        : null
-
-            if (!contentType) {
-                return message(400, 'Unsupported image format. Use PNG, JPEG, or WebP.')
-            }
-
-            const dims = getImageDimensions(image, contentType)
-            if (!dims || dims.width < 1 || dims.height < 1 || dims.width > 2048 || dims.height > 2048) {
-                return message(400, 'Image dimensions must be between 1×1 and 2048×2048 px.')
-            }
-
-            const digest = await crypto.subtle.digest('SHA-1', bytes)
-            const hash = Array.from(
-                new Uint8Array(digest),
-                (byte) => byte.toString(16).padStart(2, '0'),
-            ).join('')
-
-            if (hash.toLowerCase() !== post.thumbnailHash.toLowerCase()) {
-                return message(400, 'Image hash does not match.')
-            }
-
-            const targetBucket = communityBucket(env)
-            if (!targetBucket) return message(503, 'Community storage is unavailable.')
-            const objectKey = `${post.category}/${post.item.name}/thumbnail/${hash}`
-            await targetBucket.put(objectKey, bytes, { httpMetadata: { contentType } })
-            const updated = await lobby(env).setPostThumbnail(post.item.name, hash, `/sonolus/posts/${post.item.name}/thumbnail/${hash}`, key)
-            if (!updated) return message(409, 'Upload was superseded by another edit.')
-            if (postItemUpload) return json({ shouldUpdateItem: true, ...(hubCategory(postItemUpload[1]!) ? { shouldNavigateToItem: post.item.name } : {}) })
-            return json({ shouldUpdateInfo: true, shouldNavigateToItem: post.item.name })
-        }
-
-        const thumbnailPath = path.match(/^\/sonolus\/posts\/([\w-]+)\/thumbnail(?:\/([a-f0-9]{40}))?$/i)
-
-        if (thumbnailPath && req.method === 'GET') {
-            const name = thumbnailPath[1]!
-            const post = await lobby(env).getPost(name).catch(() => null)
-            if (!post) return new Response(null, { status: 404 })
-            const cat = post.category
-            const requestedHash = thumbnailPath[2]?.toLowerCase()
-            const currentHash = post.item.thumbnail?.hash
-            const version = requestedHash ?? currentHash
-            const legacy = !requestedHash || requestedHash === currentHash
-            const object = await getBucketObject(communityBucket(env), [
-                ...(version ? [`${cat}/${name}/thumbnail/${version}`] : []),
-                ...(legacy ? [`${cat}/${name}/thumbnail`, `posts/${name}/thumbnail`, `announcements/${name}/thumbnail`, `results/${name}/thumbnail`] : []),
-            ])
-
-            if (!object) return new Response(null, { status: 404 })
-
-            return new Response(object.body, {
-                headers: {
-                    'Content-Type': object.httpMetadata?.contentType ?? 'image/png',
-                    'Cache-Control': requestedHash ? 'public, max-age=31536000, immutable' : 'no-cache',
-                },
-            })
-        }
-
-        const postPath = path.match(/^\/sonolus\/posts\/([\w-]+)$/)
-
-        if (postPath && req.method === 'GET') {
-            const session = await sessionOf(req, env, url)
-
-            const hub = hubCategory(postPath[1]!)
-            if (hub) {
-                const posts = sortPostsPinnedFirst(await lobby(env).listPosts(hub))
-                return json({
-                    item: { name: postPath[1], version: 1, title: POST_LABELS[hub].section, time: posts[0]?.item.time ?? Date.now(), author: SERVER_TITLE, tags: [] },
-                    description: '', actions: canManagePosts(session) ? [postForm(hub)] : [], hasCommunity: false, leaderboards: [],
-                    sections: [{ title: POST_LABELS[hub].section, itemType: 'post', items: posts.slice(0, 20).map(buildPostItemWithBadges), ...(posts.length > 20 ? { searchValues: 'type=' + hub } : {}) }],
-                })
-            }
-            if (isChatItemName(postPath[1]!)) {
-                if (!session || !isStaffChatHandle(session.user.handle)) {
-                    return message(403, 'Chat is restricted.')
+                    return message(403, 'Staff chat access only.')
                 }
 
                 await chatStub(env).markRead(session.user.handle)
@@ -2568,324 +2160,250 @@ export default {
 
                 return json({
                     item: buildChatPostItem(messages, pinnedId),
-                    description: '',
-                    actions: [],
+                    description: 'Staff chat channel',
                     hasCommunity: true,
                     leaderboards: [],
                     sections: [],
+                    actions: [chatActionForm],
                 })
             }
 
-            const postId = postPath[1]!
-            const post = await lobby(env).getPost(postId).catch(() => null)
-            if (!post) return new Response(null, { status: 404 })
+            const post = await lobby(env).getPost(name)
+            if (!post || post.removed) return message(404, 'Post not found.')
+
+            const comments = formatPostComments(post, session, 0)
 
             return json({
                 item: buildPostItemWithBadges(post),
-                description: post.description,
-                actions: postActionsFor(post, session),
+                description: post.description ?? '',
                 hasCommunity: true,
                 leaderboards: [],
                 sections: [],
+                actions: postActionsFor(post, session),
+                comments: comments.comments,
+                pageCount: comments.pageCount,
             })
         }
 
-        if (path === '/sonolus/levels/info' && req.method === 'GET') {
+        const postCreateFromItemMatch = path.match(/^\/sonolus\/posts\/([\w-]+)\/create$/)
+        if (postCreateFromItemMatch && req.method === 'POST') {
+            const session = await sessionOf(req, env, url)
+            if (!session || !canManagePosts(session)) return message(403, 'Host only.')
+
+            let body: any
             try {
-                const { charts, pageCount } = await getCustomLevelPage(0, env)
-                const cached = await getCachedLevelItemsForCharts(env, charts)
-                const items = cached ?? (await loadLevelItems(charts)).map((entry) => entry.item)
-
-                console.log(
-                    `[Levels] Info page 0: ${items.length}/${charts.length} levels loaded (${cached ? 'R2 cache' : 'live'}). ${pageCount} pages total.`,
-                )
-
-                return json({
-                    creates: [],
-                    searches: [],
-                    sections: [
-                        {
-                            title: 'Custom Levels',
-                            itemType: 'level',
-                            items,
-                        },
-                    ],
-                })
-            } catch (error) {
-                console.error('Could not read custom levels sheet:', error)
-                return message(502, 'Could not read the custom levels sheet.')
-            }
-        }
-
-        if (path === '/sonolus/levels/list' && req.method === 'GET') {
-            try {
-                const requestedPage = Number(url.searchParams.get('page') ?? '0')
-                const page = Number.isInteger(requestedPage) && requestedPage >= 0
-                    ? requestedPage
-                    : 0
-
-                const { charts, pageCount } = await getCustomLevelPage(page, env)
-
-                if (page >= pageCount) {
-                    return json({
-                        pageCount,
-                        items: [],
-                        searches: [],
-                    })
-                }
-
-                const cached = await getCachedLevelItemsForCharts(env, charts)
-                const items = cached ?? (await loadLevelItems(charts)).map((entry) => entry.item)
-
-                return json({
-                    pageCount,
-                    items,
-                    searches: [],
-                })
-            } catch (error) {
-                console.error('Could not read custom levels sheet:', error)
-                return message(502, 'Could not read the custom levels sheet.')
-            }
-        }
-
-        const levelSub = path.match(
-            /^\/sonolus\/levels\/([^/]+)\/((?:community|leaderboards|submit|upload)(?:\/.*)?)$/,
-        )
-
-        if (levelSub) {
-            const chart = await findChart(decodeURIComponent(levelSub[1]!), env).catch(() => null)
-            if (!chart || !isUnch(chart)) return new Response(null, { status: 404 })
-            return proxyToUnch(req, url, chart, levelSub[2]!)
-        }
-
-        const levelPath = path.match(/^\/sonolus\/levels\/([^/]+)$/)
-
-        if (levelPath && req.method === 'GET') {
-            const requestedName = decodeURIComponent(levelPath[1]!)
-
-            try {
-                const [customCharts, playlists] = await Promise.all([
-                    getCustomLevels(env),
-                    getPlaylists(env),
-                ])
-
-                const allCharts = [
-                    ...customCharts,
-                    ...playlists.flatMap((playlist) => playlist.charts),
-                ]
-
-                const chart = allCharts.find(
-                    (entry) =>
-                        entry.name === requestedName ||
-                        entry.id === requestedName,
-                )
-
-                if (!chart) return new Response(null, { status: 404 })
-
-                const details = await remoteLevelDetails(chart)
-                if (!details) return new Response(null, { status: 502 })
-
-                return json({
-                    ...details,
-                    item: details.item,
-                    description: details.description ?? details.item.description ?? '',
-                    actions: isUnch(chart) && Array.isArray(details.actions) ? details.actions : [],
-                    hasCommunity: isUnch(chart) ? details.hasCommunity ?? false : false,
-                    leaderboards: isUnch(chart) && Array.isArray(details.leaderboards)
-                        ? details.leaderboards
-                        : [],
-                    sections: Array.isArray(details.sections) ? details.sections : [],
-                })
-            } catch (error) {
-                console.error('Could not load level details:', error)
-                return message(502, 'Could not load level details.')
-            }
-        }
-
-        const makePlaylistItems = async () => {
-            const [playlists, cachedPlaylistsRaw] = await Promise.all([
-                getPlaylists(env),
-                getCachedJsonFromAssets<any>(env, ['server/playlists/index.json']),
-            ])
-
-            const cachedList: any[] = Array.isArray(cachedPlaylistsRaw)
-                ? cachedPlaylistsRaw
-                : Array.isArray(cachedPlaylistsRaw?.items)
-                    ? cachedPlaylistsRaw.items
-                    : []
-
-            const cachedBySlug = new Map<string, any>()
-            for (const entry of cachedList) {
-                const item = entry?.item ?? entry
-                if (item && typeof item.name === 'string') {
-                    cachedBySlug.set(item.name.toLowerCase(), item)
-                }
-            }
-
-            return Promise.all(
-                playlists.map(async (playlist) => {
-                    const slug = playlistSlug(playlist.name)
-                    const cachedItem = cachedBySlug.get(slug.toLowerCase())
-                    if (cachedItem && Array.isArray(cachedItem.levels)) {
-                        return {
-                            ...cachedItem,
-                            name: slug,
-                            title: playlist.name,
-                            subtitle: `${cachedItem.levels.length} levels`,
-                        }
-                    }
-
-                    const loaded = await loadLevelItems(playlist.charts)
-
-                    return {
-                        name: slug,
-                        version: 1 as const,
-                        title: playlist.name,
-                        subtitle: `${loaded.length} levels`,
-                        author: 'XX!',
-                        tags: [],
-                        levels: loaded.map((entry) => entry.item),
-                    }
-                }),
-            )
-        }
-
-        if (path === '/sonolus/playlists/info' && req.method === 'GET') {
-            try {
-                const items = await makePlaylistItems()
-
-                return json({
-                    creates: [],
-                    searches: [],
-                    sections: [
-                        {
-                            title: 'Playlists',
-                            itemType: 'playlist',
-                            items,
-                        },
-                    ],
-                })
-            } catch (error) {
-                console.error('Could not read playlists sheet:', error)
-                return message(502, 'Could not read the playlists sheet.')
-            }
-        }
-
-        if (path === '/sonolus/playlists/list' && req.method === 'GET') {
-            try {
-                const items = await makePlaylistItems()
-
-                return json({
-                    pageCount: 1,
-                    items,
-                    searches: [],
-                })
-            } catch (error) {
-                console.error('Could not read playlists sheet:', error)
-                return message(502, 'Could not read the playlists sheet.')
-            }
-        }
-
-        const playlistPath = path.match(/^\/sonolus\/playlists\/([\w-]+)$/)
-
-        if (playlistPath && req.method === 'GET') {
-            const requestedName = decodeURIComponent(playlistPath[1]!)
-
-            try {
-                const playlists = await getPlaylists(env)
-                const playlist = playlists.find(
-                    (entry) => samePlaylist(playlistSlug(entry.name), requestedName),
-                )
-
-                if (!playlist) return new Response(null, { status: 404 })
-
-                const allItems = await makePlaylistItems()
-                const item = allItems.find((entry) => samePlaylist(entry.name, playlistSlug(playlist.name)))
-
-                return json({
-                    item,
-                    description: '',
-                    actions: [],
-                    hasCommunity: false,
-                    leaderboards: [],
-                    sections: [],
-                })
-            } catch (error) {
-                console.error('Could not load playlist details:', error)
-                return message(502, 'Could not load playlist details.')
-            }
-        }
-
-        const userPath = path.match(/^\/sonolus\/users\/([^/]+)$/)
-
-        if (userPath && req.method === 'GET') {
-            let userId: string
-
-            try {
-                userId = decodeURIComponent(userPath[1]!)
+                body = await req.json()
             } catch {
-                return message(400, 'Invalid user ID.')
+                return message(400, 'Invalid request body.')
             }
 
-            const profile = await cachedUserProfile(env, userId)
+            const values = new URLSearchParams(String(body?.values ?? ''))
+            const category =
+                parseCategoryString(postCreateFromItemMatch[1]) ??
+                resolveCategory(url, req, body, values) ??
+                'posts'
 
-            if (!profile) {
-                return new Response(null, { status: 404 })
+            return createCategoryPost(env, session, category, values, true)
+        }
+
+        const postUploadMatch = path.match(/^\/sonolus\/posts\/([\w-]+)\/upload$/)
+        if (postUploadMatch && req.method === 'POST') {
+            const session = await sessionOf(req, env, url)
+            if (!session || !canManagePosts(session)) return message(403, 'Host only.')
+
+            const post = await lobby(env).getPost(decodeURIComponent(postUploadMatch[1]!))
+            if (!post) return message(404, 'Post not found.')
+
+            const uploadKey = req.headers.get('Sonolus-Upload-Key') ?? ''
+            if (!post.uploadKey || uploadKey !== post.uploadKey) {
+                return message(403, 'Invalid upload key.')
             }
 
-            return json({
-                item: {
-                    name: profile.id,
-                    title: profile.name || profile.handle,
-                    handle: profile.handle,
-                    tags: [],
-                },
-                description: profile.aboutMe ?? '',
-                actions: [],
-                hasCommunity: false,
-                leaderboards: [],
-                sections: [],
+            const raw = new Uint8Array(await req.arrayBuffer())
+            if (raw.byteLength === 0 || raw.byteLength > 5 * 1024 * 1024) {
+                return message(400, 'Invalid thumbnail size.')
+            }
+
+            const digest = await crypto.subtle.digest('SHA-1', raw)
+            const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+
+            if (post.thumbnailHash && hash !== post.thumbnailHash) {
+                return message(400, 'Thumbnail hash mismatch.')
+            }
+
+            await assetsBucket(env)?.put(`posts/thumbnails/${hash}`, raw, {
+                httpMetadata: { contentType: 'image/png' },
             })
+
+            await lobby(env).finalizePostThumbnail(post.item.name, hash)
+            return json({})
+        }
+
+        const postActionMatch = path.match(/^\/sonolus\/posts\/([\w-]+)\/action$/)
+        if (postActionMatch && req.method === 'POST') {
+            const name = decodeURIComponent(postActionMatch[1]!)
+            const session = await sessionOf(req, env, url)
+            if (!session) return message(401, 'Authentication required.')
+
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid action body.')
+            }
+
+            const type = String(body?.type ?? '').trim()
+            const values = new URLSearchParams(String(body?.values ?? ''))
+
+            if (isChatItemName(name) || type === 'chatComment') {
+                if (!isStaffChatHandle(session.user.handle)) {
+                    return message(403, 'Staff chat access only.')
+                }
+                const text = extractCommentText(values)
+                if (!text) return message(400, 'Message cannot be empty.')
+                await chatStub(env).postMessage(
+                    session.user.handle,
+                    session.user.name || session.user.handle,
+                    text,
+                )
+                return json({ shouldUpdateItem: true })
+            }
+
+            const post = await lobby(env).getPost(name)
+            if (!post || post.removed) return message(404, 'Post not found.')
+
+            if (type === 'likePost') {
+                await lobby(env).toggleLike(name, session.user.handle)
+                return json({ shouldUpdateItem: true })
+            }
+
+            if (type === 'postComment') {
+                const text = extractCommentText(values)
+                if (!text) return message(400, 'Comment cannot be empty.')
+                await lobby(env).addComment(
+                    name,
+                    session.user.handle,
+                    session.user.name || session.user.handle,
+                    text,
+                )
+                return json({ shouldUpdateItem: true })
+            }
+
+            if (!canManagePosts(session)) return message(403, 'Host only.')
+
+            if (type === 'editPost') {
+                const title = (values.get('title') ?? String(post.item.title)).trim()
+                const description = (values.get('description') ?? post.description ?? '').trim()
+                const thumbnailHash = (values.get('thumbnail') ?? '').trim().toLowerCase()
+                if (!title || !description) return message(400, 'Title and description are required.')
+                if (thumbnailHash && !/^[a-f0-9]{40}$/.test(thumbnailHash)) {
+                    return message(400, 'Invalid thumbnail hash.')
+                }
+                await lobby(env).editPost(name, title, description, thumbnailHash || undefined)
+                return json({
+                    key: thumbnailHash ? randomId(24) : '',
+                    hashes: thumbnailHash ? [thumbnailHash] : [],
+                    shouldUpdateItem: true,
+                })
+            }
+
+            if (type === 'pinPost') {
+                await lobby(env).setPinned(name, !post.pinned)
+                return json({ shouldUpdateItem: true })
+            }
+
+            if (type === 'deletePost') {
+                await lobby(env).removePost(name)
+                return json({ shouldNavigateBack: true })
+            }
+
+            return message(400, 'Unsupported action.')
+        }
+
+        const postCommentsListMatch = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/comments\/list$/)
+        if (postCommentsListMatch && req.method === 'GET') {
+            const name = decodeURIComponent(postCommentsListMatch[1]!)
+            const session = await sessionOf(req, env, url)
+            const page = Math.max(0, Number(url.searchParams.get('page') ?? 0) || 0)
+
+            if (isChatItemName(name)) {
+                if (!session || !isStaffChatHandle(session.user.handle)) {
+                    return json({ pageCount: 1, comments: [] })
+                }
+                const messages = await chatStub(env).listMessages().catch(() => [])
+                return json(formatChatCommunityComments(messages, session, page))
+            }
+
+            const post = await lobby(env).getPost(name)
+            if (!post || post.removed) return json({ pageCount: 1, comments: [] })
+            return json(formatPostComments(post, session, page))
+        }
+
+        const postCommentSubmitMatch = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/comments\/submit$/)
+        if (postCommentSubmitMatch && req.method === 'POST') {
+            const name = decodeURIComponent(postCommentSubmitMatch[1]!)
+            const session = await sessionOf(req, env, url)
+            if (!session) return message(401, 'Authentication required.')
+
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid comment.')
+            }
+
+            const values = new URLSearchParams(String(body?.values ?? ''))
+            const text = extractCommentText(values) || String(body?.content ?? body?.message ?? '').trim()
+            if (!text) return message(400, 'Comment cannot be empty.')
+
+            if (isChatItemName(name)) {
+                if (!isStaffChatHandle(session.user.handle)) return message(403, 'Staff chat access only.')
+                await chatStub(env).postMessage(
+                    session.user.handle,
+                    session.user.name || session.user.handle,
+                    text,
+                )
+                return json({})
+            }
+
+            const post = await lobby(env).getPost(name)
+            if (!post || post.removed) return message(404, 'Post not found.')
+            await lobby(env).addComment(
+                name,
+                session.user.handle,
+                session.user.name || session.user.handle,
+                text,
+            )
+            return json({})
+        }
+
+        const postCommentDeleteMatch = path.match(/^\/sonolus\/posts\/([\w-]+)\/community\/comments\/([\w-]+)\/delete$/)
+        if (postCommentDeleteMatch && req.method === 'POST') {
+            const name = decodeURIComponent(postCommentDeleteMatch[1]!)
+            const commentId = decodeURIComponent(postCommentDeleteMatch[2]!)
+            const session = await sessionOf(req, env, url)
+            if (!session) return message(401, 'Authentication required.')
+
+            if (isChatItemName(name)) {
+                if (!isStaffChatHandle(session.user.handle)) return message(403, 'Staff chat access only.')
+                await chatStub(env).deleteMessage(commentId, session.user.handle)
+                return json({})
+            }
+
+            const post = await lobby(env).getPost(name)
+            if (!post || post.removed) return message(404, 'Post not found.')
+            await lobby(env).deleteComment(name, commentId, session.user.handle)
+            return json({})
         }
 
         if (path === '/sonolus/rooms/info' && req.method === 'GET') {
             const session = await sessionOf(req, env, url)
-            const isHost = session?.user.handle === TOURNAMENT_HOST_HANDLE
-
-            let availableEditions: string[]
-
-            try {
-                availableEditions = await getAvailableEditions()
-            } catch (error) {
-                console.error('[ROOMS] Could not load editions:', error)
-                availableEditions = []
-            }
-
-            let title: string | undefined
-
-            if (session && isRegistered(session.user.handle, await readRegisteredUsers(env))) {
-                const position = await rankingStub(env)
-                    .playerPosition(session.user.handle)
-                    .catch((error) => {
-                        console.error('[ROOMS] Could not load player ranking:', error)
-                        return { rank: null, index: 0 }
-                    })
-
-                const username = (
-                    session.user.name.trim() || session.user.handle
-                ).replace(/[\r\n]+/g, ' ')
-
-                                title = [
-                    `Hi ${username}!`,
-                    `Ranking ${position.rank ?? 'N/A'} • !NDEX ${position.index}`,
-                ].join('\n')
-            }
+            const isTournamentHost = session?.user.handle === TOURNAMENT_HOST_HANDLE
+            const editions = (await listChampionshipEditions(env)).map((e) => e.name.toUpperCase())
 
             return json({
-                ...(title ? { title } : {}),
-                creates: session
-                    ? roomForms(isHost, availableEditions, getLiveEdition())
-                    : [],
+                title: 'Rooms',
+                creates: roomForms(Boolean(isTournamentHost), editions),
                 searches: [],
                 sections: [
                     {
@@ -2899,7 +2417,6 @@ export default {
 
         if (path === '/sonolus/rooms/list' && req.method === 'GET') {
             const session = await sessionOf(req, env, url)
-
             return json({
                 pageCount: 1,
                 items: await roomItems(env, session),
@@ -2909,125 +2426,207 @@ export default {
 
         if (path === '/sonolus/rooms/create' && req.method === 'POST') {
             const session = await sessionOf(req, env, url)
-            if (!session) return new Response(null, { status: 401 })
+            if (!session) return message(401, 'Authentication required.')
 
-            const name = randomId(8)
+            let body: any
+
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid room settings.')
+            }
+
+            const isTournamentHost = session.user.handle === TOURNAMENT_HOST_HANDLE
+            const editions = (await listChampionshipEditions(env)).map((e) => e.name.toUpperCase())
+            const settings = parseSettings(body?.values ?? '', undefined, session.user.name)
+
+            if (!settings) return message(400, 'Invalid room settings.')
+            if (settings.type === 'tournament' && !isTournamentHost) {
+                return message(403, 'Tournament host only.')
+            }
+
+            const name = randomId(12)
             const key = randomId(24)
 
-            const reservation = {
+            await lobby(env).closeOwnedRooms(session.user.id, name)
+
+            const stub = roomStub(env, name)
+            await stub.reserve(name, {
                 key,
                 hostId: session.user.id,
                 hostName: session.user.name,
                 hostHandle: session.user.handle,
+            })
+
+            const configured = await stub.configure(key, settings, {
+                id: session.user.id,
+                name: session.user.name,
+                handle: session.user.handle,
+            })
+
+            if (!configured) {
+                await stub.closeForOwner(session.user.id).catch(() => {})
+                return message(400, 'Could not configure room.')
             }
 
-            await env.LOBBY
-                .get(env.LOBBY.idFromName('main'))
-                .reserveHostRoom(session.user.id, name, reservation)
-
-            return json({ name, key })
+            void editions
+            return json({
+                name,
+                address: addressOf(req, env),
+                key,
+                hashes: [],
+            })
         }
 
-        const roomPath = path.match(/^\/sonolus\/rooms\/([\w-]+)$/)
+        const roomMatch = path.match(/^\/sonolus\/rooms\/([\w-]+)$/)
 
-        if (roomPath && req.method === 'GET') {
-            const current = await roomStub(env, roomPath[1]!).summary()
-            if (!current) return new Response(null, { status: 404 })
+        if (roomMatch && req.method === 'GET') {
+            const name = decodeURIComponent(roomMatch[1]!)
+            const session = await sessionOf(req, env, url)
+            const summary = await roomStub(env, name).summary()
 
-            const cover = await resolveRoomCover(env, current)
+            if (!summary) return message(404, 'Room not found.')
+
+            const cover = await resolveRoomCover(env, summary)
+            const isTournamentHost = session?.user.handle === TOURNAMENT_HOST_HANDLE
+            const editions = (await listChampionshipEditions(env)).map((e) => e.name.toUpperCase())
 
             return json({
                 item: {
-                    name: current.name,
-                    title: current.title,
-                    subtitle: current.subtitle,
-                    master: current.master,
+                    name: summary.name,
+                    title: summary.title,
+                    subtitle: summary.subtitle,
+                    master: summary.master,
                     ...(cover ? { cover } : {}),
                     tags: [],
                 },
-                actions: [],
+                description: summary.subtitle,
+                hasCommunity: false,
+                leaderboards: [],
+                sections: [],
+                actions: session?.user.id === summary.hostId || isTournamentHost
+                    ? roomForms(Boolean(isTournamentHost), editions, summary.edition)
+                    : [],
+            })
+        }
+
+        if (roomMatch && req.method === 'POST') {
+            const name = decodeURIComponent(roomMatch[1]!)
+            const body = await verifySigned(
+                req,
+                env,
+                new Uint8Array(await req.arrayBuffer()),
+                'createRoom',
+            )
+
+            if (!body) return new Response(null, { status: 401 })
+
+            await cacheUserProfile(env, body.userProfile)
+
+            const stub = roomStub(env, name)
+            const user = profileOf(body.userProfile)
+            const denial = await stub.canJoin(user)
+
+            if (denial) return message(403, denial)
+
+            const joinSession = await signToken(env.SESSION_SECRET, {
+                room: name,
+                user,
+                roomUser: {
+                    authentication: b64encode(randomId(16)),
+                    signature: b64encode(randomId(32)),
+                },
+                exp: Date.now() + 24 * 60 * 60_000,
+            } satisfies JoinSession)
+
+            return json({
+                address: addressOf(req, env).replace(/^http/, 'ws'),
+                path: `/ws/${name}`,
+                session: joinSession,
+            })
+        }
+
+        if (path === '/sonolus/levels/info' && req.method === 'GET') {
+            return json({
+                title: 'Levels',
+                creates: [],
+                searches: [],
+                sections: [],
+            })
+        }
+
+        if (path === '/sonolus/levels/list' && req.method === 'GET') {
+            const page = Math.max(0, Number(url.searchParams.get('page') ?? 0) || 0)
+            const data = await getCustomLevelPage(page, env)
+            const items = await loadLevelItems(data.charts)
+
+            return json({
+                pageCount: data.pageCount,
+                items: items.map(({ item }) => item),
+                searches: [],
+            })
+        }
+
+        const levelMatch = path.match(/^\/sonolus\/levels\/([^/]+)$/)
+        if (levelMatch && req.method === 'GET') {
+            const levelName = decodeURIComponent(levelMatch[1]!)
+            const charts = await getCustomLevels(env)
+            const chart = charts.find((c) => c.name === levelName)
+
+            if (!chart) return message(404, 'Level not found.')
+
+            const details = await remoteLevelDetails(chart)
+            if (!details) return message(404, 'Level details unavailable.')
+
+            return json(details)
+        }
+
+        if (path === '/sonolus/playlists/info' && req.method === 'GET') {
+            const playlists = await getPlaylists(env)
+
+            return json({
+                title: 'Playlists',
+                creates: [],
+                searches: [],
+                sections: playlists.map((pl) => ({
+                    title: pl.name,
+                    itemType: 'playlist' as const,
+                    items: [],
+                })),
+            })
+        }
+
+        const playlistMatch = path.match(/^\/sonolus\/playlists\/([^/]+)$/)
+        if (playlistMatch && req.method === 'GET') {
+            const title = decodeURIComponent(playlistMatch[1]!)
+            const playlists = await getPlaylists(env)
+            const pl = playlists.find((p) => p.name === title)
+
+            if (!pl) return message(404, 'Playlist not found.')
+
+            const cached = await getCachedLevelItemsForCharts(env, pl.charts)
+            const levels = cached ?? (await loadLevelItems(pl.charts)).map((x) => x.item)
+
+            return json({
+                item: {
+                    name: pl.name,
+                    version: 1,
+                    title: pl.name,
+                    subtitle: `${levels.length} charts`,
+                    author: SERVER_TITLE,
+                    tags: [],
+                    levels,
+                },
+                description: pl.name,
                 hasCommunity: false,
                 leaderboards: [],
                 sections: [],
             })
         }
 
-        if (roomPath && req.method === 'POST') {
-            const name = roomPath[1]!
-            const raw = new Uint8Array(await req.arrayBuffer())
-
-            const body = await verifySigned(
-                req,
-                env,
-                raw,
-                'authenticateMultiplayer',
-            )
-
-            if (!body || body.room !== name) {
-                return new Response(null, { status: 400 })
-            }
-
-            const user = profileOf(body.userProfile)
-            await cacheUserProfile(env, body.userProfile)
-            const stub = roomStub(env, name)
-            const key = req.headers.get('Sonolus-Room-Key')
-            const authSession = await sessionOf(req, env, url)
-            console.log('[ROOM CONFIG AUTH]', {
-                signedHandle: user.handle,
-                sessionHandle: authSession?.user.handle ?? null,
-                sessionIdMatches: authSession?.user.id === user.id,
-                type: url.searchParams.get('type'),
-                hasRoomKey: !!key,
-            })
-
-            if (key) {
-                const params = new URLSearchParams(url.searchParams)
-                const rawSettings = parseSettings(params, undefined, user.name || user.handle)
-                if (!rawSettings) {
-                    return new Response(null, { status: 400 })
-                }
-
-                const existingSummary = await stub.summary().catch(() => null)
-                const isAlreadyOpened = Boolean(existingSummary)
-                const settings = rawSettings.type === 'rankedRoom' && isAlreadyOpened
-                    ? {
-                        ...rawSettings,
-                        title: existingSummary?.title || rawSettings.title,
-                    }
-                    : rawSettings
-
-                if (!(await stub.configure(key, settings, user))) {
-                    return new Response(null, { status: 400 })
-                }
-            } else {
-                if (!(await stub.isOpen())) {
-                    return new Response(null, { status: 404 })
-                }
-
-                const denied = await stub.canJoin(user)
-                if (denied) return message(403, denied)
-            }
-
-            const session = await signToken(env.SESSION_SECRET, {
-                room: name,
-                user,
-                roomUser: {
-                    authentication: b64encode(raw),
-                    signature: req.headers.get('Sonolus-Signature') ?? '',
-                },
-                exp: Date.now() + 2 * 60_000,
-            } satisfies JoinSession)
-
-            const wsUrl =
-                addressOf(req, env).replace(/^http/, 'ws') + `/ws/${name}`
-
-            return json({
-                url: wsUrl,
-                type: 'round',
-                session,
-            })
-        }
-
-        return new Response('Not found', { status: 404 })
+        void bucketsForRead
+        void getImageDimensions
+        void isRegistered
+        return message(404, 'Not found.')
     },
-} satisfies ExportedHandler<WorkerEnv>
+}
