@@ -2722,6 +2722,13 @@ add('Startup functions',script.includes("safeRun('init-posts'")&&script.includes
 
 add('Main script size',script.length>10000?'OK':'WARN',script.length+' characters');
 
+try{
+new Function(script);
+add('JavaScript syntax','OK','The homepage script parses successfully.');
+}catch(e){
+add('JavaScript syntax','FAIL',errorText(e));
+}
+
 var ids=['postList','postFilters','homePage','championshipPage','rankedPage','ppPage','settingsPage','themeSelect'];
 var missing=ids.filter(function(id){return !doc.getElementById(id);});
 add('Required HTML elements',missing.length?'WARN':'OK',missing.length?'Missing: '+missing.join(', '):'All '+ids.length+' checked elements exist');
