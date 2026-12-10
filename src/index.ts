@@ -10,18 +10,16 @@ import {
     refreshDailyAssets,
     getAvailableEditions,
     getLiveEdition,
+    readChampionshipEditions,
+    writeChampionshipEditions,
+    normalizeEditionLabel,
+    editionShortCode,
+    chartFromUrl,
+    type StoredChampionshipEdition,
+    type ChampionshipParticipant,
     type SheetChart,
     type RankedTier,
 } from './sheets.ts'
-import {
-    deleteChampionshipEdition,
-    editionShortCode,
-    hydrateChartMetadata,
-    listAllChampionshipEditions,
-    readChampionshipEdition,
-    saveChampionshipEdition,
-    type ChampionshipEdition,
-} from './championship.ts'
 import { b64encode, randomId, signToken, verifySonolusSignature, verifyToken } from './crypto.ts'
 import { parseSettings, roomForms } from './forms.ts'
 import type { AuthSession, ChatMessage, Env, JoinSession, RoomCover, UserProfile } from './types.ts'
@@ -36,14 +34,7 @@ export { Room } from './room.ts'
 export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
-import {
-    DEFAULT_REGISTERED_USERS,
-    handleForDiscordId,
-    isRegistered,
-    normalizeRegisteredUsers,
-    seasonById,
-    type RegisteredUser,
-} from './ranking.ts'
+import { DEFAULT_REGISTERED_USERS, handleForDiscordId, isRegistered, normalizeRegisteredUsers, seasonById } from './ranking.ts'
 
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
@@ -86,47 +77,100 @@ function communityBucket(env: WorkerEnv): R2Bucket | null {
     return env.COMMUNITY_BUCKET ?? null
 }
 
-const CHAMPIONSHIP_USERS_KEY = 'championship/users.json'
-const LEGACY_REGISTERED_USERS_KEY = 'ranking/registered-users.json'
+const REGISTERED_USERS_KEY = 'ranking/registered-users.json'
+const USER_PROFILES_KEY = 'users/directory.json'
 
-async function readStoredUsers(env: WorkerEnv): Promise<RegisteredUser[]> {
-    const bucket = communityBucket(env)
-    if (!bucket) return DEFAULT_REGISTERED_USERS.map((user) => ({ ...user }))
-
-    const primary = await bucket.get(CHAMPIONSHIP_USERS_KEY).catch(() => null)
-    if (primary) {
-        try {
-            return normalizeRegisteredUsers(await primary.json())
-        } catch {
-            // fall through to legacy key
-        }
-    }
-
-    const legacy = await bucket.get(LEGACY_REGISTERED_USERS_KEY).catch(() => null)
-    if (legacy) {
-        try {
-            return normalizeRegisteredUsers(await legacy.json())
-        } catch {
-            // fall through to defaults
-        }
-    }
-
-    return DEFAULT_REGISTERED_USERS.map((user) => ({ ...user }))
+type StoredUserProfileEntry = {
+    handle: string
+    displayName: string
+    discordUid: string
 }
 
-async function writeStoredUsers(
-    bucket: R2Bucket,
-    users: RegisteredUser[],
-): Promise<void> {
-    const payload = JSON.stringify(users)
-    await Promise.all([
-        bucket.put(CHAMPIONSHIP_USERS_KEY, payload, {
-            httpMetadata: { contentType: 'application/json' },
-        }),
-        bucket.put(LEGACY_REGISTERED_USERS_KEY, payload, {
-            httpMetadata: { contentType: 'application/json' },
-        }),
-    ])
+async function readUserDirectory(env: WorkerEnv): Promise<StoredUserProfileEntry[]> {
+    const bucket = communityBucket(env)
+    const regUsers = await readRegisteredUsers(env)
+    const fallbackFromReg: StoredUserProfileEntry[] = regUsers.map(u => ({
+        handle: String(u.handle),
+        displayName: `Player#${u.handle}`,
+        discordUid: String(u.discordId ?? ''),
+    }))
+
+    if (!bucket) return fallbackFromReg
+
+    const obj = await bucket.get(USER_PROFILES_KEY).catch(() => null)
+    if (!obj) return fallbackFromReg
+
+    try {
+        const parsed = await obj.json()
+        if (!Array.isArray(parsed)) return fallbackFromReg
+
+        const byHandle = new Map<string, StoredUserProfileEntry>()
+        for (const item of fallbackFromReg) {
+            byHandle.set(item.handle, item)
+        }
+        for (const raw of parsed) {
+            const handle = String((raw as any)?.handle ?? '').trim()
+            if (!/^\d+$/.test(handle)) continue
+            const existing = byHandle.get(handle)
+            byHandle.set(handle, {
+                handle,
+                displayName: String((raw as any)?.displayName ?? existing?.displayName ?? `Player#${handle}`).trim().slice(0, 60) || `Player#${handle}`,
+                discordUid: String((raw as any)?.discordUid ?? existing?.discordUid ?? '').trim(),
+            })
+        }
+        return [...byHandle.values()]
+    } catch {
+        return fallbackFromReg
+    }
+}
+
+async function writeUserDirectory(env: WorkerEnv, entries: StoredUserProfileEntry[]): Promise<StoredUserProfileEntry[]> {
+    const bucket = communityBucket(env)
+    if (!bucket) throw new Error('Community storage is unavailable.')
+
+    const normalized: StoredUserProfileEntry[] = []
+    const seen = new Set<string>()
+    for (const raw of entries) {
+        const handle = String(raw?.handle ?? '').trim()
+        const discordUid = String(raw?.discordUid ?? '').trim()
+        const displayName = String(raw?.displayName ?? '').trim().slice(0, 60) || `Player#${handle}`
+        if (!/^\d+$/.test(handle)) continue
+        if (discordUid && !/^\d+$/.test(discordUid)) continue
+        if (seen.has(handle)) continue
+        seen.add(handle)
+        normalized.push({ handle, displayName, discordUid })
+    }
+
+    await bucket.put(USER_PROFILES_KEY, JSON.stringify(normalized), {
+        httpMetadata: { contentType: 'application/json' },
+    })
+
+    // Only users with a Discord UID are registered on Rankma
+    const rankmaUsers = normalizeRegisteredUsers(
+        normalized
+            .filter(u => Boolean(u.discordUid))
+            .map(u => ({ handle: u.handle, discordId: u.discordUid })),
+    )
+
+    await bucket.put(REGISTERED_USERS_KEY, JSON.stringify(rankmaUsers), {
+        httpMetadata: { contentType: 'application/json' },
+    })
+
+    return normalized
+}
+
+async function readRegisteredUsers(env: WorkerEnv) {
+    const bucket = communityBucket(env)
+    if (!bucket) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+
+    const object = await bucket.get(REGISTERED_USERS_KEY)
+    if (!object) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+
+    try {
+        return normalizeRegisteredUsers(await object.json())
+    } catch {
+        return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+    }
 }
 
 function assetsBucket(env: WorkerEnv): R2Bucket | null {
@@ -884,48 +928,17 @@ function postForm(category: PostCategory) {
     }
 }
 
-async function createCategoryPost(
-    env: WorkerEnv,
-    session: AuthSession,
-    category: PostCategory,
-    values: URLSearchParams,
-    fromItem: boolean,
-): Promise<Response> {
+async function createCategoryPost(env: WorkerEnv, session: AuthSession, category: PostCategory, values: URLSearchParams, fromItem: boolean): Promise<Response> {
     const title = (values.get('title') ?? '').trim()
     const description = (values.get('description') ?? '').trim()
     const thumbnailHash = (values.get('thumbnail') ?? '').trim().toLowerCase()
     if (!title || !description) return message(400, 'A title and content are required.')
-    if (title.length > 100 || description.length > 2000) {
-        return message(400, 'Post title or description exceeds maximum length.')
-    }
-    if (thumbnailHash && !/^[a-f0-9]{40}$/.test(thumbnailHash)) {
-        return message(400, 'Invalid thumbnail hash.')
-    }
+    if (title.length > 100 || description.length > 2000) return message(400, 'Post title or description exceeds maximum length.')
+    if (thumbnailHash && !/^[a-f0-9]{40}$/.test(thumbnailHash)) return message(400, 'Invalid thumbnail hash.')
     const name = randomId(12)
     const key = thumbnailHash ? randomId(24) : ''
-    await lobby(env).createPost({
-        category,
-        item: {
-            name,
-            version: 1,
-            title,
-            time: Date.now(),
-            author: formatAuthorTag(session.user.name, session.user.handle),
-            tags: [],
-        },
-        description,
-        uploadKey: key,
-        thumbnailHash,
-        likes: [],
-        comments: [],
-        pinned: false,
-    })
-    return json({
-        key,
-        hashes: thumbnailHash ? [thumbnailHash] : [],
-        ...(fromItem ? { shouldUpdateItem: true } : { shouldUpdateInfo: true }),
-        shouldNavigateToItem: name,
-    })
+    await lobby(env).createPost({ category, item: { name, version: 1, title, time: Date.now(), author: formatAuthorTag(session.user.name, session.user.handle), tags: [] }, description, uploadKey: key, thumbnailHash, likes: [], comments: [], pinned: false })
+    return json({ key, hashes: thumbnailHash ? [thumbnailHash] : [], ...(fromItem ? { shouldUpdateItem: true } : { shouldUpdateInfo: true }), shouldNavigateToItem: name })
 }
 
 function makeEditPostForm(post: StoredPost) {
@@ -1008,7 +1021,9 @@ const deletePostForm = {
 function postActionsFor(post: StoredPost, session: AuthSession | null) {
     const liked = Boolean(session && (post.likes ?? []).includes(session.user.handle))
     const pinned = Boolean(post.pinned)
-    const actions: any[] = [makeLikePostForm(liked)]
+    const actions: any[] = [
+        makeLikePostForm(liked),
+    ]
     if (canManagePosts(session)) {
         actions.push(makeEditPostForm(post), makePinPostForm(pinned), deletePostForm)
     }
@@ -1246,53 +1261,122 @@ async function proxyToUnch(
     }
 }
 
-async function hydrateEditionPools(
-    edition: ChampionshipEdition,
-): Promise<ChampionshipEdition> {
-    const hydrateList = (list: ChampionshipEdition['pools']['finals']['default']) =>
-        Promise.all(list.map((c) => hydrateChartMetadata(c)))
+function normalizeUrlList(rawUrls: unknown, prefix: string): SheetChart[] {
+    if (!Array.isArray(rawUrls)) return []
+    const out: SheetChart[] = []
+    rawUrls.forEach((entry, idx) => {
+        const urlStr = typeof entry === 'string'
+            ? entry.trim()
+            : String((entry as any)?.url ?? '').trim()
+        if (!urlStr) return
+        const chart = chartFromUrl(`${prefix}${idx + 1}`, urlStr)
+        if (chart) {
+            if (typeof entry === 'object' && entry && (entry as any).displayTitle) {
+                chart.displayTitle = String((entry as any).displayTitle).trim()
+            }
+            if (typeof entry === 'object' && entry && (entry as any).coverUrl) {
+                chart.coverUrl = String((entry as any).coverUrl).trim()
+            }
+            out.push(chart)
+        }
+    })
+    return out
+}
 
-    const [
-        qualDefault,
-        qualA,
-        qualB,
-        groupsDefault,
-        groupsA,
-        groupsB,
-        finalsDefault,
-        finalsUpper,
-        finalsLower,
-    ] = await Promise.all([
-        hydrateList(edition.pools.qualifications.default),
-        hydrateList(edition.pools.qualifications.setA),
-        hydrateList(edition.pools.qualifications.setB),
-        hydrateList(edition.pools.groups.default),
-        hydrateList(edition.pools.groups.setA),
-        hydrateList(edition.pools.groups.setB),
-        hydrateList(edition.pools.finals.default),
-        hydrateList(edition.pools.finals.upper),
-        hydrateList(edition.pools.finals.lower),
-    ])
+function sanitizeEditionPayload(body: any, existing?: StoredChampionshipEdition): StoredChampionshipEdition {
+    const rawName = normalizeEditionLabel(body?.name ?? existing?.name ?? getLiveEdition())
+    const code = editionShortCode(body?.code || rawName)
+    const setMode = body?.setMode === 'ab' ? 'ab' : 'single'
+    const finalsMode = body?.finalsMode === 'ub_lb' ? 'ub_lb' : 'single'
+
+    const qualificationCharts = normalizeUrlList(body?.qualificationCharts, 'Q').slice(0, 6)
+    const qualificationSetA = normalizeUrlList(body?.qualificationSetA, 'QA').slice(0, 6)
+    const qualificationSetB = normalizeUrlList(body?.qualificationSetB, 'QB').slice(0, 6)
+
+    const groupCharts = setMode === 'ab'
+        ? []
+        : normalizeUrlList(body?.groupCharts, 'G').slice(0, 6)
+
+    const finalsCharts = finalsMode === 'ub_lb'
+        ? []
+        : normalizeUrlList(body?.finalsCharts, 'F').slice(0, 4)
+
+    const upperBracketCharts = finalsMode === 'ub_lb'
+        ? normalizeUrlList(body?.upperBracketCharts, 'UB').slice(0, 4)
+        : []
+
+    const lowerBracketCharts = finalsMode === 'ub_lb'
+        ? normalizeUrlList(body?.lowerBracketCharts, 'LB').slice(0, 4)
+        : []
+
+    const groupAssignments: Record<string, 'A' | 'B'> = {}
+    if (setMode === 'ab' && body?.groupAssignments && typeof body.groupAssignments === 'object') {
+        for (const [grp, val] of Object.entries(body.groupAssignments)) {
+            const k = String(grp).trim().toUpperCase()
+            if (!k) continue
+            groupAssignments[k] = String(val).toUpperCase() === 'B' ? 'B' : 'A'
+        }
+    }
+
+    const participants: ChampionshipParticipant[] = Array.isArray(body?.participants)
+        ? body.participants
+            .map((p: any) => {
+                const handle = String(p?.handle ?? '').trim()
+                if (!/^\d+$/.test(handle)) return null
+                const skillNum = Number(p?.skill)
+                return {
+                    handle,
+                    displayName: String(p?.displayName ?? '').trim().slice(0, 60) || `Player#${handle}`,
+                    discordUid: String(p?.discordUid ?? '').trim(),
+                    group: String(p?.group ?? '').trim(),
+                    bracket: (['UB', 'LB', 'UX'].includes(String(p?.bracket ?? '').toUpperCase())
+                        ? String(p?.bracket).toUpperCase()
+                        : '') as ChampionshipParticipant['bracket'],
+                    skill: Number.isFinite(skillNum) ? skillNum : 0,
+                    results: Array.isArray(p?.results) ? p.results : [],
+                } satisfies ChampionshipParticipant
+            })
+            .filter((x): x is ChampionshipParticipant => x !== null)
+        : (existing?.participants ?? [])
+
+    const divisions: Record<string, string> = {}
+    for (const p of participants) {
+        if (p.group) {
+            divisions[p.handle] = p.group.startsWith('Group ') ? p.group : `Group ${p.group}`
+        }
+    }
 
     return {
-        ...edition,
-        pools: {
-            qualifications: {
-                default: qualDefault,
-                setA: qualA,
-                setB: qualB,
-            },
-            groups: {
-                default: groupsDefault,
-                setA: groupsA,
-                setB: groupsB,
-            },
-            finals: {
-                default: finalsDefault,
-                upper: finalsUpper,
-                lower: finalsLower,
-            },
+        code,
+        name: rawName,
+        theme: String(body?.theme ?? existing?.theme ?? '').trim().slice(0, 120),
+        setMode,
+        finalsMode,
+        qualificationCharts,
+        qualificationSetA,
+        qualificationSetB,
+        groupAssignments,
+        groupCharts,
+        finalsCharts,
+        upperBracketCharts,
+        lowerBracketCharts,
+        periods: {
+            spotlightStart: String(body?.periods?.spotlightStart ?? existing?.periods?.spotlightStart ?? '').trim(),
+            spotlightEnd: String(body?.periods?.spotlightEnd ?? existing?.periods?.spotlightEnd ?? '').trim(),
+            qualificationStart: String(body?.periods?.qualificationStart ?? existing?.periods?.qualificationStart ?? '').trim(),
+            qualificationEnd: String(body?.periods?.qualificationEnd ?? existing?.periods?.qualificationEnd ?? '').trim(),
+            groupHours: (body?.periods?.groupHours && typeof body.periods.groupHours === 'object')
+                ? Object.fromEntries(
+                    Object.entries(body.periods.groupHours).map(([k, v]) => [String(k).trim(), String(v ?? '').trim()]),
+                )
+                : (existing?.periods?.groupHours ?? {}),
+            finalsStart: String(body?.periods?.finalsStart ?? existing?.periods?.finalsStart ?? '').trim(),
+            finalsEnd: String(body?.periods?.finalsEnd ?? existing?.periods?.finalsEnd ?? '').trim(),
         },
+        participants,
+        divisions,
+        ultimateParticipants: participants.filter(p => p.bracket === 'UX').map(p => p.handle),
+        updatedAt: Date.now(),
     }
 }
 
@@ -1356,105 +1440,146 @@ export default {
             })
         }
 
-        // ---------- CHAMPIONSHIP PUBLIC & ADMIN ROUTES ----------
-
         if (path === '/api/championship' && req.method === 'GET') {
-            const bucket = communityBucket(env)
-            const users = await readStoredUsers(env)
-            const editions = await listAllChampionshipEditions(bucket, users)
-            const requestedCode = url.searchParams.get('code')?.trim() || ''
-
-            const selected = requestedCode
-                ? editions.find(
-                    (e) =>
-                        e.code.toUpperCase() === editionShortCode(requestedCode) ||
-                        e.name.toUpperCase() === requestedCode.toUpperCase(),
-                ) ?? editions[0] ?? null
-                : editions.find((e) => e.isActive) ?? editions[0] ?? null
-
-            return json({
-                editions: editions.map((e) => ({
-                    code: e.code,
-                    name: e.name,
-                    theme: e.theme,
-                    currentPhase: e.currentPhase,
-                    isActive: e.isActive,
-                    updatedAt: e.updatedAt,
-                })),
-                edition: selected,
-                users: users.map((u) => ({
-                    handle: u.handle,
-                    name: u.name,
-                    rankmaRegistered: Boolean(u.discordId),
-                })),
-            })
-        }
-
-        if (path === '/api/admin/championship' && req.method === 'GET') {
-            if (!(await isWebsiteAdmin(req, env))) {
-                return message(403, 'Administrator only.')
-            }
-
-            const bucket = communityBucket(env)
-            const users = await readStoredUsers(env)
-            const editions = await listAllChampionshipEditions(bucket, users)
-
+            const [editions, users] = await Promise.all([
+                readChampionshipEditions(env),
+                readUserDirectory(env),
+            ])
             return json({
                 editions,
                 users,
             })
         }
 
-        if (path === '/api/admin/championship' && req.method === 'PUT') {
+        if (path === '/api/championship/editions' && req.method === 'POST') {
             if (!(await isWebsiteAdmin(req, env))) {
                 return message(403, 'Administrator only.')
             }
-
-            const bucket = communityBucket(env)
-            if (!bucket) {
-                return message(503, 'Community storage is unavailable.')
-            }
-
             let body: any
             try {
                 body = await req.json()
             } catch {
-                return message(400, 'Invalid championship data.')
+                return message(400, 'Invalid edition payload.')
             }
-
-            if (!body?.edition || typeof body.edition !== 'object') {
-                return message(400, 'Edition payload is required.')
-            }
-
-            const users = await readStoredUsers(env)
-            const hydrated = await hydrateEditionPools(body.edition)
-            const saved = await saveChampionshipEdition(bucket, hydrated, users)
-
-            return json({
-                ok: true,
-                edition: saved,
-            })
+            const editions = await readChampionshipEditions(env)
+            const nextEdition = sanitizeEditionPayload(body)
+            const filtered = editions.filter(
+                e => normalizeEditionLabel(e.code) !== normalizeEditionLabel(nextEdition.code)
+                    && normalizeEditionLabel(e.name) !== normalizeEditionLabel(nextEdition.name),
+            )
+            const updated = [nextEdition, ...filtered]
+            await writeChampionshipEditions(env, updated)
+            return json({ ok: true, edition: nextEdition, editions: updated })
         }
 
-        const adminEditionDeleteMatch = path.match(/^\/api\/admin\/championship\/([^/]+)$/)
-        if (adminEditionDeleteMatch && req.method === 'DELETE') {
+        const champEditionMatch = path.match(/^\/api\/championship\/editions\/([^/]+)$/)
+        if (champEditionMatch && req.method === 'PUT') {
             if (!(await isWebsiteAdmin(req, env))) {
                 return message(403, 'Administrator only.')
             }
-
-            const bucket = communityBucket(env)
-            if (!bucket) {
-                return message(503, 'Community storage is unavailable.')
+            const targetKey = decodeURIComponent(champEditionMatch[1]!).toUpperCase()
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid edition payload.')
             }
-
-            const code = decodeURIComponent(adminEditionDeleteMatch[1]!)
-            const deleted = await deleteChampionshipEdition(bucket, code)
-            if (!deleted) return message(404, 'Edition not found.')
-
-            return json({ ok: true })
+            const editions = await readChampionshipEditions(env)
+            const idx = editions.findIndex(
+                e => e.code.toUpperCase() === targetKey || normalizeEditionLabel(e.name) === targetKey,
+            )
+            if (idx < 0) return message(404, 'Edition not found.')
+            const updatedEdition = sanitizeEditionPayload(body, editions[idx])
+            editions[idx] = updatedEdition
+            await writeChampionshipEditions(env, editions)
+            return json({ ok: true, edition: updatedEdition, editions })
         }
 
-        // ---------- REGISTERED USERS (SEPARATE FROM RANKMA) ----------
+        if (champEditionMatch && req.method === 'DELETE') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+            const targetKey = decodeURIComponent(champEditionMatch[1]!).toUpperCase()
+            const editions = await readChampionshipEditions(env)
+            const next = editions.filter(
+                e => e.code.toUpperCase() !== targetKey && normalizeEditionLabel(e.name) !== targetKey,
+            )
+            await writeChampionshipEditions(env, next)
+            return json({ ok: true, editions: next })
+        }
+
+        const champResultMatch = path.match(/^\/api\/championship\/editions\/([^/]+)\/results$/)
+        if (champResultMatch && req.method === 'POST') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+            const targetKey = decodeURIComponent(champResultMatch[1]!).toUpperCase()
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid result payload.')
+            }
+            const handle = String(body?.handle ?? '').trim()
+            if (!/^\d+$/.test(handle)) return message(400, 'Valid numeric handle required.')
+
+            const editions = await readChampionshipEditions(env)
+            const idx = editions.findIndex(
+                e => e.code.toUpperCase() === targetKey || normalizeEditionLabel(e.name) === targetKey,
+            )
+            if (idx < 0) return message(404, 'Edition not found.')
+
+            const ed = editions[idx]!
+            const pIdx = ed.participants.findIndex(p => p.handle === handle)
+            if (pIdx < 0) return message(404, 'Participant not found in edition.')
+
+            const phaseRaw = String(body?.phase ?? 'group')
+            const phase = (['qualification', 'group', 'finals'].includes(phaseRaw) ? phaseRaw : 'group') as 'qualification' | 'group' | 'finals'
+            const newEntry = {
+                id: randomId(10),
+                phase,
+                chartTitle: String(body?.chartTitle ?? 'Chart').trim().slice(0, 120) || 'Chart',
+                chartUrl: String(body?.chartUrl ?? '').trim().slice(0, 500),
+                jacketUrl: String(body?.jacketUrl ?? '').trim().slice(0, 500) || undefined,
+                scoreLabel: String(body?.scoreLabel ?? '').trim().slice(0, 120),
+                pp: Number.isFinite(Number(body?.pp)) && body?.pp !== '' ? Number(body.pp) : undefined,
+                notes: String(body?.notes ?? '').trim().slice(0, 240) || undefined,
+                recordedAt: Date.now(),
+            }
+
+            ed.participants[pIdx] = {
+                ...ed.participants[pIdx]!,
+                results: [newEntry, ...(ed.participants[pIdx]!.results ?? [])],
+            }
+            ed.updatedAt = Date.now()
+            editions[idx] = ed
+            await writeChampionshipEditions(env, editions)
+            return json({ ok: true, edition: ed, editions })
+        }
+
+        if (path === '/api/admin/users' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+            return json({ users: await readUserDirectory(env) })
+        }
+
+        if (path === '/api/admin/users' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) {
+                return message(403, 'Administrator only.')
+            }
+            let body: any
+            try {
+                body = await req.json()
+            } catch {
+                return message(400, 'Invalid users payload.')
+            }
+            if (!Array.isArray(body?.users)) {
+                return message(400, 'A users array is required.')
+            }
+            const users = await writeUserDirectory(env, body.users)
+            return json({ ok: true, users })
+        }
 
         if (path === '/api/admin/registered-users' && req.method === 'GET') {
             if (!(await isWebsiteAdmin(req, env))) {
@@ -1462,7 +1587,7 @@ export default {
             }
 
             return json({
-                users: await readStoredUsers(env),
+                users: await readRegisteredUsers(env),
             })
         }
 
@@ -1482,7 +1607,7 @@ export default {
             try {
                 body = await req.json()
             } catch {
-                return message(400, 'Invalid user data.')
+                return message(400, 'Invalid registered-player data.')
             }
 
             if (!Array.isArray(body?.users)) {
@@ -1495,7 +1620,15 @@ export default {
                 return message(400, 'Some entries are invalid or duplicated.')
             }
 
-            await writeStoredUsers(bucket, users)
+            await bucket.put(
+                REGISTERED_USERS_KEY,
+                JSON.stringify(users),
+                {
+                    httpMetadata: {
+                        contentType: 'application/json',
+                    },
+                },
+            )
 
             return json({
                 ok: true,
@@ -1846,9 +1979,8 @@ export default {
                 return message(400, 'Invalid handle.')
             }
 
-            const storedUsers = await readStoredUsers(env)
             const handle = requestedHandle ||
-                (discordId ? handleForDiscordId(discordId, storedUsers) : null)
+                (discordId ? handleForDiscordId(discordId, await readRegisteredUsers(env)) : null)
 
             if (!handle) {
                 return message(
@@ -1885,43 +2017,9 @@ export default {
             const generation = generationValue === null ? undefined : Number(generationValue)
             if (generation !== undefined && (!Number.isSafeInteger(generation) || generation < 0)) return message(400, 'Invalid generation.')
             try {
-                const storedUsers = await readStoredUsers(env)
-                const registeredHandles = new Set(
-                    storedUsers.filter((u) => Boolean(u.discordId)).map((u) => u.handle),
-                )
-                const customNames = new Map(
-                    storedUsers.filter((u) => u.name).map((u) => [u.handle, u.name]),
-                )
-
-                if (path === '/api/ranked') {
-                    const data = await rankingStub(env).leaderboard(season, page, generation)
-                    const filteredPlayers = registeredHandles.size > 0
-                        ? data.players
-                            .filter((p: any) => registeredHandles.has(String(p.handle)))
-                            .map((p: any, idx: number) => ({
-                                ...p,
-                                rank: idx + 1,
-                                name: customNames.get(String(p.handle)) || p.name,
-                            }))
-                        : data.players.map((p: any) => ({
-                            ...p,
-                            name: customNames.get(String(p.handle)) || p.name,
-                        }))
-                    return json({
-                        ...data,
-                        total: filteredPlayers.length,
-                        players: filteredPlayers,
-                    })
-                }
-
-                const topData = await rankingStub(env).topPerformances(season, page, handle, generation)
-                return json({
-                    ...topData,
-                    performances: topData.performances.map((p: any) => ({
-                        ...p,
-                        name: customNames.get(String(p.handle)) || p.name,
-                    })),
-                })
+                return json(path === '/api/ranked'
+                    ? await rankingStub(env).leaderboard(season, page, generation)
+                    : await rankingStub(env).topPerformances(season, page, handle, generation))
             } catch (error) {
                 console.error('[Ranking] Read failed:', error)
                 return message(503, 'Ranking temporarily unavailable.')
@@ -1992,19 +2090,11 @@ export default {
             if (part === 'official') {
                 const tier = url.searchParams.get('tier') as RankedTier | null
                 const validTiers: RankedTier[] = [
-                    'master',
-                    'diamond',
-                    'platinum',
-                    'gold',
-                    'silver',
-                    'bronze',
-                    'beginner',
+                    'master', 'diamond', 'platinum', 'gold', 'silver', 'bronze', 'beginner',
                 ]
-
                 if (!tier || !validTiers.includes(tier)) {
                     return message(400, 'Invalid or missing ranked tier.')
                 }
-
                 const summary = await refreshDailyAssets(env, { type: 'official', tier })
                 return json({ ok: summary.errors.length === 0, part, ...summary })
             }
@@ -2019,10 +2109,7 @@ export default {
                 }
             }
 
-            return message(
-                400,
-                'Specify part=prepare, part=custom, part=official&tier=..., or part=lobby.',
-            )
+            return message(400, 'Specify part=prepare, part=custom, part=official&tier=..., or part=lobby.')
         }
 
         const ws = path.match(/^\/ws\/([\w-]+)$/)
@@ -2822,10 +2909,6 @@ export default {
                 const cached = await getCachedLevelItemsForCharts(env, charts)
                 const items = cached ?? (await loadLevelItems(charts)).map((entry) => entry.item)
 
-                console.log(
-                    `[Levels] Info page 0: ${items.length}/${charts.length} levels loaded (${cached ? 'R2 cache' : 'live'}). ${pageCount} pages total.`,
-                )
-
                 return json({
                     creates: [],
                     searches: [],
@@ -2838,8 +2921,8 @@ export default {
                     ],
                 })
             } catch (error) {
-                console.error('Could not read custom levels:', error)
-                return message(502, 'Could not read the custom levels.')
+                console.error('Could not read custom levels sheet:', error)
+                return message(502, 'Could not read the custom levels sheet.')
             }
         }
 
@@ -2869,8 +2952,8 @@ export default {
                     searches: [],
                 })
             } catch (error) {
-                console.error('Could not read custom levels:', error)
-                return message(502, 'Could not read the custom levels.')
+                console.error('Could not read custom levels sheet:', error)
+                return message(502, 'Could not read the custom levels sheet.')
             }
         }
 
@@ -2992,8 +3075,8 @@ export default {
                     ],
                 })
             } catch (error) {
-                console.error('Could not read playlists:', error)
-                return message(502, 'Could not read the playlists.')
+                console.error('Could not read playlists sheet:', error)
+                return message(502, 'Could not read the playlists sheet.')
             }
         }
 
@@ -3007,8 +3090,8 @@ export default {
                     searches: [],
                 })
             } catch (error) {
-                console.error('Could not read playlists:', error)
-                return message(502, 'Could not read the playlists.')
+                console.error('Could not read playlists sheet:', error)
+                return message(502, 'Could not read the playlists sheet.')
             }
         }
 
@@ -3089,7 +3172,7 @@ export default {
 
             let title: string | undefined
 
-            if (session && isRegistered(session.user.handle, await readStoredUsers(env))) {
+            if (session && isRegistered(session.user.handle, await readRegisteredUsers(env))) {
                 const position = await rankingStub(env)
                     .playerPosition(session.user.handle)
                     .catch((error) => {
