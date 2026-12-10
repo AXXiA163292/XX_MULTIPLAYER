@@ -1,102 +1,180 @@
-import { calculatePP } from './pp.ts'
-import type { DirectoryUser, GameplayResult } from './types.ts'
+import {
+    calculatePP,
+    roundPP,
+    type ConstantSource,
+    type PPBreakdown,
+} from './pp.ts'
+import type { GameplayResult } from './types.ts'
+
+export type { ConstantSource }
+
+export type RankedTierName =
+    | 'master'
+    | 'diamond'
+    | 'platinum'
+    | 'gold'
+    | 'silver'
+    | 'bronze'
+    | 'beginner'
+
+export type SeasonInfo = {
+    id: string
+    label: string
+    year: number
+    season: 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL'
+    startsAt: number
+    endsAt: number
+}
 
 export type RegisteredUser = {
-    handle: string
     discordId: string
-    displayName?: string
-    active?: boolean
+    handle: string
+    name?: string
 }
 
 export const DEFAULT_REGISTERED_USERS: RegisteredUser[] = [
-    { handle: '163292', discordId: '690568238605533214', displayName: 'AXX!A', active: true },
-    { handle: '3227470', discordId: '', displayName: '', active: true },
-    { handle: '409518', discordId: '805205736627634206', displayName: '', active: true },
-    { handle: '663833', discordId: '1223053823652659294', displayName: '', active: true },
-    { handle: '283420', discordId: '1088451901886046289', displayName: '', active: true },
-    { handle: '570154', discordId: '1450170494170169486', displayName: '', active: true },
-    { handle: '616342', discordId: '619842965636120577', displayName: '', active: true },
-    { handle: '13336', discordId: '711973124358275153', displayName: '', active: true },
+    { discordId: '698916667452325929', handle: '163292', name: 'AXX!A' },
+    { discordId: '1086330570428285050', handle: '197071', name: 'Dab050' },
 ]
 
-export const REGISTERED_USERS = DEFAULT_REGISTERED_USERS.map(
-    user => [user.handle, user.discordId] as const,
-)
+export function normalizeDirectoryUsers(raw: unknown): RegisteredUser[] {
+    if (!Array.isArray(raw)) return []
+    const seenHandles = new Set<string>()
+    const seenDiscords = new Set<string>()
+    const out: RegisteredUser[] = []
 
-export function normalizeDirectoryUsers(value: unknown): DirectoryUser[] {
-    if (!Array.isArray(value)) {
-        return DEFAULT_REGISTERED_USERS.map(u => ({
-            handle: u.handle,
-            discordId: u.discordId,
-            displayName: u.displayName ?? '',
-            active: u.active !== false,
-        }))
+    for (const item of raw) {
+        if (!item || typeof item !== 'object') continue
+        const obj = item as Record<string, unknown>
+        const handle = String(obj.handle ?? '').trim()
+        const discordId = String(obj.discordId ?? '').trim()
+        const name = String(obj.name ?? '').trim()
+
+        if (!handle || !/^\d+$/.test(handle)) continue
+        if (discordId && !/^\d{5,30}$/.test(discordId)) continue
+        if (seenHandles.has(handle)) continue
+        if (discordId && seenDiscords.has(discordId)) continue
+
+        seenHandles.add(handle)
+        if (discordId) seenDiscords.add(discordId)
+
+        out.push({
+            handle,
+            discordId,
+            ...(name ? { name } : {}),
+        })
     }
 
-    const result: DirectoryUser[] = []
-    const handles = new Set<string>()
-    const discordIds = new Set<string>()
-
-    for (const entry of value) {
-        if (!entry || typeof entry !== 'object') continue
-
-        const item = entry as Record<string, unknown>
-        const handle = String(item.handle ?? '').trim()
-        const discordId = String(item.discordId ?? '').trim()
-        const displayName = String(item.displayName ?? '').trim().slice(0, 80)
-        const active = item.active === false ? false : true
-
-        if (!handle || !/^[0-9]+$/.test(handle)) continue
-        if (handle.length > 24 || discordId.length > 32) continue
-        if (discordId && !/^[0-9]+$/.test(discordId)) continue
-        if (handles.has(handle)) continue
-        if (discordId && discordIds.has(discordId)) continue
-
-        handles.add(handle)
-        if (discordId) discordIds.add(discordId)
-
-        result.push({ handle, discordId, displayName, active })
-    }
-
-    return result
+    return out
 }
 
-export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
-    return normalizeDirectoryUsers(value).map(u => ({
-        handle: u.handle,
-        discordId: u.discordId,
-        displayName: u.displayName,
-        active: u.active,
-    }))
+export const normalizeRegisteredUsers = normalizeDirectoryUsers
+
+export function isRegistered(
+    handle: string,
+    users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
+): boolean {
+    const clean = String(handle ?? '').trim()
+    if (!clean) return false
+    return users.some((u) => u.handle === clean && Boolean(u.discordId?.trim()))
 }
 
 export function handleForDiscordId(
-    discordUserId: string,
+    discordId: string,
     users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
 ): string | null {
-    const id = String(discordUserId).trim()
-    if (!id) return null
-
-    return users.find(user => user.discordId === id)?.handle ?? null
+    const clean = String(discordId ?? '').trim()
+    if (!clean) return null
+    const found = users.find((u) => u.discordId === clean)
+    return found ? found.handle : null
 }
 
-export const RANKING_SETTINGS = {
-    tiers: ['diamond', 'master'] as const,
-    topCount: 39,
-    weight: 0.9,
-    minBattlePlayers: 2,
-    winnerCopies: 2,
-    pageSize: 20,
-} as const
+const VALID_TIERS = new Set<RankedTierName>([
+    'master',
+    'diamond',
+    'platinum',
+    'gold',
+    'silver',
+    'bronze',
+    'beginner',
+])
 
-export type ConstantSource = '39s' | 'custom' | 'rating' | 'judgment' | 'sheet'
+export function isRankedTier(value: string): value is RankedTierName {
+    return VALID_TIERS.has(String(value ?? '').trim().toLowerCase() as RankedTierName)
+}
 
-export type Season = {
-    id: string
-    label: string
-    startsAt: number
-    endsAt: number
-    endDate: string
+export function seasonAt(ts = Date.now()): SeasonInfo {
+    const d = new Date(ts)
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Paris',
+        year: 'numeric',
+        month: 'numeric',
+    }).formatToParts(d)
+
+    const year = Number(parts.find((p) => p.type === 'year')?.value) || d.getUTCFullYear()
+    const month = Number(parts.find((p) => p.type === 'month')?.value) || d.getUTCMonth() + 1
+
+    if (month === 12) {
+        return makeSeasonInfo(year + 1, 'WINTER')
+    }
+    if (month <= 2) {
+        return makeSeasonInfo(year, 'WINTER')
+    }
+    if (month <= 5) {
+        return makeSeasonInfo(year, 'SPRING')
+    }
+    if (month <= 8) {
+        return makeSeasonInfo(year, 'SUMMER')
+    }
+    return makeSeasonInfo(year, 'FALL')
+}
+
+function makeSeasonInfo(
+    year: number,
+    season: SeasonInfo['season'],
+): SeasonInfo {
+    const startMonth =
+        season === 'WINTER'
+            ? { y: year - 1, m: 11 }
+            : season === 'SPRING'
+                ? { y: year, m: 2 }
+                : season === 'SUMMER'
+                    ? { y: year, m: 5 }
+                    : { y: year, m: 8 }
+
+    const endMonth =
+        season === 'WINTER'
+            ? { y: year, m: 2 }
+            : season === 'SPRING'
+                ? { y: year, m: 5 }
+                : season === 'SUMMER'
+                    ? { y: year, m: 8 }
+                    : { y: year, m: 11 }
+
+    const startsAt = Date.UTC(startMonth.y, startMonth.m, 1, 0, 0, 0)
+    const endsAt = Date.UTC(endMonth.y, endMonth.m, 1, 0, 0, 0)
+
+    return {
+        id: `${year}-${season}`,
+        label: `${season} ${year}`,
+        year,
+        season,
+        startsAt,
+        endsAt,
+    }
+}
+
+export function seasonById(id: string): SeasonInfo | null {
+    const match = String(id ?? '')
+        .trim()
+        .toUpperCase()
+        .match(/^(\d{4})-(WINTER|SPRING|SUMMER|FALL)$/)
+
+    if (!match) return null
+    const year = Number(match[1])
+    const season = match[2] as SeasonInfo['season']
+    if (!Number.isInteger(year) || year < 2024 || year > 2100) return null
+    return makeSeasonInfo(year, season)
 }
 
 export type RankParticipant = {
@@ -126,290 +204,200 @@ export type RankMatch = {
     participants: RankParticipant[]
 }
 
-export type RankUpdate = {
+export type RankReceiptPlayer = {
     handle: string
+    name: string
     index: number
     delta: number
     pp: number
-    plays: number
-    wins: number
-    losses: number
-    outcome: 'win' | 'loss' | 'draw' | 'solo'
     completed: boolean
-    copies: number
+    outcome: 'win' | 'loss' | 'draw' | 'solo'
 }
 
 export type RankReceipt = {
-    id: string
-    season: Season
+    matchId: string
     playedAt: number
-    generation: number
-    players: Record<string, RankUpdate>
+    season: SeasonInfo
+    players: Record<string, RankReceiptPlayer>
 }
 
-export const isRegistered = (
-    handle: string,
-    users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
-) => users.some(user => user.handle === String(handle).trim() && Boolean(String(user.discordId ?? '').trim()))
-
-export const isRankedTier = (tier: string) =>
-    (RANKING_SETTINGS.tiers as readonly string[])
-        .includes(String(tier).toLowerCase())
-
-export function seasonById(id: string): Season | null {
-    const m = /^(\d{4})-(WINTER|SPRING|SUMMER|AUTUMN)$/
-        .exec(id.toUpperCase())
-
-    if (!m) return null
-
-    const year = Number(m[1])
-    if (year < 2020 || year > 2200) return null
-
-    const name = m[2]!
-
-    const endMonth = ({
-        WINTER: 1,
-        SPRING: 4,
-        SUMMER: 7,
-        AUTUMN: 10,
-    } as Record<string, number>)[name]!
-
-    const startsAt = Date.UTC(year, endMonth - 3, 27)
-    const endsAt = Date.UTC(year, endMonth, 27)
-
-    return {
-        id: `${year}-${name}`,
-        label: `${name} ${year}`,
-        startsAt,
-        endsAt,
-        endDate: new Date(endsAt - 1)
-            .toISOString()
-            .slice(0, 10),
-    }
+export type StoredPerformance = {
+    id: string
+    matchId: string
+    playedAt: number
+    handle: string
+    name: string
+    tier: string
+    chartKey: string
+    chartTitle: string
+    difficulty: string
+    rating: number | null
+    constant: number
+    constantSource: ConstantSource
+    noteCount: number
+    coverUrl: string | null
+    grade: string
+    completed: boolean
+    arcadeScore: number
+    accuracyScore: number
+    combo: number
+    perfect: number
+    great: number
+    good: number
+    miss: number
+    pp: number
+    breakdown: PPBreakdown
+    indexBefore: number
+    indexAfter: number
+    indexDelta: number
+    outcome: 'win' | 'loss' | 'draw' | 'solo'
 }
 
-export function seasonAt(time = Date.now()): Season {
-    const year = new Date(time).getUTCFullYear()
-
-    for (const name of [
-        'WINTER',
-        'SPRING',
-        'SUMMER',
-        'AUTUMN',
-    ]) {
-        const season = seasonById(`${year}-${name}`)!
-        if (time < season.endsAt) return season
-    }
-
-    return seasonById(`${year + 1}-WINTER`)!
+export type PlayerSeasonStanding = {
+    handle: string
+    name: string
+    index: number
+    peakIndex: number
+    totalPP: number
+    matches: number
+    wins: number
+    losses: number
+    draws: number
+    bestPP: number
+    updatedAt: number
 }
 
-export function topScores(
-    scores: number[],
-    pp: number,
-    copies = 1,
-): number[] {
-    const values = scores.filter(
-        n => Number.isFinite(n) && n >= 0,
+export function evaluateMatchPerformance(
+    chart: RankMatch['chart'],
+    result: GameplayResult | undefined,
+): {
+    completed: boolean
+    pp: number
+    breakdown: PPBreakdown
+    constant: number
+    constantSource: ConstantSource
+    noteCount: number
+} {
+    const constant = chart.constant ?? chart.rating ?? 25
+    const constantSource: ConstantSource = chart.constantSource ?? (chart.constant ? 'sheet' : 'rating')
+    const noteCount = Math.max(
+        1,
+        chart.noteCount ?? result?.totalCount ?? ((result?.perfect ?? 0) + (result?.great ?? 0) + (result?.good ?? 0) + (result?.miss ?? 0)),
     )
 
-    if (Number.isFinite(pp) && pp >= 0) {
-        for (let i = 0; i < copies; i++) values.push(pp)
+    const completed =
+        Boolean(result) &&
+        result?.disqualified !== true &&
+        result?.grade !== 'fail' &&
+        result?.grade !== 'X'
+
+    if (!result || !completed) {
+        const zeroBreakdown = calculatePP({
+            rating: constant,
+            noteCount,
+            perfect: 0,
+            great: 0,
+            good: 0,
+            bad: 0,
+            miss: noteCount,
+            combo: 0,
+            difficulty: chart.difficulty,
+        })
+        return {
+            completed: false,
+            pp: 0,
+            breakdown: { ...zeroBreakdown, pp: 0 },
+            constant,
+            constantSource,
+            noteCount,
+        }
     }
 
-    return values
-        .sort((a, b) => b - a)
-        .slice(0, RANKING_SETTINGS.topCount)
-}
-
-export function weightedPP(scores: number[]): number {
-    return scores
-        .filter(n => Number.isFinite(n) && n >= 0)
-        .sort((a, b) => b - a)
-        .slice(0, RANKING_SETTINGS.topCount)
-        .reduce(
-            (sum, pp, i) =>
-                sum + pp * Math.pow(RANKING_SETTINGS.weight, i),
-            0,
-        )
-}
-
-export const indexOf = (scores: number[]) =>
-    Math.trunc(weightedPP(scores))
-
-function performance(
-    match: RankMatch,
-    player: RankParticipant,
-) {
-    const r = player.result
-
-    if (
-        !player.started ||
-        !r ||
-        r.disqualified ||
-        r.grade === 'X'
-    ) return null
-
-    const counts = [
-        r.perfect,
-        r.great,
-        r.good,
-        r.miss,
-        r.combo,
-        r.totalCount,
-    ]
-
-    if (!counts.every(
-        n => Number.isSafeInteger(n) && n >= 0,
-    )) return null
-
-    const nc = match.chart.noteCount ?? r.totalCount
-
-    if (
-        !Number.isSafeInteger(nc) ||
-        nc <= 0 ||
-        r.totalCount !== nc ||
-        r.combo > nc ||
-        r.perfect + r.great + r.good + r.miss !== nc
-    ) return null
-
-    if (
-        r.grade === 'allPerfect' &&
-        (r.perfect !== nc || r.combo !== nc)
-    ) return null
-
-    if (
-        r.grade === 'fullCombo' &&
-        (r.miss !== 0 || r.combo !== nc)
-    ) return null
-
-    const rating = Number(
-        match.chart.constant ?? match.chart.rating,
-    )
-
-    if (
-        !Number.isFinite(rating) ||
-        rating <= 0 ||
-        rating > 50
-    ) return null
-
-    const result = calculatePP({
-        rating,
-        noteCount: nc,
-        perfect: r.perfect,
-        great: r.great,
-        good: r.good,
+    const breakdown = calculatePP({
+        rating: constant,
+        noteCount,
+        perfect: result.perfect,
+        great: result.great,
+        good: result.good,
         bad: 0,
-        miss: r.miss,
-        combo: r.combo,
-        difficulty: match.chart.difficulty,
-        constantSource: match.chart.constantSource,
-        speed: 1,
+        miss: result.miss,
+        combo: result.combo,
+        difficulty: chart.difficulty,
     })
 
     return {
-        pp: result.pp,
-        rating: result.chartRating,
-        baseConstant: rating,
-        grade:
-            r.grade === 'allPerfect' ? 'AP' :
-            r.grade === 'fullCombo' ? 'FC' :
-            r.grade === 'pass' ? 'P' : 'F',
-        points:
-            3 * r.perfect +
-            2 * r.great +
-            r.good,
-        perfect: r.perfect,
-        great: r.great,
-        good: r.good,
-        miss: r.miss,
-        combo: r.combo,
-        totalCount: r.totalCount,
-        chartWeight: result.chartWeight,
-        arc: result.arc,
-        aim: result.aim,
-        skill: result.skill,
+        completed: true,
+        pp: roundPP(breakdown.pp),
+        breakdown,
+        constant,
+        constantSource,
+        noteCount,
     }
 }
 
-type Perf = NonNullable<ReturnType<typeof performance>>
+export function computeWeightedTotalPP(performances: readonly StoredPerformance[]): number {
+    const bestByChart = new Map<string, number>()
+    for (const perf of performances) {
+        if (!perf.completed || perf.pp <= 0) continue
+        const prev = bestByChart.get(perf.chartKey) ?? 0
+        if (perf.pp > prev) bestByChart.set(perf.chartKey, perf.pp)
+    }
+    const sorted = [...bestByChart.values()].sort((a, b) => b - a)
+    let total = 0
+    for (let i = 0; i < sorted.length; i++) {
+        total += sorted[i]! * Math.pow(0.95, i)
+    }
+    return roundPP(total)
+}
 
-const comparePerformance = (a: Perf, b: Perf) =>
-    b.points - a.points ||
-    b.perfect - a.perfect ||
-    b.combo - a.combo
+export function computeIndexDelta(params: {
+    playerIndex: number
+    opponentIndex: number | null
+    playerPP: number
+    opponentPP: number | null
+    playerScore: number
+    opponentScore: number | null
+    completed: boolean
+    opponentCompleted: boolean
+}): { delta: number; outcome: 'win' | 'loss' | 'draw' | 'solo' } {
+    const {
+        playerIndex,
+        opponentIndex,
+        playerPP,
+        opponentPP,
+        playerScore,
+        opponentScore,
+        completed,
+        opponentCompleted,
+    } = params
 
-export function matchAwards(
-    match: RankMatch,
-    registeredUsers: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
-) {
-    const unique = [
-        ...new Map(
-            match.participants.map(p => [p.handle, p]),
-        ).values(),
-    ]
+    if (opponentIndex === null || opponentPP === null || opponentScore === null) {
+        if (!completed) return { delta: -12, outcome: 'solo' }
+        const expectedPP = Math.max(80, playerIndex * 0.42)
+        const diff = playerPP - expectedPP
+        const raw = Math.round(Math.max(-18, Math.min(24, diff * 0.08 + 4)))
+        return { delta: raw, outcome: 'solo' }
+    }
 
-    const all = unique.map(p => ({
-        player: p,
-        perf: performance(match, p),
-    }))
+    let outcome: 'win' | 'loss' | 'draw' = 'draw'
+    if (completed && !opponentCompleted) {
+        outcome = 'win'
+    } else if (!completed && opponentCompleted) {
+        outcome = 'loss'
+    } else if (Math.abs(playerPP - opponentPP) > 0.05) {
+        outcome = playerPP > opponentPP ? 'win' : 'loss'
+    } else if (playerScore !== opponentScore) {
+        outcome = playerScore > opponentScore ? 'win' : 'loss'
+    }
 
-    const valid = all
-        .filter(
-            (x): x is {
-                player: RankParticipant
-                perf: Perf
-            } => x.perf !== null,
-        )
-        .sort((a, b) =>
-            comparePerformance(a.perf, b.perf),
-        )
+    const actual = outcome === 'win' ? 1 : outcome === 'loss' ? 0 : 0.5
+    const expected = 1 / (1 + Math.pow(10, (opponentIndex - playerIndex) / 400))
+    const k = 32
+    let delta = Math.round(k * (actual - expected))
 
-    const registered = all.filter(
-        x =>
-            isRegistered(x.player.handle, registeredUsers) &&
-            x.player.started,
-    )
+    if (outcome === 'win' && delta < 3) delta = 3
+    if (outcome === 'loss' && delta > -3) delta = -3
+    if (!completed && outcome === 'loss') delta -= 6
 
-    const battle =
-        registered.length >= RANKING_SETTINGS.minBattlePlayers &&
-        valid.length > 0
-
-    const tied =
-        battle &&
-        valid.length > 1 &&
-        comparePerformance(
-            valid[0]!.perf,
-            valid[1]!.perf,
-        ) === 0
-
-    const winner =
-        battle && !tied
-            ? valid[0]?.player.handle
-            : undefined
-
-    if (!valid.length) return []
-
-    return registered
-        .filter(x => x.perf !== null || battle)
-        .map(x => {
-            const outcome: RankUpdate['outcome'] =
-                !battle ? 'solo' :
-                tied
-                    ? x.perf && comparePerformance(x.perf, valid[0]!.perf) === 0
-                        ? 'draw'
-                        : 'loss'
-                    : x.player.handle === winner
-                        ? 'win'
-                        : 'loss'
-
-            return {
-                ...x,
-                outcome,
-                copies:
-                    outcome === 'win' && x.perf
-                        ? RANKING_SETTINGS.winnerCopies
-                        : x.perf ? 1 : 0,
-            }
-        })
+    return { delta, outcome }
 }
