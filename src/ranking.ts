@@ -1,31 +1,39 @@
-
 import { calculatePP } from './pp.ts'
-import type { GameplayResult } from './types.ts'
+import type { DirectoryUser, GameplayResult } from './types.ts'
 
 export type RegisteredUser = {
     handle: string
     discordId: string
+    displayName?: string
+    active?: boolean
 }
 
 export const DEFAULT_REGISTERED_USERS: RegisteredUser[] = [
-    { handle: '163292', discordId: '690568238605533214' },
-    { handle: '3227470', discordId: '' },
-    { handle: '409518', discordId: '805205736627634206' },
-    { handle: '663833', discordId: '1223053823652659294' },
-    { handle: '283420', discordId: '1088451901886046289' },
-    { handle: '570154', discordId: '1450170494170169486' },
-    { handle: '616342', discordId: '619842965636120577' },
-    { handle: '13336', discordId: '711973124358275153' },
+    { handle: '163292', discordId: '690568238605533214', displayName: 'AXX!A', active: true },
+    { handle: '3227470', discordId: '', displayName: '', active: true },
+    { handle: '409518', discordId: '805205736627634206', displayName: '', active: true },
+    { handle: '663833', discordId: '1223053823652659294', displayName: '', active: true },
+    { handle: '283420', discordId: '1088451901886046289', displayName: '', active: true },
+    { handle: '570154', discordId: '1450170494170169486', displayName: '', active: true },
+    { handle: '616342', discordId: '619842965636120577', displayName: '', active: true },
+    { handle: '13336', discordId: '711973124358275153', displayName: '', active: true },
 ]
 
 export const REGISTERED_USERS = DEFAULT_REGISTERED_USERS.map(
     user => [user.handle, user.discordId] as const,
 )
 
-export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
-    if (!Array.isArray(value)) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+export function normalizeDirectoryUsers(value: unknown): DirectoryUser[] {
+    if (!Array.isArray(value)) {
+        return DEFAULT_REGISTERED_USERS.map(u => ({
+            handle: u.handle,
+            discordId: u.discordId,
+            displayName: u.displayName ?? '',
+            active: u.active !== false,
+        }))
+    }
 
-    const result: RegisteredUser[] = []
+    const result: DirectoryUser[] = []
     const handles = new Set<string>()
     const discordIds = new Set<string>()
 
@@ -35,6 +43,8 @@ export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
         const item = entry as Record<string, unknown>
         const handle = String(item.handle ?? '').trim()
         const discordId = String(item.discordId ?? '').trim()
+        const displayName = String(item.displayName ?? '').trim().slice(0, 80)
+        const active = item.active === false ? false : true
 
         if (!handle || !/^[0-9]+$/.test(handle)) continue
         if (handle.length > 24 || discordId.length > 32) continue
@@ -45,10 +55,19 @@ export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
         handles.add(handle)
         if (discordId) discordIds.add(discordId)
 
-        result.push({ handle, discordId })
+        result.push({ handle, discordId, displayName, active })
     }
 
     return result
+}
+
+export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
+    return normalizeDirectoryUsers(value).map(u => ({
+        handle: u.handle,
+        discordId: u.discordId,
+        displayName: u.displayName,
+        active: u.active,
+    }))
 }
 
 export function handleForDiscordId(
@@ -131,7 +150,7 @@ export type RankReceipt = {
 export const isRegistered = (
     handle: string,
     users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
-) => users.some(user => user.handle === String(handle).trim())
+) => users.some(user => user.handle === String(handle).trim() && Boolean(String(user.discordId ?? '').trim()))
 
 export const isRankedTier = (tier: string) =>
     (RANKING_SETTINGS.tiers as readonly string[])
