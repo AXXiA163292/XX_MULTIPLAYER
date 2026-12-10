@@ -1423,112 +1423,14 @@ function renderUserDirectory(){var root=$('userDirectoryList');root.textContent=
 function resetUserEntry(){editingUserHandle='';$('userEntryForm').reset();$('userEntryActive').value='true';$('userEntrySave').textContent='Add user';$('userEntryCancel').classList.add('hidden');}
 function saveUserDirectory(msg){return api('/api/admin/users',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({users:adminUsers})}).then(d=>{adminUsers=Array.isArray(d.users)?d.users:adminUsers;renderUserDirectory();syncUserSelects();setStatus($('userDirectoryStatus'),msg||'User list saved. Rankma registrations synchronized.','success');}).catch(e=>setStatus($('userDirectoryStatus'),e.message||'Could not save users.','error'));}
 $('userEntryForm').addEventListener('submit',function(e){e.preventDefault();var h=$('userEntryHandle').value.trim(),d=$('userEntryDiscord').value.trim();if(!/^[0-9]{1,24}$/.test(h)){setStatus($('userDirectoryStatus'),'Sonolus handle must be digits only.','error');return;}if(d&&!/^[0-9]{1,32}$/.test(d)){setStatus($('userDirectoryStatus'),'Discord UID must be digits only.','error');return;}if(adminUsers.some(u=>u.handle!==editingUserHandle&&(u.handle===h||(d&&u.discordId===d)))){setStatus($('userDirectoryStatus'),'Handle or Discord UID already exists.','error');return;}var n={handle:h,displayName:$('userEntryName').value.trim(),discordId:d,active:$('userEntryActive').value==='true'};if(editingUserHandle){var i=adminUsers.findIndex(u=>u.handle===editingUserHandle);if(i>=0)adminUsers[i]=n;}else adminUsers.push(n);saveUserDirectory(editingUserHandle?'User updated.':'User added.').then(resetUserEntry);});
-$('userEntryCancel').addEventListener('click',resetUserEntry);$('registeredUsersRefresh').addEventListener('click',loadUserDirectory);$('championshipAdminLoad').addEventListener('click',loadChampionshipAdmin);
+$('userEntryCancel').addEventListener('click',resetUserEntry);
 $('rankSort').addEventListener('change',function(){
 state.perfSort=this.value==='date'?'date':'pp';
 state.expandedPerformance='';
 if(state.rankTab==='performances'&&state.rankData)renderTopPerformances(state.rankData);
 });
 
-function formatRegisteredPlayerLabel(user){
-var h=String(user.handle||'').trim();
-var knownName=user.name||user.playerName||state.playerNames[h]||'';
-return knownName?knownName+'#'+h:h;
-}
-function resolveMissingPlayerNames(users){
-var missing=(users||[]).map(u=>String(u.handle||'').trim()).filter(h=>h&&!state.playerNames[h]);
-if(!missing.length)return Promise.resolve();
-return Promise.all(missing.map(h=>
-fetch('/api/best-performances?handle='+encodeURIComponent(h),{headers:{Accept:'application/json'}})
-.then(r=>r.ok?r.json().catch(()=>null):null)
-.then(data=>{
-if(data&&data.name){
-state.playerNames[h]=data.name;
-if(h===state.handle&&state.playerName==='Admin'){
-state.playerName=data.name;
-updateHeader();
-}
-}
-})
-.catch(()=>{})
-)).then(()=>{
-if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
-});
-}
-function renderRegisteredUsers(users){
-state.registeredUsers=Array.isArray(users)?users:[];
-state.registeredUsers.forEach(u=>{if(u.handle&&(u.name||u.playerName))state.playerNames[String(u.handle)]=u.name||u.playerName;});
-$('registeredUsersTotal').textContent=state.registeredUsers.length+' registered players';
-var list=$('registeredUsersList');list.textContent='';
-if(!state.registeredUsers.length){list.appendChild(make('div','empty-state','No registered players.'));return;}
-state.registeredUsers.forEach(user=>{
-var row=make('div','registered-user-row'),details=make('div','registered-user-details');
-details.append(make('strong','',formatRegisteredPlayerLabel(user)),make('span','',user.discordId||'No Discord ID linked'));
-row.appendChild(details);list.appendChild(row);
-});
-}
-function loadRegisteredUsers(){
-if(!state.admin)return Promise.resolve();
-return api('/api/admin/registered-users').then(data=>{
-renderRegisteredUsers(data.users);
-resolveMissingPlayerNames(data.users);
-setStatus($('registeredUsersStatus'),'Registered players loaded.','success');
-}).catch(err=>setStatus($('registeredUsersStatus'),err.message||'Could not load registered players.','error'));
-}
-function saveRegisteredUsers(users){
-if(!state.admin)return Promise.reject(new Error('Administrator access required.'));
-setStatus($('registeredUsersStatus'),'Saving registered players...',null,0);
-$('registeredUserSave').disabled=true;
-return api('/api/admin/registered-users',{
-method:'PUT',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify({users})
-}).then(data=>{
-renderRegisteredUsers(data.users||users);
-resolveMissingPlayerNames(data.users||users);
-setStatus($('registeredUsersStatus'),'Registered players saved.','success');
-return data;
-}).catch(err=>{
-setStatus($('registeredUsersStatus'),err.message||'Could not save registered players.','error');
-throw err;
-}).finally(()=>$('registeredUserSave').disabled=false);
-}
-function resetRegisteredUserForm(){
-state.editingRegisteredHandle='';
-$('registeredUserForm').reset();
-$('registeredUserSave').textContent='Add registered player';
-$('registeredUserCancel').classList.add('hidden');
-}
-$('registeredUserForm').addEventListener('submit',function(e){
-e.preventDefault();
-if(!state.admin)return;
-var handle=$('registeredUserHandle').value.trim();
-var discordId=$('registeredUserDiscord').value.trim();
-if(!isNumericHandle(handle)){
-setStatus($('registeredUsersStatus'),'Enter a numeric Sonolus handle.','error');
-return;
-}
-if(discordId&&!isNumericHandle(discordId)){
-setStatus($('registeredUsersStatus'),'Discord ID must contain digits only.','error');
-return;
-}
-var duplicate=state.registeredUsers.some(u=>
-String(u.handle)!==state.editingRegisteredHandle&&
-(String(u.handle)===handle||(discordId&&String(u.discordId||'')===discordId))
-);
-if(duplicate){
-setStatus($('registeredUsersStatus'),'That handle or Discord ID is already registered.','error');
-return;
-}
-var next=state.registeredUsers.filter(u=>String(u.handle)!==state.editingRegisteredHandle);
-next.push({handle,discordId});
-saveRegisteredUsers(next).then(resetRegisteredUserForm).catch(()=>{});
-});
-$('registeredUserCancel').addEventListener('click',()=>{
-resetRegisteredUserForm();
-setStatus($('registeredUsersStatus'),'');
-});
-$('registeredUsersRefresh').addEventListener('click',loadRegisteredUsers);
+
 
 function renderAdminStats(siteData,rankData,performanceData){
 var stats=[
@@ -1581,41 +1483,12 @@ updateHeader();
 if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
 renderAdminStats(site,results[1],results[2]);
 renderAdminRooms(Array.isArray(site.rooms)?site.rooms:[]);
-if(site.settings){
-$('siteTitle').value=site.settings.title||'';
-$('siteTagline').value=site.settings.tagline||'';
-$('siteDescription').value=site.settings.description||'';
-$('siteDiscord').value=site.settings.discordUrl||'';
-}
+
 setStatus($('adminStatus'),'Dashboard updated.','success');
 }).catch(err=>setStatus($('adminStatus'),err.message||'Could not load dashboard.','error'));
 }
 $('adminRefresh').addEventListener('click',loadAdminDashboard);
 $('adminRoomsRefresh').addEventListener('click',()=>api('/api/site').then(data=>renderAdminRooms(Array.isArray(data.rooms)?data.rooms:[])).catch(err=>setStatus($('adminStatus'),err.message,'error')));
-
-$('siteSettingsForm').addEventListener('submit',function(e){
-e.preventDefault();
-if(!state.admin)return;
-var b=$('siteSettingsSave');
-b.disabled=true;
-setStatus($('siteSettingsStatus'),'Saving...',null,0);
-var payload={
-title:$('siteTitle').value,
-tagline:$('siteTagline').value,
-description:$('siteDescription').value,
-discordUrl:$('siteDiscord').value
-};
-api('/api/site',{
-method:'POST',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify(payload)
-}).then(data=>{
-var s=data.settings||payload;
-setHref('discordNav',s.discordUrl);
-setHref('discordButton',s.discordUrl);
-setStatus($('siteSettingsStatus'),'Saved.','success');
-}).catch(err=>setStatus($('siteSettingsStatus'),err.message||'Could not save settings.','error')).finally(()=>b.disabled=false);
-});
 
 try{
 state.adminToken=localStorage.getItem('xx_admin_token')||'';
