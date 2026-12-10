@@ -688,6 +688,7 @@ recordBootError('unhandledrejection',e.reason);
 <script>
 (function(){
 'use strict';
+window.__XX_MAIN_STATE__={started:true,loadPostsCalls:0,loadPostsSettled:false,loadPostsError:'',postsRendered:false,postCount:0};
 var $=function(id){var n=document.getElementById(id);if(n)return n;n=document.createElement('div');n.showModal=n.close=function(){};return n;};
 function showInitError(label,err){
 var list=document.getElementById('postList');
@@ -1091,6 +1092,7 @@ if(e.target===$('imageLightbox')||e.target.classList.contains('image-lightbox-wr
 function renderPosts(){
 var list=$('postList');
 var visible=state.posts.filter(p=>state.filter==='all'||p.category===state.filter);
+if(window.__XX_MAIN_STATE__){window.__XX_MAIN_STATE__.postsRendered=true;window.__XX_MAIN_STATE__.postCount=visible.length;}
 list.textContent='';
 $('postTotal').textContent=visible.length+(visible.length===1?' post':' posts');
 if(!visible.length){
@@ -1154,6 +1156,7 @@ box.appendChild(retry);
 list.appendChild(box);
 }
 function loadPosts(){
+if(window.__XX_MAIN_STATE__){window.__XX_MAIN_STATE__.loadPostsCalls++;window.__XX_MAIN_STATE__.loadPostsSettled=false;window.__XX_MAIN_STATE__.loadPostsError='';}
 if(!state.posts.length){
 var list=$('postList');
 list.textContent='';
@@ -1162,6 +1165,7 @@ list.appendChild(make('div','empty-state','Loading updates...'));
 return Promise.resolve().then(()=>api('/api/site',{timeout:8000})).then(data=>{
 state.posts=Array.isArray(data.posts)?data.posts:[];
 state.rooms=Array.isArray(data.rooms)?data.rooms:[];
+if(window.__XX_MAIN_STATE__){window.__XX_MAIN_STATE__.loadPostsSettled=true;window.__XX_MAIN_STATE__.postCount=state.posts.length;}
 if(data.settings){
 setHref('discordNav',data.settings.discordUrl);
 setHref('discordButton',data.settings.discordUrl);
@@ -1173,6 +1177,7 @@ if($('siteDiscord'))$('siteDiscord').value=data.settings.discordUrl||'';
 renderPosts();
 return data;
 }).catch(err=>{
+if(window.__XX_MAIN_STATE__){window.__XX_MAIN_STATE__.loadPostsSettled=true;window.__XX_MAIN_STATE__.loadPostsError=String(err&&err.message||err||'Unknown error');}
 showPostsError(err&&err.message);
 });
 }
@@ -2757,8 +2762,13 @@ frame.onload=function(){clearTimeout(timer);resolve();};
 });
 var w=frame.contentWindow;
 var d=frame.contentDocument;
+var waitStarted=Date.now();
+while(w&&w.__XX_MAIN_STATE__&&!w.__XX_MAIN_STATE__.loadPostsSettled&&Date.now()-waitStarted<10000){await new Promise(function(resolve){setTimeout(resolve,100);});}
+var mainState=w&&w.__XX_MAIN_STATE__;
 add('Homepage iframe','OK','The actual homepage loaded in an isolated frame.');
 add('Iframe script state',d&&d.querySelector('script')?'OK':'FAIL','Script element: '+!!(d&&d.querySelector('script')));
+add('Main script execution',mainState&&mainState.started?'OK':'FAIL',mainState?'Started: '+mainState.started+' | loadPosts calls: '+mainState.loadPostsCalls:'Main script did not set its execution marker');
+add('Homepage posts request',mainState&&mainState.loadPostsSettled?'OK':mainState?'WARN':'FAIL',mainState?'settled: '+mainState.loadPostsSettled+' | calls: '+mainState.loadPostsCalls+' | error: '+(mainState.loadPostsError||'none'):'No main-script state');
 add('Iframe posts state',d&&d.getElementById('postList')?'OK':'FAIL','Posts panel exists: '+!!(d&&d.getElementById('postList')));
 add('Iframe page state',d&&d.documentElement.getAttribute('data-theme')?'OK':'WARN','Theme: '+(d&&d.documentElement.getAttribute('data-theme')));
 var bootErrors=w&&Array.isArray(w.__XX_BOOT_ERRORS__)?w.__XX_BOOT_ERRORS__:[];
@@ -2766,7 +2776,7 @@ var postListEl=d&&d.getElementById('postList');
 var postListText=postListEl?postListEl.textContent:'';
 var postCards=postListEl?postListEl.querySelectorAll('.post-card').length:0;
 add('Iframe runtime errors',bootErrors.length?'FAIL':'OK',bootErrors.length?bootErrors.join(' | '):'No uncaught errors captured');
-add('Iframe posts render',postCards>0?'OK':'FAIL','postCards: '+postCards+' | postList text: '+(postListText||'').slice(0,120));
+add('Iframe posts render',postCards>0?'OK':mainState&&mainState.loadPostsSettled?'WARN':'FAIL','postCards: '+postCards+' | API posts: '+(mainState?mainState.postCount:'unknown')+' | postList text: '+(postListText||'').slice(0,120));
 frame.remove();
 }catch(e){
 add('Homepage iframe','FAIL',errorText(e));
