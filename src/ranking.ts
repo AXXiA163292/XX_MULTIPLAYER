@@ -285,7 +285,6 @@ function performance(
         miss: r.miss,
         combo: r.combo,
         difficulty: match.chart.difficulty,
-        constantSource: match.chart.constantSource,
         speed: 1,
     })
 
