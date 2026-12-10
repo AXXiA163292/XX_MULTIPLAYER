@@ -37,6 +37,7 @@ export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
         const discordId = String(item.discordId ?? '').trim()
 
         if (!handle || !/^[0-9]+$/.test(handle)) continue
+        if (!discordId) continue
         if (handle.length > 24 || discordId.length > 32) continue
         if (discordId && !/^[0-9]+$/.test(discordId)) continue
         if (handles.has(handle)) continue
@@ -131,7 +132,7 @@ export type RankReceipt = {
 export const isRegistered = (
     handle: string,
     users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
-) => users.some(user => user.handle === String(handle).trim())
+) => users.some(user => user.handle === String(handle).trim() && Boolean(user.discordId))
 
 export const isRankedTier = (tier: string) =>
     (RANKING_SETTINGS.tiers as readonly string[])

@@ -9,6 +9,7 @@ import {
     getPlaylists,
     refreshDailyAssets,
     getAvailableEditions,
+    getEditionData,
     getCurrentEdition,
     getLiveEdition,
     type SheetChart,
@@ -29,6 +30,9 @@ export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
 import { DEFAULT_REGISTERED_USERS, handleForDiscordId, isRegistered, normalizeRegisteredUsers, seasonById } from './ranking.ts'
+import { readChampionshipStore, writeChampionshipStore, normalizeChampionshipStore, editionCodeFromName } from './championship.ts'
+import { readUserDirectory, writeUserDirectory, normalizeUserDirectory, isDirectoryRankedUser, readUserDirectorySettings, writeUserDirectorySettings } from './users.ts'
+import { calculatePP } from './pp.ts'
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
     SONOLUS_ASSETS_BUCKET?: R2Bucket
@@ -74,15 +78,15 @@ const REGISTERED_USERS_KEY = 'ranking/registered-users.json'
 
 async function readRegisteredUsers(env: WorkerEnv) {
     const bucket = communityBucket(env)
-    if (!bucket) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+    if (!bucket) return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
 
     const object = await bucket.get(REGISTERED_USERS_KEY)
-    if (!object) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+    if (!object) return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
 
     try {
-        return normalizeRegisteredUsers(await object.json())
+        return normalizeRegisteredUsers(await object.json()).filter(user => Boolean(user.discordId))
     } catch {
-        return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
+        return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
     }
 }
 
@@ -1245,48 +1249,120 @@ export default {
         }
 
         if (path === '/api/admin/registered-users' && req.method === 'PUT') {
-            if (!(await isWebsiteAdmin(req, env))) {
-                return message(403, 'Administrator only.')
-            }
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            return message(410, 'Manage users from the user directory. Only users with a Discord ID are included in Rankma.')
+        }
 
-            const bucket = communityBucket(env)
+        if (path === '/api/championship' && req.method === 'GET') {
+            const store = await readChampionshipStore(env)
+            return json({ updatedAt: store.updatedAt, editions: store.editions.filter(edition => edition.active) })
+        }
 
-            if (!bucket) {
-                return message(503, 'Community storage is unavailable.')
-            }
+        if (path === '/api/admin/championship' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            return json(await readChampionshipStore(env))
+        }
 
+        if (path === '/api/admin/championship' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
             let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid Championship data.') }
+            if (!Array.isArray(body?.editions)) return message(400, 'An editions array is required.')
+            const store = normalizeChampionshipStore(body)
+            if (store.editions.length !== body.editions.length) return message(400, 'Some editions have invalid or duplicate codes.')
+            try { return json({ ok: true, ...(await writeChampionshipStore(env, store)) }) }
+            catch (error) { return message(503, error instanceof Error ? error.message : 'Could not save Championship data.') }
+        }
 
+        if (path === '/api/admin/users' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const stored = await readUserDirectory(env)
+            const settings = await readUserDirectorySettings(env)
+            const users = stored.users.length ? stored.users : DEFAULT_REGISTERED_USERS.map(user => ({ handle: user.handle, displayName: '', discordId: user.discordId, active: true, createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }))
+            return json({ users, rankmaRequiresDiscord: settings.rankmaRequiresDiscord })
+        }
+
+        if (path === '/api/admin/users/settings' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            try { const body = await req.json(); const settings = await writeUserDirectorySettings(env, body); const directory = await readUserDirectory(env); const registered = directory.users.filter(user => isDirectoryRankedUser(user, settings)).map(user => ({ handle: user.handle, discordId: user.discordId })); const bucket = communityBucket(env); if (bucket) await bucket.put(REGISTERED_USERS_KEY, JSON.stringify(registered), { httpMetadata: { contentType: 'application/json' } }); return json(settings); } catch (error) { return message(503, error instanceof Error ? error.message : 'Could not save Rankma registration setting.') }
+        }
+        if (path === '/api/admin/users' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid user directory data.') }
+            if (!Array.isArray(body?.users)) return message(400, 'A users array is required.')
+            const directory = normalizeUserDirectory({ users: body.users })
+            if (directory.users.length !== body.users.length) return message(400, 'Some users have invalid or duplicate handles or Discord IDs.')
             try {
-                body = await req.json()
-            } catch {
-                return message(400, 'Invalid registered-player data.')
+                const saved = await writeUserDirectory(env, directory)
+                const settings = await readUserDirectorySettings(env)
+                const registered = saved.users.filter(user => isDirectoryRankedUser(user, settings)).map(user => ({ handle: user.handle, discordId: user.discordId }))
+                const bucket = communityBucket(env)
+                if (bucket) await bucket.put(REGISTERED_USERS_KEY, JSON.stringify(registered), { httpMetadata: { contentType: 'application/json' } })
+                return json({ ok: true, users: saved.users, registeredUsers: registered })
+            } catch (error) { return message(503, error instanceof Error ? error.message : 'Could not save user directory.') }
+        }
+
+        if (path === '/api/pp/calculate' && req.method === 'POST') {
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid PP input.') }
+            const keys = ['rating', 'noteCount', 'great', 'good', 'bad', 'miss', 'combo']
+            if (keys.some(key => !Number.isFinite(Number(body?.[key])))) return message(400, 'All numeric fields are required.')
+            const result = calculatePP({ rating: Number(body.rating), noteCount: Number(body.noteCount), perfect: 0, great: Number(body.great), good: Number(body.good), bad: Number(body.bad), miss: Number(body.miss), combo: Number(body.combo), difficulty: String(body.difficulty ?? 'MASTER'), speed: Number(body.speed ?? 1), constantSource: body.constantSource === '39s' ? '39s' : body.constantSource === 'custom' ? 'custom' : 'rating' })
+            if (!result.pp && (Number(body.noteCount) <= 0 || Number(body.combo) > Number(body.noteCount))) return message(400, 'Check note count and max combo.')
+            return json(result)
+        }
+
+        if (path === '/api/admin/championship/migrate-legacy' && req.method === 'POST') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const store = await readChampionshipStore(env)
+            const existing = new Set(store.editions.map(edition => edition.code))
+            let names: string[]
+            try {
+                names = (await getAvailableEditions()).filter(name => /^(WINTER|SPRING|SUMMER|FALL)\\s+20\\d{2}$/i.test(name))
+            } catch (error) {
+                return message(502, error instanceof Error ? error.message : 'Could not read the legacy edition sheet.')
             }
-
-            if (!Array.isArray(body?.users)) {
-                return message(400, 'A users array is required.')
+            const imported: string[] = []
+            for (const name of names) {
+                const code = editionCodeFromName(name)
+                if (!code || existing.has(code)) continue
+                try {
+                    const legacy = await getEditionData(name)
+                    const groupsByName = new Map<string, string>()
+                    for (const groupName of Object.values(legacy.divisions)) {
+                        const clean = String(groupName || '').trim()
+                        if (clean && !groupsByName.has(clean)) groupsByName.set(clean, 'group-' + (groupsByName.size + 1))
+                    }
+                    const groups = Array.from(groupsByName, ([groupName, id]) => ({
+                        id, name: groupName, set: 'A' as const, period: { startsAt: '', endsAt: '' },
+                    }))
+                    const participants = Object.entries(legacy.divisions).map(([handle, groupName]) => ({
+                        handle, displayName: '', groupId: groupsByName.get(String(groupName)) || '', skill: null, results: [],
+                    }))
+                    const mapCharts = (charts: SheetChart[]) => charts.map(chart => ({
+                        id: chart.id, url: chart.url, title: chart.displayTitle || chart.name, jacketUrl: chart.coverUrl || '',
+                    }))
+                    store.editions.push({
+                        code, name, theme: '', active: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+                        periods: { spotlight: { startsAt: '', endsAt: '' }, qualification: { startsAt: '', endsAt: '' }, groups: {}, finals: { startsAt: '', endsAt: '' } },
+                        qualification: { enabled: false, A: [], B: [] },
+                        groupStage: { enabled: false, A: mapCharts(legacy.groupStage), B: [] },
+                        finalsCharts: { separateBrackets: false, standard: mapCharts(legacy.final), upper: [], lower: [] },
+                        groups, participants,
+                    })
+                    existing.add(code)
+                    imported.push(code)
+                } catch (error) {
+                    console.error('[Championship] Legacy edition import failed:', name, error)
+                }
             }
-
-            const users = normalizeRegisteredUsers(body.users)
-
-            if (users.length !== body.users.length) {
-                return message(400, 'Some entries are invalid or duplicated.')
+            try {
+                const saved = await writeChampionshipStore(env, store)
+                return json({ ok: true, imported, editions: saved.editions })
+            } catch (error) {
+                return message(503, error instanceof Error ? error.message : 'Could not save imported editions.')
             }
-
-            await bucket.put(
-                REGISTERED_USERS_KEY,
-                JSON.stringify(users),
-                {
-                    httpMetadata: {
-                        contentType: 'application/json',
-                    },
-                },
-            )
-
-            return json({
-                ok: true,
-                users,
-            })
         }
 
         if (path === '/api/admin/login' && req.method === 'POST') {

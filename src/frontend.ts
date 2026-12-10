@@ -63,6 +63,8 @@ export function renderSitePage(args: {
     const bannerUrl = `${base}/sonolus/server/banner`
     const sonolusHost = base.replace(/^https?:\/\//, '')
     const sonolusUrl = `https://open.sonolus.com/${sonolusHost}/`
+    const embedTitle = "AXX!A's Server"
+    const embedDescription = 'XX!'
 
     const favicon = args.hasIcon
         ? `<link rel="icon" type="image/png" href="${escapeHtml(iconUrl)}">`
@@ -73,18 +75,22 @@ export function renderSitePage(args: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XX! Championship</title>
+<title>XX!</title>
+<meta name="application-name" content="XX!">
+<meta name="apple-mobile-web-app-title" content="XX!">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#a34e79">
+<link rel="canonical" href="https://xx.axxia163292.workers.dev/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="XX!">
-<meta property="og:title" content="XX! Championship">
-<meta property="og:description" content="${escapeHtml(config.description)}">
-<meta property="og:url" content="${escapeHtml(base)}/">
+<meta property="og:url" content="https://xx.axxia163292.workers.dev/">
+<meta property="og:title" content="${escapeHtml(embedTitle)}">
+<meta property="og:description" content="${escapeHtml(embedDescription)}">
 <meta property="og:image" content="${escapeHtml(iconUrl)}">
 <meta property="og:image:secure_url" content="${escapeHtml(iconUrl)}">
 <meta property="og:image:alt" content="XX! server icon">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${escapeHtml(embedTitle)}">
+<meta name="twitter:description" content="${escapeHtml(embedDescription)}">
 <meta name="twitter:image" content="${escapeHtml(iconUrl)}">
 ${favicon}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -153,10 +159,12 @@ main{min-height:65vh}
 .ranked-header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 .season-inline-select{
 appearance:none;-webkit-appearance:none;
-padding:0 22px 0 6px;border:0;border-radius:4px;
-background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 4px center;
-color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor:pointer;margin-left:auto;flex-shrink:0
+min-height:34px;padding:0 28px 0 11px;border:1px solid var(--line);border-radius:6px;
+background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23737b89' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 9px center;
+color:var(--ink);font-family:var(--body);font-size:12px;font-weight:600;cursor:pointer;margin-left:auto;flex-shrink:0
 }
+.season-inline-select:hover:not(:disabled){border-color:var(--accent)}
+.season-inline-select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .season-inline-select:disabled{opacity:.7;cursor:default}
 .panel{padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .panel+.panel{margin-top:14px}
@@ -184,6 +192,7 @@ color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor
 .post-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}
 .empty-state{grid-column:1/-1;padding:35px 20px;border:1px dashed var(--line);border-radius:7px;color:var(--muted);text-align:center;font-size:12px}
 .empty-state strong{display:block;margin-bottom:5px;color:var(--ink);font-family:var(--display);font-size:14px}
+.empty-state .button{margin-top:12px}
 .button{min-height:35px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border:1px solid var(--line);border-radius:5px;background:var(--surface2);color:var(--ink);font-size:11px;font-weight:700;cursor:pointer}
 .button:hover{background:var(--surface3)}
 .button:disabled{opacity:.5;cursor:wait}
@@ -200,16 +209,16 @@ color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor
 .rank-tab{flex:1;min-height:35px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer}
 .rank-tab.active{background:var(--surface3);color:var(--ink)}
 .rank-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.rank-controls input,.rank-controls select{min-height:35px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:11px}
+.rank-controls input,.rank-controls select{min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font-size:10px;font-weight:700;cursor:pointer}
 .table-wrap{width:100%;max-height:432px;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
 .data-table{width:100%;border-collapse:collapse;white-space:nowrap}
 .data-table th{position:sticky;top:0;z-index:2;height:36px;padding:0 11px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--muted);text-align:left;font-size:9px;font-weight:800;text-transform:uppercase}
 .data-table td{height:44px;padding:0 11px;border-bottom:1px solid var(--line);font-size:11px;vertical-align:middle}
 .data-table tbody tr:last-child td{border-bottom:0}
 .data-table tbody tr:hover{background:var(--surface2)}
-.data-table tr.is-me{background:var(--accent-soft)}
-.data-table tbody:hover tr.is-me:not(:hover){background:transparent}
-.data-table tbody tr.is-me:hover{background:var(--surface2)}
+.data-table tbody tr.is-me{background:var(--accent-soft)}
+.data-table tbody tr.is-me td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.data-table tbody tr.is-me:hover{background:var(--surface3)}
 .rank-number{color:var(--muted);font-family:var(--display);font-weight:700}
 .cell-scroll{display:block;max-width:190px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none}
 .cell-scroll::-webkit-scrollbar{display:none}
@@ -218,7 +227,7 @@ color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor
 .stat{font-variant-numeric:tabular-nums}
 .pp-stat{color:var(--accent);font-family:var(--display);font-weight:800;font-variant-numeric:tabular-nums}
 .player-summary{margin-bottom:15px}
-.player-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.player-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
 .summary-stat{padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)}
 .summary-stat span{display:block;color:var(--muted);font-size:9px;font-weight:700;text-transform:uppercase}
 .summary-stat strong{display:block;margin-top:5px;font-family:var(--display);font-size:19px}
@@ -227,8 +236,9 @@ color:var(--muted);font-family:var(--body);font-size:12px;font-weight:400;cursor
 .performance-table{width:100%;table-layout:fixed}
 .performance-table th:nth-child(1),.performance-table td:nth-child(1){width:64px}
 .performance-table th:nth-child(2),.performance-table td:nth-child(2){width:68px}
-.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:140px}
-.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:calc(100% - 272px)}
+.performance-table.has-user th:nth-child(3),.performance-table.has-user td:nth-child(3){width:140px}
+.performance-table.has-user th:nth-child(4),.performance-table.has-user td:nth-child(4){width:calc(100% - 272px)}
+.performance-table:not(.has-user) th:nth-child(3),.performance-table:not(.has-user) td:nth-child(3){width:calc(100% - 132px)}
 .performance-table tbody tr.performance-row{cursor:pointer}
 .performance-table tbody tr.performance-row td{height:44px;padding:0 11px;vertical-align:middle}
 .performance-user-cell{overflow:hidden}
@@ -273,16 +283,12 @@ background:linear-gradient(135deg,#ff80c8 0%,#9d8cff 50%,#5ce6ff 100%);
 .performance-detail-level{font-family:var(--display);font-size:22px;font-weight:800;line-height:1.2}
 .performance-detail-meta{margin-top:4px;color:var(--muted);font-size:10px}
 .performance-judgments{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:14px}
-.judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
-.judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase}
-.judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px}
-.judg-perfect{color:#8eb9ff}
-.judg-great{color:#f380d6}
-.judg-good{color:#55a7fb}
-.judg-miss{color:#aeb6c4}
+.judgment-stat{padding:9px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface);text-align:center}
+.judgment-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;text-align:center}
+.judgment-stat strong{display:block;margin-top:4px;font-family:var(--display);font-size:16px;color:var(--ink);text-align:center}
 .judgment-stat.is-combo{border-color:var(--accent);background:var(--accent-soft)}
-.judgment-stat.is-combo span{color:var(--accent-light)}
-.judgment-stat.is-combo strong{color:var(--accent-light)}
+.judgment-stat.is-combo span{color:var(--accent)}
+.judgment-stat.is-combo strong{color:var(--accent)}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .field{min-width:0}
 .field.full{grid-column:1/-1}
@@ -336,12 +342,11 @@ padding:8px max(12px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-b
 border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 }
 .bottom-tab{min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:6px;background:transparent;color:#ffffffb8;font-size:10px;font-weight:700;cursor:pointer}
-.bottom-tab .tab-icon{font-size:17px;line-height:1}
+.bottom-tab .tab-icon{display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1}
 .bottom-tab.active{background:#ffffff24;color:white}
 @media(max-width:760px){
 .shell{width:calc(100% - 30px)}.post-list{grid-template-columns:1fr}
 .join-section{align-items:flex-start;flex-direction:column}
-.player-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:540px){
@@ -355,14 +360,15 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .field.full,.admin-post-form .field.full{grid-column:auto}
 .admin-room-list{grid-template-columns:1fr}.dialog-content{padding:17px}
 .dialog-title{font-size:20px}
-.performance-table th:nth-child(3),.performance-table td:nth-child(3){width:105px}
-.performance-table th:nth-child(4),.performance-table td:nth-child(4){width:calc(100% - 237px)}
+.performance-table.has-user th:nth-child(3),.performance-table.has-user td:nth-child(3){width:105px}
+.performance-table.has-user th:nth-child(4),.performance-table.has-user td:nth-child(4){width:calc(100% - 237px)}
 .performance-detail{align-items:flex-start;gap:11px}
 .performance-detail-jacket{width:88px;height:88px;flex-basis:88px}
 .performance-detail-level{font-size:19px}
 .performance-judgments{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .judgment-stat{padding:7px 3px}.judgment-stat strong{font-size:13px}
 }
+.championship-chart{display:flex;align-items:center;gap:12px;padding:8px 0}.championship-chart img{width:48px;height:48px;object-fit:cover;border-radius:9px;background:var(--surface2)}.championship-chart a{color:var(--accent);font-weight:700;text-decoration:none}.championship-meta{color:var(--muted);font-size:13px}.championship-group,.championship-phase{padding:12px 0;border-top:1px solid var(--line)}.championship-participant{display:flex;justify-content:space-between;gap:12px;padding:6px 0}.admin-json{width:100%;min-height:300px;font:12px/1.5 ui-monospace,monospace}.pp-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}.pp-grid .field label{font-size:10px}.pp-grid .field input,.pp-grid .field select{min-height:32px;padding:5px 7px;font-size:11px}.pp-grid .field.full{grid-column:auto}.pp-grid .field.full label input{width:auto}.admin-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.admin-editor-grid .field.full{grid-column:1/-1}.admin-entry-list{display:grid;gap:7px;margin-top:10px}.admin-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--surface2)}.admin-entry-info{min-width:0;display:grid;gap:3px}.admin-entry-info strong{font-size:11px;overflow-wrap:anywhere}.admin-entry-info span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}.admin-entry-actions{display:flex;gap:5px;flex-shrink:0}.admin-editor-block{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.admin-editor-block h4{margin:0 0 10px;font-size:12px}.pp-result{font-family:var(--display);font-size:28px;font-weight:800;color:var(--accent)}@media(max-width:600px){.pp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-editor-grid{grid-template-columns:1fr}.admin-editor-grid .field.full{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
 </style>
 </head>
@@ -394,47 +400,50 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 </section>
 <section class="page hidden" id="rankedPage">
 <div class="page-heading"><div class="ranked-header-row"><div><h1>Ranked Match</h1><p>Season rankings and ranked performances.</p></div><select id="rankSeason" class="season-inline-select" aria-label="Ranked season"><option value="">Loading...</option></select></div></div>
-<section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
-<div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button></div>
+<div class="rank-tabs" id="rankTabs"><button class="rank-tab active" type="button" data-rank-tab="leaderboard">Standings</button><button class="rank-tab" type="button" data-rank-tab="performances">Top performances</button><button class="rank-tab" type="button" data-rank-tab="calculator">PP calculator</button></div>
 <section class="panel">
-<div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div>
+<div class="panel-heading"><div><h2 id="rankPanelTitle">Standings</h2><p id="rankPanelSubtitle">Season leaderboard.</p></div><div class="rank-controls"><select id="rankSort" class="hidden" aria-label="Sort performances"><option value="pp">Sort: PP</option><option value="date">Sort: Date</option></select><button class="button small" id="rankRefresh" type="button">↻ Refresh</button></div></div>
 <div id="rankContent"><div class="empty-state"><strong>Loading ranking</strong></div></div>
 </section>
+<section class="panel hidden" id="ppCalculatorPanel"><div class="panel-heading"><div><h2>PP calculator</h2><p>Uses the same formula as the XX! multiplayer worker.</p></div></div>
+<form id="ppCalculatorForm"><div class="pp-grid">
+<div class="field"><label for="ppRating">Constant</label><input id="ppRating" type="number" min="1" max="60" step="0.1" value="31" required></div>
+<div class="field"><label for="ppNoteCount">Note count</label><input id="ppNoteCount" type="number" min="1" step="1" value="1000" required></div>
+<div class="field"><label for="ppDifficulty">Difficulty</label><select id="ppDifficulty"><option>MASTER</option><option>APPEND</option><option>EXPERT</option><option>HARD</option><option>NORMAL</option><option>EASY</option></select></div>
+
+<div class="field"><label for="ppPerfect">Perfect</label><input id="ppPerfect" type="number" min="0" step="1" value="1000" required></div><div class="field"><label for="ppGreat">Great</label><input id="ppGreat" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppGood">Good</label><input id="ppGood" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppBad">Bad</label><input id="ppBad" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppMiss">Miss</label><input id="ppMiss" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label for="ppCombo">Max combo</label><input id="ppCombo" type="number" min="0" step="1" value="1000" required></div>
+<div class="field"><label for="ppSource">Constant source</label><select id="ppSource"><option value="rating">Rating</option><option value="custom">Custom</option><option value="39s">39s</option></select></div>
+</div><div class="form-actions"><button class="button primary" type="submit">Calculate PP</button><span class="status" id="ppStatus" role="status"></span></div></form>
+<div class="panel hidden" id="ppResultPanel" style="margin-top:14px"><div class="pp-result" id="ppResultValue">0.0 pp</div><div class="muted" id="ppResultDetails"></div></div></section>
+<section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 </section>
+<section class="page hidden" id="championshipPage"><div class="page-heading"><div><h1>Championship</h1><p>Current editions, groups, schedules and results.</p></div><button class="button small" id="championshipRefresh" type="button">↻ Refresh</button></div><div id="championshipContent"><div class="empty-state">Loading Championship...</div></div></section>
 <section class="page hidden" id="settingsPage">
 <div class="page-heading"><div><h1>Settings</h1><p>Account and display preferences.</p></div></div>
 <section class="panel"><div class="panel-heading"><div><h2>Appearance</h2><p>Choose the website theme.</p></div></div><div class="field"><label for="themeSelect">Theme</label><select id="themeSelect" class="theme-select"><option value="light">Light</option><option value="dark">Dark</option><option value="system" selected>System</option></select></div></section>
-<section class="panel">
+<section class="panel" id="playerLoginPanel">
 <div class="panel-heading"><div><h2>Player login</h2><p>Enter your Sonolus handle to load your ranked profile.</p></div></div>
 <form id="playerLoginForm"><div class="settings-grid"><div class="field"><label for="playerHandle">Sonolus handle</label><input id="playerHandle" type="text" inputmode="numeric" autocomplete="username" maxlength="24" placeholder="Player handle" required></div><div class="field hidden" id="adminPasswordField"><label for="adminPassword">Administrator password</label><input id="adminPassword" type="password" autocomplete="current-password"></div></div>
-<div class="form-actions"><button class="button primary" id="playerLoginButton" type="submit">Log in</button><button class="button hidden" id="playerLogout" type="button">Log out</button><span class="status" id="playerLoginStatus" role="status"></span></div></form>
+<div class="form-actions"><button class="button primary" id="playerLoginButton" type="submit">Log in</button><span class="status" id="playerLoginStatus" role="status"></span></div></form>
 </section>
 <section class="panel admin-panel hidden" id="adminPanel">
-<div class="panel-heading"><div><h2>Administrator</h2><p>Website and ranked data.</p></div><span class="admin-heading-status"><span class="admin-dot"></span> Authenticated</span></div>
+<div class="panel-heading"><div><h2>Administrator Panel</h2><p>Website and ranked data.</p></div><span class="admin-heading-status"><span class="admin-dot"></span> Authenticated</span></div>
 <div class="admin-stats" id="adminStats"><div class="admin-stat"><span>Rooms</span><strong>—</strong></div><div class="admin-stat"><span>Posts</span><strong>—</strong></div><div class="admin-stat"><span>Ranked players</span><strong>—</strong></div><div class="admin-stat"><span>Performances</span><strong>—</strong></div></div>
 <div class="form-actions"><button class="button" id="adminRefresh" type="button">Refresh dashboard</button><span class="status" id="adminStatus" role="status"></span></div>
-<div class="admin-subsection"><h3>Registered players</h3><p class="muted" id="registeredUsersTotal">Loading registered handles...</p><div class="registered-user-list" id="registeredUsersList"></div>
-<form id="registeredUserForm" style="margin-top:14px">
-<div class="settings-grid">
-<div class="field"><label for="registeredUserHandle">Sonolus handle</label><input id="registeredUserHandle" type="text" inputmode="numeric" maxlength="24" placeholder="Numeric handle" required></div>
-<div class="field"><label for="registeredUserDiscord">Discord user ID</label><input id="registeredUserDiscord" type="text" inputmode="numeric" maxlength="32" placeholder="Optional Discord ID"></div>
-</div>
-<div class="form-actions"><button class="button primary" id="registeredUserSave" type="submit">Add registered player</button><button class="button hidden" id="registeredUserCancel" type="button">Cancel edit</button><button class="button small" id="registeredUsersRefresh" type="button">Refresh</button><span class="status" id="registeredUsersStatus" role="status"></span></div>
-</form>
-</div>
-<div class="admin-subsection"><div class="panel-heading"><div><h3>Active rooms</h3><p id="adminRoomsTotal"></p></div><button class="button small" id="adminRoomsRefresh" type="button">Refresh</button></div><div class="admin-room-list" id="adminRooms"></div></div>
-<div class="admin-subsection"><h3>Public site information</h3><form id="siteSettingsForm"><div class="settings-grid">
-<div class="field"><label for="siteTitle">Site title</label><input id="siteTitle" maxlength="60"></div>
-<div class="field"><label for="siteTagline">Tagline</label><input id="siteTagline" maxlength="100"></div>
-<div class="field full"><label for="siteDescription">Description</label><textarea id="siteDescription" maxlength="500"></textarea></div>
-<div class="field full"><label for="siteDiscord">Discord invite URL</label><input id="siteDiscord" type="url" maxlength="300" required></div>
-</div><div class="form-actions"><button class="button primary" id="siteSettingsSave" type="submit">Save information</button><span class="status" id="siteSettingsStatus" role="status"></span></div></form></div>
+<div class="admin-subsection"><h3>User list</h3><div class="field"><label for="rankmaDiscordCriterion">Rankma registration requires Discord UID</label><select id="rankmaDiscordCriterion"><option value="true">Enabled</option><option value="false">Disabled</option></select><button class="button small" id="rankmaCriterionSave" type="button">Save registration setting</button></div><p class="muted">Manage people for Championship and Rankma. Rankma registration is controlled by the admin setting below. Users remain available for Championship.</p><form id="userEntryForm"><div class="admin-editor-grid"><div class="field"><label for="userEntryHandle">Sonolus handle</label><input id="userEntryHandle" inputmode="numeric" maxlength="24" required></div><div class="field"><label for="userEntryName">Display name</label><input id="userEntryName" maxlength="48"></div><div class="field"><label for="userEntryDiscord">Discord UID</label><input id="userEntryDiscord" inputmode="numeric" maxlength="32" placeholder="Optional"></div><div class="field"><label for="userEntryActive">Status</label><select id="userEntryActive"><option value="true">Active</option><option value="false">Inactive</option></select></div></div><div class="form-actions"><button class="button primary" id="userEntrySave" type="submit">Add user</button><button class="button hidden" id="userEntryCancel" type="button">Cancel edit</button><span class="status" id="userDirectoryStatus" role="status"></span></div></form><p id="userDirectoryTotal" class="muted"></p><div id="userDirectoryList" class="registered-user-list"></div></div><div class="admin-subsection"><div class="panel-heading"><div><h3>Active rooms</h3><p id="adminRoomsTotal"></p></div><button class="button small" id="adminRoomsRefresh" type="button">Refresh</button></div><div class="admin-room-list" id="adminRooms"></div></div><div class="admin-subsection hidden" id="championshipAdminEditor"><h3>Championship editions</h3><p class="muted">Create editions, set dates and chart sets, organize groups, assign users and record results. No JSON editing required.</p><div class="admin-editor-grid"><div class="field"><label for="champEditionSelect">Edit edition</label><select id="champEditionSelect"></select></div><div class="field"><label for="champEditionName">Edition name</label><input id="champEditionName" maxlength="80" placeholder="WINTER 2027"></div><div class="field full"><label for="champEditionTheme">Theme / subtitle</label><input id="champEditionTheme" maxlength="120"></div></div><div class="form-actions"><button class="button" id="champEditionNew" type="button">New edition</button><button class="button primary" id="champEditionSave" type="button">Save edition details</button><button class="button danger" id="champEditionDelete" type="button">Delete edition</button><button class="button" id="championshipMigrate" type="button">Import spreadsheet editions</button><span class="status" id="championshipAdminStatus" role="status"></span></div><div class="admin-editor-block"><h4>Phase dates</h4><div class="admin-editor-grid"><div class="field"><label for="champSpotStart">Spotlight start</label><input id="champSpotStart" type="datetime-local"></div><div class="field"><label for="champSpotEnd">Spotlight end</label><input id="champSpotEnd" type="datetime-local"></div><div class="field"><label for="champQualStart">Qualification start</label><input id="champQualStart" type="datetime-local"></div><div class="field"><label for="champQualEnd">Qualification end</label><input id="champQualEnd" type="datetime-local"></div><div class="field"><label for="champFinalStart">Finals start</label><input id="champFinalStart" type="datetime-local"></div><div class="field"><label for="champFinalEnd">Finals end</label><input id="champFinalEnd" type="datetime-local"></div></div><button class="button small" id="champPhaseSave" type="button">Save phase dates</button></div><div class="admin-editor-block"><h4>Chart sets</h4><div class="admin-editor-grid"><div class="field"><label for="champChartPhase">Phase</label><select id="champChartPhase"><option value="qualification">Qualification</option><option value="groupStage">Group stage</option><option value="finalsStandard">Finals</option><option value="finalsUpper">Upper bracket</option><option value="finalsLower">Lower bracket</option></select></div><div class="field"><label for="champChartSet">Chart set</label><select id="champChartSet"><option value="A">Set A</option><option value="B">Set B</option></select></div><div class="field"><label for="champChartTitle">Chart title</label><input id="champChartTitle" maxlength="120"></div><div class="field full"><label for="champChartUrl">Sonolus chart URL</label><input id="champChartUrl" type="url" required placeholder="sonolus://... or https://..."></div><div class="field full"><label for="champChartJacket">Jacket image URL (optional)</label><input id="champChartJacket" type="url"></div></div><div class="form-actions"><button class="button" id="champChartAdd" type="button">Add chart to set</button><button class="button" id="champChartSetToggle" type="button">Toggle A/B sets</button><button class="button" id="champFinalsToggle" type="button">Toggle Upper/Lower finals</button></div><div id="champChartList" class="admin-entry-list"></div></div><div class="admin-editor-block"><h4>Groups and schedules</h4><div class="admin-editor-grid"><div class="field"><label for="champGroupName">Group name</label><input id="champGroupName" maxlength="48" placeholder="Group A"></div><div class="field"><label for="champGroupId">Group ID</label><input id="champGroupId" maxlength="32" placeholder="A"></div><div class="field"><label for="champGroupSet">Chart set</label><select id="champGroupSet"><option value="A">Set A</option><option value="B">Set B</option></select></div><div class="field"><label for="champGroupStart">Group phase start</label><input id="champGroupStart" type="datetime-local"></div><div class="field"><label for="champGroupEnd">Group phase end</label><input id="champGroupEnd" type="datetime-local"></div></div><div class="form-actions"><button class="button" id="champGroupAdd" type="button">Add group</button><button class="button" id="champGroupSave" type="button">Save group dates</button></div><div id="champGroupList" class="admin-entry-list"></div></div><div class="admin-editor-block"><h4>Participants and results</h4><div class="admin-editor-grid"><div class="field"><label for="champParticipantUser">Select user from User list</label><select id="champParticipantUser"></select></div><div class="field"><label for="champParticipantName">Tournament display name</label><input id="champParticipantName" maxlength="48"></div><div class="field"><label for="champParticipantGroup">Group</label><select id="champParticipantGroup"></select></div><div class="field"><label for="champParticipantSkill">SK!LL rating</label><input id="champParticipantSkill" type="number" min="0" max="100000" step="0.01"></div></div><div class="form-actions"><button class="button" id="champParticipantAdd" type="button">Add / update participant</button></div><div class="admin-editor-grid"><div class="field"><label for="champResultParticipant">Participant</label><select id="champResultParticipant"></select></div><div class="field"><label for="champResultPhase">Phase</label><select id="champResultPhase"><option value="spotlight">Spotlight</option><option value="qualification">Qualification</option><option value="group">Group stage</option><option value="finals">Finals</option></select></div><div class="field"><label for="champResultLabel">Result label</label><input id="champResultLabel" maxlength="80" placeholder="Rank / score / match"></div><div class="field"><label for="champResultValue">Result</label><input id="champResultValue" maxlength="500"></div><div class="field full"><label for="champResultNote">Notes</label><input id="champResultNote" maxlength="500"></div></div><div class="form-actions"><button class="button" id="champResultAdd" type="button">Add result</button></div><div id="champParticipantList" class="admin-entry-list"></div></div></div></section>
+<section class="panel hidden" id="logoutSection">
+<div class="form-actions" style="margin-top:0"><button class="button danger" id="playerLogout" type="button">Log out</button><span class="status" id="logoutStatus" role="status"></span></div>
 </section>
 </section>
 </main>
 <nav class="bottom-nav" aria-label="Main navigation">
 <button class="bottom-tab active" type="button" data-page="home"><span class="tab-icon">⌂</span><span>Home</span></button>
 <button class="bottom-tab" type="button" data-page="ranked"><span class="tab-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span><span>Ranked</span></button>
+<button class="bottom-tab" type="button" data-page="championship"><span class="tab-icon">✦</span><span>Championship</span></button>
 <button class="bottom-tab" type="button" data-page="settings"><span class="tab-icon">⚙</span><span>Settings</span></button>
 </nav>
 <dialog class="dialog" id="loginDialog"><div class="dialog-inner"><div class="dialog-top"><span class="dialog-category">Player login</span><button class="dialog-close" id="loginDialogClose" type="button">×</button></div><div class="dialog-content"><form id="headerLoginForm"><div class="field"><label for="headerHandle">Sonolus handle</label><input id="headerHandle" type="text" inputmode="numeric" maxlength="24" required></div><div class="field hidden" id="headerPasswordField" style="margin-top:13px"><label for="headerPassword">Administrator password</label><input id="headerPassword" type="password" autocomplete="current-password"></div><div class="form-actions"><button class="button primary" id="headerLoginSubmit" type="submit">Log in</button><span class="status" id="headerLoginStatus" role="status"></span></div></form></div></div></dialog>
@@ -449,27 +458,44 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <script>
 (function(){
 'use strict';
-var $=id=>document.getElementById(id);
+var $=function(id){var n=document.getElementById(id);if(n)return n;n=document.createElement('div');n.showModal=n.close=function(){};return n;};
 var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
+var PLACEHOLDER_JACKET="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23888' fill-opacity='.25'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='%23888'%3E%3F%3C/text%3E%3C/svg%3E";
 var state={
-posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
+posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',championships:[],
 rankData:null,handle:'',playerName:'',
 playerData:null,adminToken:'',admin:false,theme:'system',
-registeredUsers:[],playerNames:{},
+registeredUsers:[],playerNames:{},perfSort:'pp',
 editingRegisteredHandle:'',seasons:[],expandedPerformance:''
 };
 var LABELS={announcements:'Announcement',posts:'Post',results:'Results'};
+var statusTimers=new WeakMap();
 function make(tag,cls,text){
 var n=document.createElement(tag);
 if(cls)n.className=cls;
 if(text!==undefined&&text!==null)n.textContent=String(text);
 return n;
 }
-function setStatus(node,text,type){
+function setStatus(node,text,type,durationMs){
 if(!node)return;
-node.textContent=text||'';
+var prev=statusTimers.get(node);
+if(prev){clearTimeout(prev);statusTimers.delete(node);}
+var msg=text||'';
+node.textContent=msg;
 node.className='status'+(type?' '+type:'');
+if(!msg||type==='error')return;
+var delay=typeof durationMs==='number'?durationMs:3500;
+if(delay>0){
+var timer=setTimeout(function(){
+if(node.textContent===msg){
+node.textContent='';
+node.className='status';
+}
+statusTimers.delete(node);
+},delay);
+statusTimers.set(node,timer);
+}
 }
 function isNumericHandle(value){
 var t=String(value||'').trim();
@@ -494,20 +520,29 @@ function intText(value){
 var n=Number(value);
 return Number.isFinite(n)?String(Math.round(n)):'—';
 }
-function resolveJacketUrl(p){
-if(!p||typeof p!=='object')return UNKNOWN_JACKET;
-var candidates=[
-p.jacketUrl,p.coverUrl,p.jacket,p.cover,p.artworkUrl,p.thumbnailUrl,
-p.level&&p.level.cover&&p.level.cover.url,
-p.level&&p.level.jacket&&p.level.jacket.url
-];
-for(var i=0;i<candidates.length;i++){
-var val=String(candidates[i]||'').trim();
-if(!val)continue;
-if(/^https?:\/\//i.test(val)||val.startsWith('/'))return val;
-return SITE_BASE+'/'+val.replace(/^\/+/,'');
+function pickUrl(v){
+if(!v)return '';
+if(typeof v==='string')return v.trim();
+if(typeof v==='object')return String(v.url||v.src||v.href||'').trim();
+return '';
 }
-return UNKNOWN_JACKET;
+var JACKET_KEYS=['jacketUrl','coverUrl','jacket','cover','artworkUrl','thumbnailUrl','iconUrl','image'];
+function resolveJacketUrl(p){
+if(!p||typeof p!=='object')return '';
+var sources=[p,p.level&&typeof p.level==='object'?p.level:null,p.song&&typeof p.song==='object'?p.song:null];
+for(var s=0;s<sources.length;s++){
+var src=sources[s];
+if(!src)continue;
+for(var k=0;k<JACKET_KEYS.length;k++){
+var val=pickUrl(src[JACKET_KEYS[k]]);
+if(!val)continue;
+if(/^http:/i.test(val))return 'https:'+val.slice(5);
+if(/^(https|data|blob):/i.test(val)||val.indexOf('//')===0)return val;
+if(val.charAt(0)==='/')return SITE_BASE+val;
+return SITE_BASE+'/'+val.replace(/^[/]+/,'');
+}
+}
+return '';
 }
 function resolvePerfPlayerName(p,fallbackHandle){
 var h=String((p&&(p.handle||p.playerHandle||p.userHandle))||fallbackHandle||'').trim();
@@ -522,15 +557,26 @@ var h=String((p&&(p.handle||p.playerHandle||p.userHandle||(p.player&&p.player.ha
 return h;
 }
 function api(path,options){
-options=options||{};
+options=Object.assign({},options||{});
+var timeoutMs=Number(options.timeout)||0;
+delete options.timeout;
 var headers=new Headers(options.headers||{});
 headers.set('Accept','application/json');
 if(state.adminToken)headers.set('Authorization','Bearer '+state.adminToken);
 options.headers=headers;
+var timer=null;
+if(timeoutMs>0&&typeof AbortController!=='undefined'){
+var controller=new AbortController();
+options.signal=controller.signal;
+timer=setTimeout(function(){controller.abort();},timeoutMs);
+}
 return fetch(path,options).then(r=>r.json().catch(()=>({})).then(data=>{
 if(!r.ok)throw new Error(data.message||('Request failed ('+r.status+')'));
 return data;
-}));
+})).catch(err=>{
+if(err&&err.name==='AbortError')throw new Error('The request timed out. Please check your connection and retry.');
+throw err;
+}).finally(()=>{if(timer)clearTimeout(timer);});
 }
 function applyTheme(theme){
 if(!['light','dark','system'].includes(theme))theme='system';
@@ -545,16 +591,18 @@ $('themeSelect').addEventListener('change',function(){applyTheme(this.value);});
 if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(state.theme==='system')applyTheme('system');});
 
 function setPage(page){
-if(!['home','ranked','settings'].includes(page))page='home';
+if(!['home','ranked','championship','settings'].includes(page))page='home';
 state.page=page;
 $('homePage').classList.toggle('hidden',page!=='home');
 $('rankedPage').classList.toggle('hidden',page!=='ranked');
+$('championshipPage').classList.toggle('hidden',page!=='championship');
 $('settingsPage').classList.toggle('hidden',page!=='settings');
 document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===page));
 if(page==='ranked'){
 loadSeasons().then(()=>loadRanking());
 if(state.handle)loadPlayerProfile();
 }
+if(page==='championship')loadChampionship();
 if(page==='settings'&&state.admin)loadAdminDashboard();
 history.replaceState(null,'','#'+page);
 }
@@ -574,7 +622,8 @@ $('headerLogin').classList.toggle('hidden',logged);
 var effectiveName=(state.playerName&&state.playerName!=='Admin')?state.playerName:(state.playerNames[state.handle]||'Player');
 var tag=logged?effectiveName+'#'+state.handle:'';
 $('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
-$('playerLogout').classList.toggle('hidden',!logged);
+$('playerLoginPanel').classList.toggle('hidden',logged);
+$('logoutSection').classList.toggle('hidden',!logged);
 $('adminPanel').classList.toggle('hidden',!state.admin);
 $('createPostOpen').classList.toggle('hidden',!state.admin);
 }
@@ -673,7 +722,7 @@ $('headerLoginForm').addEventListener('submit',function(e){
 e.preventDefault();
 var b=$('headerLoginSubmit');
 b.disabled=true;
-setStatus($('headerLoginStatus'),'Logging in...');
+setStatus($('headerLoginStatus'),'Logging in...',null,0);
 loginWithHandle($('headerHandle').value,$('headerPassword').value).then(()=>{
 $('loginDialog').close();
 if($('adminPassword'))$('adminPassword').value='';
@@ -685,7 +734,7 @@ $('playerLoginForm').addEventListener('submit',function(e){
 e.preventDefault();
 var b=$('playerLoginButton');
 b.disabled=true;
-setStatus($('playerLoginStatus'),'Logging in...');
+setStatus($('playerLoginStatus'),'Logging in...',null,0);
 loginWithHandle($('playerHandle').value,$('adminPassword')?$('adminPassword').value:'').then(()=>{
 setStatus($('playerLoginStatus'),'Logged in.','success');
 if($('adminPassword'))$('adminPassword').value='';
@@ -698,6 +747,7 @@ state.admin=false;
 try{localStorage.removeItem('xx_admin_token');}catch(e){}
 clearPlayer();
 setStatus($('playerLoginStatus'),'Logged out.','success');
+setStatus($('logoutStatus'),'Logged out.','success');
 renderPosts();
 });
 function checkAdminSession(){
@@ -779,13 +829,34 @@ if(!e.target.closest('button'))openPost(post);
 list.appendChild(card);
 });
 }
+function setHref(id,url){
+var n=document.getElementById(id);
+if(n)n.href=url||'#';
+}
+function showPostsError(message){
+var list=$('postList');
+list.textContent='';
+var box=make('div','empty-state');
+box.appendChild(make('strong','','Could not load updates'));
+box.appendChild(document.createTextNode(message||'Please try again.'));
+var retry=make('button','button small','Retry');
+retry.type='button';
+retry.addEventListener('click',function(){retry.disabled=true;loadPosts();});
+box.appendChild(retry);
+list.appendChild(box);
+}
 function loadPosts(){
-return api('/api/site').then(data=>{
+if(!state.posts.length){
+var list=$('postList');
+list.textContent='';
+list.appendChild(make('div','empty-state','Loading updates...'));
+}
+return api('/api/site',{timeout:8000}).then(data=>{
 state.posts=Array.isArray(data.posts)?data.posts:[];
 state.rooms=Array.isArray(data.rooms)?data.rooms:[];
 if(data.settings){
-$('discordNav').href=data.settings.discordUrl||'#';
-$('discordButton').href=data.settings.discordUrl||'#';
+setHref('discordNav',data.settings.discordUrl);
+setHref('discordButton',data.settings.discordUrl);
 if($('siteTitle'))$('siteTitle').value=data.settings.title||'';
 if($('siteTagline'))$('siteTagline').value=data.settings.tagline||'';
 if($('siteDescription'))$('siteDescription').value=data.settings.description||'';
@@ -793,9 +864,8 @@ if($('siteDiscord'))$('siteDiscord').value=data.settings.discordUrl||'';
 }
 renderPosts();
 return data;
-}).catch(()=>{
-$('postList').textContent='';
-$('postList').appendChild(make('div','empty-state','Could not load updates.'));
+}).catch(err=>{
+showPostsError(err&&err.message);
 });
 }
 $('postFilters').addEventListener('click',e=>{
@@ -871,7 +941,7 @@ description:$('postEditorDescription').value.trim()
 };
 var b=$('postEditorSave');
 b.disabled=true;
-setStatus($('postEditorStatus'),id?'Saving changes...':'Publishing...');
+setStatus($('postEditorStatus'),id?'Saving changes...':'Publishing...',null,0);
 var path=id?'/api/posts/'+encodeURIComponent(id):'/api/posts';
 api(path,{
 method:id?'PATCH':'POST',
@@ -950,13 +1020,26 @@ if(g==='FAIL'||g==='FAILED'||g==='D'||g==='F')return 'grade-fail';
 return '';
 }
 function attachJacket(img,p){
-img.src=resolveJacketUrl(p);
+var url=resolveJacketUrl(p)||UNKNOWN_JACKET;
+var step=url===UNKNOWN_JACKET?1:0;
 img.alt='';
 img.loading='lazy';
+img.referrerPolicy='no-referrer';
 img.onerror=function(){
-if(this.src!==UNKNOWN_JACKET)this.src=UNKNOWN_JACKET;
-else this.remove();
+if(step===0){
+step=1;
+console.warn('Jacket failed to load:',url);
+img.src=UNKNOWN_JACKET;
+}else if(step===1){
+step=2;
+img.src=PLACEHOLDER_JACKET;
+}else{
+img.onerror=null;
+img.remove();
+}
 };
+img.src=url;
+return true;
 }
 function addPerformanceDetails(body,p,colSpan){
 var tr=make('tr','performance-detail-row');
@@ -964,8 +1047,7 @@ var td=make('td');
 td.colSpan=colSpan||3;
 var wrap=make('div','performance-detail');
 var img=make('img','performance-detail-jacket');
-attachJacket(img,p);
-wrap.appendChild(img);
+if(attachJacket(img,p))wrap.appendChild(img);
 var main=make('div','performance-detail-main');
 var header=make('div','performance-detail-header');
 header.appendChild(make('h4','performance-detail-title',p.title||'Unknown song'));
@@ -984,14 +1066,14 @@ td.appendChild(wrap);
 
 var stats=make('div','performance-judgments');
 [
-['Perfect',p.perfect,'judg-perfect',false],
-['Great',p.great,'judg-great',false],
-['Good',p.good,'judg-good',false],
-['Miss',p.miss,'judg-miss',false],
-['Combo',p.combo,'',true]
+['Perfect',p.perfect,false],
+['Great',p.great,false],
+['Good',p.good,false],
+['Miss',p.miss,false],
+['Combo',p.combo,true]
 ].forEach(item=>{
-var box=make('div','judgment-stat'+(item[3]?' is-combo':''));
-var val=make('strong',item[2],item[1]===null||item[1]===undefined?'—':item[1]);
+var box=make('div','judgment-stat'+(item[2]?' is-combo':''));
+var val=make('strong','',item[1]===null||item[1]===undefined?'—':item[1]);
 box.append(make('span','',item[0]),val);
 stats.appendChild(box);
 });
@@ -1030,8 +1112,7 @@ tr.appendChild(uCell);
 var song=make('td');
 var songWrap=make('div','performance-song');
 var img=make('img','performance-jacket');
-attachJacket(img,p);
-songWrap.appendChild(img);
+if(attachJacket(img,p))songWrap.appendChild(img);
 var titleScroll=make('div','performance-song-title-scroll');
 titleScroll.appendChild(make('span','performance-song-title',p.title||'Unknown song'));
 songWrap.appendChild(titleScroll);
@@ -1085,9 +1166,8 @@ if(data.handle&&resolvedName!=='Player')state.playerNames[String(data.handle)]=r
 var h=make('h3','player-summary-name',resolvedName+'#'+data.handle);
 c.appendChild(h);
 var perfs=Array.isArray(data.performances)?data.performances:[];
-var totalMatches=data.totalMatches!==undefined?data.totalMatches:(data.plays!==undefined?data.plays:(data.matches!==undefined?data.matches:perfs.length));
 var stats=make('div','player-summary-grid');
-[['Rank','#'+(data.rank||'—')],['!NDEX',intText(data.index)],['Total matches',intText(totalMatches)],['Performances',perfs.length]].forEach(x=>{
+[['Rank','#'+(data.rank||'—')],['!NDEX',intText(data.index)]].forEach(x=>{
 var box=make('div','summary-stat');
 box.append(make('span','',x[0]),make('strong','',x[1]));
 stats.appendChild(box);
@@ -1209,8 +1289,17 @@ return tr;
 $('rankContent').textContent='';
 $('rankContent').appendChild(buildTable(['#','Player','!NDEX','Plays','Wins','Losses'],rows));
 }
+function sortPerformances(list){
+var mode=state.perfSort;
+return list.map(function(p,i){return {p:p,i:i};}).sort(function(a,b){
+var pa=Number(a.p.pp)||0,pb=Number(b.p.pp)||0;
+var da=Number(a.p.playedAt)||0,db=Number(b.p.playedAt)||0;
+var diff=mode==='date'?(db-da)||(pb-pa):(pb-pa)||(db-da);
+return diff||(a.i-b.i);
+}).map(function(x){return x.p;});
+}
 function renderTopPerformances(data){
-var perfs=Array.isArray(data.performances)?data.performances:[];
+var perfs=Array.isArray(data.performances)?sortPerformances(data.performances):[];
 if(!perfs.length){
 $('rankContent').textContent='';
 $('rankContent').appendChild(make('div','empty-state','No performances found for this season.'));
@@ -1247,150 +1336,107 @@ function setRankTab(tab){
 state.rankTab=tab;
 state.expandedPerformance='';
 document.querySelectorAll('[data-rank-tab]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-rank-tab')===tab));
-$('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':'Top performances';
-$('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':'Top ranked performances for the selected season.';
-loadRanking();
+$('ppCalculatorPanel').classList.toggle('hidden',tab!=='calculator');
+$('rankContent').classList.toggle('hidden',tab==='calculator');
+$('rankPanelTitle').textContent=tab==='leaderboard'?'Standings':tab==='performances'?'Top performances':'PP calculator';
+$('rankPanelSubtitle').textContent=tab==='leaderboard'?'Season leaderboard.':tab==='performances'?'Top ranked performances for the selected season.':'Calculate PP with the multiplayer worker formula.';
+$('rankSort').classList.toggle('hidden',tab!=='performances');
+if(tab!=='calculator')loadRanking();
 }
 $('rankTabs').addEventListener('click',e=>{
 var b=e.target.closest('[data-rank-tab]');
 if(b)setRankTab(b.getAttribute('data-rank-tab'));
 });
 $('rankRefresh').addEventListener('click',loadRanking);
-
-function formatRegisteredPlayerLabel(user){
-var h=String(user.handle||'').trim();
-var knownName=user.name||user.playerName||state.playerNames[h]||'';
-return knownName?knownName+'#'+h:h;
-}
-function resolveMissingPlayerNames(users){
-var missing=(users||[]).map(u=>String(u.handle||'').trim()).filter(h=>h&&!state.playerNames[h]);
-if(!missing.length)return Promise.resolve();
-return Promise.all(missing.map(h=>
-fetch('/api/best-performances?handle='+encodeURIComponent(h),{headers:{Accept:'application/json'}})
-.then(r=>r.ok?r.json().catch(()=>null):null)
-.then(data=>{
-if(data&&data.name){
-state.playerNames[h]=data.name;
-if(h===state.handle&&state.playerName==='Admin'){
-state.playerName=data.name;
-updateHeader();
-}
-}
-})
-.catch(()=>{})
-)).then(()=>{
-if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
-});
-}
-function renderRegisteredUsers(users){
-state.registeredUsers=Array.isArray(users)?users:[];
-state.registeredUsers.forEach(u=>{
-if(u.handle&&(u.name||u.playerName))state.playerNames[String(u.handle)]=u.name||u.playerName;
-});
-$('registeredUsersTotal').textContent=state.registeredUsers.length+' registered players';
-var list=$('registeredUsersList');
-list.textContent='';
-if(!state.registeredUsers.length){
-list.appendChild(make('div','empty-state','No registered players.'));
-return;
-}
-state.registeredUsers.forEach(user=>{
-var row=make('div','registered-user-row');
-var details=make('div','registered-user-details');
-var actions=make('div','registered-user-actions');
-details.append(make('strong','',formatRegisteredPlayerLabel(user)),make('span','',user.discordId||'No Discord ID linked'));
-var edit=make('button','button small','Edit');
-edit.type='button';
-edit.addEventListener('click',()=>{
-if(!state.admin)return;
-state.editingRegisteredHandle=String(user.handle);
-$('registeredUserHandle').value=String(user.handle);
-$('registeredUserDiscord').value=String(user.discordId||'');
-$('registeredUserSave').textContent='Save changes';
-$('registeredUserCancel').classList.remove('hidden');
-setStatus($('registeredUsersStatus'),'Editing '+formatRegisteredPlayerLabel(user)+'.');
-});
-var remove=make('button','button danger small','Remove');
-remove.type='button';
-remove.disabled=String(user.handle)==='163292';
-remove.title=remove.disabled?'Administrator account cannot be removed here.':'Remove registered player';
-remove.addEventListener('click',()=>{
-if(!state.admin||!confirm('Remove '+formatRegisteredPlayerLabel(user)+' from registered players?'))return;
-saveRegisteredUsers(state.registeredUsers.filter(x=>String(x.handle)!==String(user.handle)));
-});
-actions.append(edit,remove);
-row.append(details,actions);
-list.appendChild(row);
-});
-}
-function loadRegisteredUsers(){
-if(!state.admin)return Promise.resolve();
-return api('/api/admin/registered-users').then(data=>{
-renderRegisteredUsers(data.users);
-resolveMissingPlayerNames(data.users);
-setStatus($('registeredUsersStatus'),'Registered players loaded.','success');
-}).catch(err=>setStatus($('registeredUsersStatus'),err.message||'Could not load registered players.','error'));
-}
-function saveRegisteredUsers(users){
-if(!state.admin)return Promise.reject(new Error('Administrator access required.'));
-setStatus($('registeredUsersStatus'),'Saving registered players...');
-$('registeredUserSave').disabled=true;
-return api('/api/admin/registered-users',{
-method:'PUT',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify({users})
-}).then(data=>{
-renderRegisteredUsers(data.users||users);
-resolveMissingPlayerNames(data.users||users);
-setStatus($('registeredUsersStatus'),'Registered players saved.','success');
-return data;
-}).catch(err=>{
-setStatus($('registeredUsersStatus'),err.message||'Could not save registered players.','error');
-throw err;
-}).finally(()=>$('registeredUserSave').disabled=false);
-}
-function resetRegisteredUserForm(){
-state.editingRegisteredHandle='';
-$('registeredUserForm').reset();
-$('registeredUserSave').textContent='Add registered player';
-$('registeredUserCancel').classList.add('hidden');
-}
-$('registeredUserForm').addEventListener('submit',function(e){
+$('championshipRefresh').addEventListener('click',loadChampionship);
+$('ppNoteCount').addEventListener('input',updatePerfects);['ppGreat','ppGood','ppBad','ppMiss'].forEach(function(id){$(id).addEventListener('input',updatePerfects);});function updatePerfects(){var nc=Number($('ppNoteCount').value),others=['ppGreat','ppGood','ppBad','ppMiss'].reduce(function(s,id){return s+Math.max(0,Number($(id).value)||0);},0);$('ppPerfect').value=Math.max(0,nc-others);}
+$('ppCalculatorForm').addEventListener('submit',function(e){
 e.preventDefault();
-if(!state.admin)return;
-var handle=$('registeredUserHandle').value.trim();
-var discordId=$('registeredUserDiscord').value.trim();
-if(!isNumericHandle(handle)){
-setStatus($('registeredUsersStatus'),'Enter a numeric Sonolus handle.','error');
-return;
-}
-if(discordId&&!isNumericHandle(discordId)){
-setStatus($('registeredUsersStatus'),'Discord ID must contain digits only.','error');
-return;
-}
-var duplicate=state.registeredUsers.some(u=>
-String(u.handle)!==state.editingRegisteredHandle&&
-(String(u.handle)===handle||(discordId&&String(u.discordId||'')===discordId))
-);
-if(duplicate){
-setStatus($('registeredUsersStatus'),'That handle or Discord ID is already registered.','error');
-return;
-}
-var next=state.registeredUsers.filter(u=>String(u.handle)!==state.editingRegisteredHandle);
-next.push({handle,discordId});
-saveRegisteredUsers(next).then(resetRegisteredUserForm).catch(()=>{});
+var payload={rating:Number($('ppRating').value),noteCount:Number($('ppNoteCount').value),perfect:Number($('ppPerfect').value),great:Number($('ppGreat').value),good:Number($('ppGood').value),bad:Number($('ppBad').value),miss:Number($('ppMiss').value),combo:Number($('ppCombo').value),difficulty:$('ppDifficulty').value};
+setStatus($('ppStatus'),'Calculating...',null,0);
+api('/api/pp/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(result=>{
+$('ppResultPanel').classList.remove('hidden');
+$('ppResultValue').textContent=numberText(result.pp,1)+' pp';
+var detail=$('ppResultDetails');detail.textContent='';var line=function(label,value){var row=make('div','pp-detail-line');row.append(make('strong','',label),make('span','',value));detail.appendChild(row);};line('Constant',numberText(payload.rating,0));line('Constant Value',numberText(result.chartRating,2));line('Chart Weight',numberText(result.chartWeight,1)+'pp');detail.appendChild(make('h2','pp-result-heading',result.perfect===payload.noteCount?'ALL PERFECT':'RESULT DETAILS'));var combo=make('div','pp-result-combo');combo.append(make('strong','','Combo • '+intText(payload.combo)));detail.appendChild(combo);['Perfect','Great','Good','Bad','Miss'].forEach(function(k){var v=k==='Perfect'?result.perfect:Number(payload[k.toLowerCase()]||0);var row=make('div','pp-judgment-row');row.append(make('span','',k+' • '+intText(v)));detail.appendChild(row);});var rates=make('pre','pp-rates','AIM • '+numberText(result.aim*100,1)+'%\nARC • '+numberText(result.arc*100,1)+'%\nSKILL • '+numberText(result.skill*100,1)+'%');detail.appendChild(rates);line('Ranked Match',intText(Math.round(result.pp*3)));
+setStatus($('ppStatus'),'Calculated.','success');
+}).catch(err=>setStatus($('ppStatus'),err.message||'Could not calculate PP.','error'));
 });
-$('registeredUserCancel').addEventListener('click',()=>{
-resetRegisteredUserForm();
-setStatus($('registeredUsersStatus'),'');
+function renderChampionshipChart(chart){
+var row=make('div','championship-chart'),img=make('img'),details=make('div');
+img.src=chart.jacketUrl||PLACEHOLDER_JACKET;img.alt='';
+var link=make('a','',chart.title||chart.id||'Open chart');link.href=chart.url;link.target='_blank';link.rel='noopener';
+details.appendChild(link);details.appendChild(make('div','championship-meta',chart.url||''));row.append(img,details);return row;
+}
+function renderChampionship(){
+var root=$('championshipContent');root.textContent='';
+if(!state.championships.length){root.appendChild(make('div','empty-state','No active Championship editions have been published yet.'));return;}
+state.championships.forEach(edition=>{
+var card=make('section','panel'),periods=edition.periods||{},now=Date.now(),current='Between phases';
+[['Spotlight',periods.spotlight],['Qualification',periods.qualification],['Group phase',null],['Finals',periods.finals]].forEach(pair=>{
+var p=pair[1]||{},start=Date.parse(p.startsAt||''),end=Date.parse(p.endsAt||'');
+if(Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&now<=end)current=pair[0];
 });
-$('registeredUsersRefresh').addEventListener('click',loadRegisteredUsers);
+(edition.groups||[]).forEach(group=>{var p=group.period||periods.groups&&periods.groups[group.id]||{},start=Date.parse(p.startsAt||''),end=Date.parse(p.endsAt||'');if(Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&now<=end)current='Group phase · '+group.name;});
+card.append(make('h2','',edition.name+' · '+edition.code),make('div','championship-meta',edition.theme||'Championship edition'),make('div','championship-phase','Current phase: '+current));
+[['Spotlight',periods.spotlight],['Qualification',periods.qualification],['Finals',periods.finals]].forEach(pair=>{var p=pair[1]||{},phase=make('div','championship-phase');phase.append(make('strong','',pair[0]),make('div','championship-meta',(p.startsAt||'Date to be announced')+' → '+(p.endsAt||'Date to be announced')));card.appendChild(phase);});
+var q=edition.qualification||{};['A','B'].forEach(set=>{var charts=q.enabled?(q[set]||[]):set==='A'?(q.A||[]):[];if(charts.length){card.appendChild(make('h3','','Qualification'+(q.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
+var gs=edition.groupStage||{};['A','B'].forEach(set=>{var charts=gs.enabled?(gs[set]||[]):set==='A'?(gs.A||[]):[];if(charts.length){card.appendChild(make('h3','','Group stage'+(gs.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
+var fs=edition.finalsCharts||{},finals=fs.separateBrackets?[...(fs.upper||[]),...(fs.lower||[])]:fs.standard||[];
+if(finals.length){card.appendChild(make('h3','','Finals'));if(fs.separateBrackets){card.appendChild(make('h4','','Upper bracket'));(fs.upper||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));card.appendChild(make('h4','','Lower bracket'));(fs.lower||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));}else finals.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
+(edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+' · Set '+group.set));var p=group.period||periods.groups&&periods.groups[group.id]||{};g.appendChild(make('div','championship-meta',(p.startsAt||'Schedule pending')+' → '+(p.endsAt||'Schedule pending')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);(u.results||[]).forEach(result=>{var detail=make('div','championship-meta',(result.label||result.phase)+': '+(result.value||'')+(result.note?' · '+result.note:''));g.appendChild(detail);});});card.appendChild(g);});
+root.appendChild(card);
+});
+}
+function loadChampionship(){
+$('championshipContent').textContent='Loading Championship...';
+return api('/api/championship').then(data=>{state.championships=Array.isArray(data.editions)?data.editions:[];renderChampionship();}).catch(err=>{$('championshipContent').textContent=err.message||'Could not load Championship.';});
+}
+var adminUsers=[],champStore={editions:[]},editingUserHandle='',rankmaRequiresDiscord=true;
+function selectedEdition(){return (champStore.editions||[]).find(e=>e.code===$('champEditionSelect').value)||null;}
+function blankPeriod(){return {startsAt:'',endsAt:''};}
+function blankEdition(code,name){return {code:code,name:name,theme:'',active:true,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),periods:{spotlight:blankPeriod(),qualification:blankPeriod(),groups:{},finals:blankPeriod()},qualification:{enabled:false,A:[],B:[]},groupStage:{enabled:false,A:[],B:[]},finalsCharts:{separateBrackets:false,standard:[],upper:[],lower:[]},groups:[],participants:[]};}
+function localDateValue(v){if(!v)return '';var d=new Date(v);if(isNaN(d.getTime()))return '';return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+function isoDateValue(v){return v?new Date(v).toISOString():'';}
+function syncEditionSelect(){var sel=$('champEditionSelect'),old=sel.value;sel.textContent='';var blank=make('option','','Select an edition');blank.value='';sel.appendChild(blank);champStore.editions.forEach(ed=>{var o=make('option','',ed.name);o.value=ed.code;sel.appendChild(o);});if(old)sel.value=old;fillEditionFields();syncUserSelects();}
+function fillEditionFields(){var ed=selectedEdition();var editor=$('championshipAdminEditor');editor.classList.toggle('hidden',!ed);['champPhaseSave','champChartAdd','champChartSetToggle','champFinalsToggle','champGroupAdd','champGroupSave','champParticipantAdd','champResultAdd','champEditionSave','champEditionDelete'].forEach(function(id){$(id).disabled=!ed;});if(!ed){['champChartList','champGroupList','champParticipantList'].forEach(function(id){$(id).textContent='';});return;}$('champEditionName').value=ed.name;$('champEditionTheme').value=ed.theme||'';$('champSpotStart').value=localDateValue(ed.periods&&ed.periods.spotlight&&ed.periods.spotlight.startsAt);$('champSpotEnd').value=localDateValue(ed.periods&&ed.periods.spotlight&&ed.periods.spotlight.endsAt);$('champQualStart').value=localDateValue(ed.periods&&ed.periods.qualification&&ed.periods.qualification.startsAt);$('champQualEnd').value=localDateValue(ed.periods&&ed.periods.qualification&&ed.periods.qualification.endsAt);$('champFinalStart').value=localDateValue(ed.periods&&ed.periods.finals&&ed.periods.finals.startsAt);$('champFinalEnd').value=localDateValue(ed.periods&&ed.periods.finals&&ed.periods.finals.endsAt);renderChampCharts();renderChampGroups();renderChampParticipants();}
+function syncUserSelects(){var user=$('champParticipantUser'),old=user.value;user.textContent='';adminUsers.filter(u=>u.active!==false).forEach(u=>{var o=make('option','',(u.displayName||u.handle)+' · '+u.handle);o.value=u.handle;user.appendChild(o);});if(old)user.value=old;var group=$('champParticipantGroup'),gOld=group.value;group.textContent='';var none=make('option','','Unassigned');none.value='';group.appendChild(none);(selectedEdition()&&selectedEdition().groups||[]).forEach(g=>{var o=make('option','',g.name);o.value=g.id;group.appendChild(o);});if(gOld)group.value=gOld;var rp=$('champResultParticipant'),ro=rp.value;rp.textContent='';(selectedEdition()&&selectedEdition().participants||[]).forEach(p=>{var o=make('option','',(p.displayName||p.handle)+' · '+p.handle);o.value=p.handle;rp.appendChild(o);});if(ro)rp.value=ro;}
+function renderChampCharts(){var ed=selectedEdition(),root=$('champChartList');root.textContent='';if(!ed)return;var phase=$('champChartPhase').value,set=$('champChartSet').value,arr;if(phase==='qualification'||phase==='groupStage'){ed[phase]=ed[phase]||{enabled:false,A:[],B:[]};arr=ed[phase][set]||[];}else{ed.finalsCharts=ed.finalsCharts||{separateBrackets:false,standard:[],upper:[],lower:[]};arr=phase==='finalsUpper'?ed.finalsCharts.upper:phase==='finalsLower'?ed.finalsCharts.lower:ed.finalsCharts.standard;}arr.forEach((c,i)=>{var row=make('div','admin-entry'),info=make('div','admin-entry-info'),actions=make('div','admin-entry-actions');info.append(make('strong','',c.title||c.id||'Chart '+(i+1)),make('span','',c.url));var del=make('button','button small danger','Remove');del.type='button';del.addEventListener('click',function(){arr.splice(i,1);renderChampCharts();saveChampStore('Chart removed.');});actions.appendChild(del);row.append(info,actions);root.appendChild(row);});if(!arr.length)root.appendChild(make('div','muted','No charts added yet.'));}
+function renderChampGroups(){var ed=selectedEdition(),root=$('champGroupList');root.textContent='';if(!ed)return;(ed.groups||[]).forEach((g,i)=>{var row=make('div','admin-entry'),info=make('div','admin-entry-info'),actions=make('div','admin-entry-actions');info.append(make('strong','',g.name+' · Set '+g.set),make('span','',g.id+' | '+(g.period&&g.period.startsAt||'Start pending')+' → '+(g.period&&g.period.endsAt||'End pending')));var del=make('button','button small danger','Remove');del.type='button';del.addEventListener('click',function(){ed.groups.splice(i,1);delete ed.periods.groups[g.id];syncUserSelects();renderChampGroups();saveChampStore('Group removed.');});actions.appendChild(del);row.append(info,actions);root.appendChild(row);});if(!ed.groups.length)root.appendChild(make('div','muted','No groups created yet.'));}
+function renderChampParticipants(){var ed=selectedEdition(),root=$('champParticipantList');root.textContent='';if(!ed)return;(ed.participants||[]).forEach((p,i)=>{var row=make('div','admin-entry'),info=make('div','admin-entry-info'),actions=make('div','admin-entry-actions');info.append(make('strong','',p.displayName||p.handle),make('span','',p.handle+' · '+(p.groupId||'Unassigned')+' · SK!LL '+(p.skill===null?'—':p.skill)+' · '+(p.results||[]).length+' results'));var del=make('button','button small danger','Remove');del.type='button';del.addEventListener('click',function(){ed.participants.splice(i,1);syncUserSelects();renderChampParticipants();saveChampStore('Participant removed.');});actions.appendChild(del);row.append(info,actions);root.appendChild(row);});if(!ed.participants.length)root.appendChild(make('div','muted','No participants assigned yet.'));}
+function saveChampStore(msg){if(!state.admin)return Promise.reject(new Error('Administrator access required.'));return api('/api/admin/championship',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(champStore)}).then(data=>{champStore=data;syncEditionSelect();loadChampionship();setStatus($('championshipAdminStatus'),msg||'Championship saved.','success');}).catch(err=>{setStatus($('championshipAdminStatus'),err.message||'Could not save Championship.','error');throw err;});}
+function loadChampionshipAdmin(){if(!state.admin)return Promise.resolve();return api('/api/admin/championship').then(data=>{champStore=data&&Array.isArray(data.editions)?data:{editions:[]};syncEditionSelect();setStatus($('championshipAdminStatus'),'Editions loaded.','success');}).catch(err=>setStatus($('championshipAdminStatus'),err.message||'Could not load editions.','error'));}
+$('champEditionSelect').addEventListener('change',fillEditionFields);$('champChartPhase').addEventListener('change',renderChampCharts);$('champChartSet').addEventListener('change',renderChampCharts);
+$('champEditionNew').addEventListener('click',function(){var name=prompt('Edition name, for example WINTER 2027');if(!name)return;var code='ED'+Date.now();champStore.editions.push(blankEdition(code,name.trim()));syncEditionSelect();$('champEditionSelect').value=code;fillEditionFields();setStatus($('championshipAdminStatus'),'Edition created. Save edition details to publish.','success');});
+$('champEditionSave').addEventListener('click',function(){var ed=selectedEdition();if(!ed)return;var name=$('champEditionName').value.trim();if(!name){setStatus($('championshipAdminStatus'),'Enter an edition name.','error');return;}ed.name=name;ed.theme=$('champEditionTheme').value.trim();saveChampStore('Edition details saved.');});
+$('champEditionDelete').addEventListener('click',function(){var ed=selectedEdition();if(!ed||!confirm('Delete '+ed.name+' and all its data?'))return;champStore.editions=champStore.editions.filter(x=>x!==ed);syncEditionSelect();saveChampStore('Edition deleted.');});
+$('champPhaseSave').addEventListener('click',function(){var ed=selectedEdition();if(!ed)return;ed.periods=ed.periods||{};ed.periods.spotlight={startsAt:isoDateValue($('champSpotStart').value),endsAt:isoDateValue($('champSpotEnd').value)};ed.periods.qualification={startsAt:isoDateValue($('champQualStart').value),endsAt:isoDateValue($('champQualEnd').value)};ed.periods.finals={startsAt:isoDateValue($('champFinalStart').value),endsAt:isoDateValue($('champFinalEnd').value)};saveChampStore('Phase dates saved.');});
+$('champChartAdd').addEventListener('click',function(){var ed=selectedEdition(),url=$('champChartUrl').value.trim();if(!ed||!url){setStatus($('championshipAdminStatus'),'Select edition and chart URL.','error');return;}var phase=$('champChartPhase').value,set=$('champChartSet').value,c={id:'chart-'+Date.now(),url:url,title:$('champChartTitle').value.trim(),jacketUrl:$('champChartJacket').value.trim()};if(phase==='qualification'||phase==='groupStage'){ed[phase]=ed[phase]||{enabled:false,A:[],B:[]};ed[phase][set].push(c);}else{ed.finalsCharts=ed.finalsCharts||{separateBrackets:false,standard:[],upper:[],lower:[]};ed.finalsCharts[phase==='finalsUpper'?'upper':phase==='finalsLower'?'lower':'standard'].push(c);}renderChampCharts();saveChampStore('Chart added and saved.');$('champChartUrl').value='';$('champChartTitle').value='';$('champChartId').value='';$('champChartJacket').value='';});
+$('champChartSetToggle').addEventListener('click',function(){var ed=selectedEdition(),phase=$('champChartPhase').value;if(!ed||!(phase==='qualification'||phase==='groupStage'))return;ed[phase]=ed[phase]||{enabled:false,A:[],B:[]};ed[phase].enabled=!ed[phase].enabled;saveChampStore('A/B sets '+(ed[phase].enabled?'enabled':'disabled')+'.');});
+$('champFinalsToggle').addEventListener('click',function(){var ed=selectedEdition();if(!ed)return;ed.finalsCharts=ed.finalsCharts||{separateBrackets:false,standard:[],upper:[],lower:[]};ed.finalsCharts.separateBrackets=!ed.finalsCharts.separateBrackets;saveChampStore('Upper/Lower finals '+(ed.finalsCharts.separateBrackets?'enabled':'disabled')+'.');});
+$('champGroupAdd').addEventListener('click',function(){var ed=selectedEdition(),id=$('champGroupId').value.trim(),name=$('champGroupName').value.trim();if(!ed||!id||!name){setStatus($('championshipAdminStatus'),'Enter group ID and name.','error');return;}ed.groups=ed.groups||[];if(ed.groups.some(g=>g.id===id)){setStatus($('championshipAdminStatus'),'Group ID already exists.','error');return;}var period={startsAt:isoDateValue($('champGroupStart').value),endsAt:isoDateValue($('champGroupEnd').value)};ed.groups.push({id:id,name:name,set:$('champGroupSet').value,period:period});ed.periods.groups=ed.periods.groups||{};ed.periods.groups[id]=period;syncUserSelects();renderChampGroups();saveChampStore('Group added.');});
+$('champGroupSave').addEventListener('click',function(){var ed=selectedEdition(),id=$('champGroupId').value.trim(),g=ed&&ed.groups.find(x=>x.id===id);if(!g){setStatus($('championshipAdminStatus'),'Enter an existing group ID in the field.','error');return;}g.period={startsAt:isoDateValue($('champGroupStart').value),endsAt:isoDateValue($('champGroupEnd').value)};ed.periods.groups=ed.periods.groups||{};ed.periods.groups[id]=g.period;renderChampGroups();saveChampStore('Group schedule saved.');});
+$('champParticipantAdd').addEventListener('click',function(){var ed=selectedEdition(),u=adminUsers.find(x=>x.handle===$('champParticipantUser').value);if(!ed||!u){setStatus($('championshipAdminStatus'),'Select edition and user.','error');return;}var p=ed.participants.find(x=>x.handle===u.handle),skill=$('champParticipantSkill').value,n={handle:u.handle,displayName:$('champParticipantName').value.trim()||u.displayName||u.handle,groupId:$('champParticipantGroup').value,skill:skill===''?null:Number(skill),results:p&&p.results||[]};ed.participants=ed.participants||[];if(p)Object.assign(p,n);else ed.participants.push(n);syncUserSelects();renderChampParticipants();saveChampStore('Participant added / updated.');});
+$('champResultAdd').addEventListener('click',function(){var ed=selectedEdition(),p=ed&&(ed.participants||[]).find(x=>x.handle===$('champResultParticipant').value);if(!p){setStatus($('championshipAdminStatus'),'Select participant first.','error');return;}p.results=p.results||[];p.results.push({id:'result-'+Date.now(),phase:$('champResultPhase').value,label:$('champResultLabel').value.trim(),value:$('champResultValue').value.trim(),note:$('champResultNote').value.trim(),updatedAt:new Date().toISOString()});renderChampParticipants();saveChampStore('Result added.');});
+$('championshipMigrate').addEventListener('click',function(){var b=$('championshipMigrate');b.disabled=true;setStatus($('championshipAdminStatus'),'Importing spreadsheet editions...',null,0);api('/api/admin/championship/migrate-legacy',{method:'POST'}).then(d=>{setStatus($('championshipAdminStatus'),'Imported '+(d.imported||[]).length+' editions.','success');loadChampionshipAdmin();}).catch(e=>setStatus($('championshipAdminStatus'),e.message||'Import failed.','error')).finally(()=>b.disabled=false);});
+function loadUserDirectory(){if(!state.admin)return Promise.resolve();return api('/api/admin/users').then(d=>{adminUsers=Array.isArray(d.users)?d.users:[];rankmaRequiresDiscord=d.rankmaRequiresDiscord!==false;$('rankmaDiscordCriterion').value=String(rankmaRequiresDiscord);renderUserDirectory();syncUserSelects();setStatus($('userDirectoryStatus'),'User list loaded.','success');}).catch(e=>setStatus($('userDirectoryStatus'),e.message||'Could not load user list.','error'));}$('rankmaCriterionSave').addEventListener('click',function(){api('/api/admin/users/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({rankmaRequiresDiscord:$('rankmaDiscordCriterion').value==='true'})}).then(d=>{rankmaRequiresDiscord=d.rankmaRequiresDiscord!==false;setStatus($('userDirectoryStatus'),'Rankma registration setting saved.','success');}).catch(e=>setStatus($('userDirectoryStatus'),e.message||'Could not save setting.','error'));});
+function renderUserDirectory(){var root=$('userDirectoryList');root.textContent='';$('userDirectoryTotal').textContent=adminUsers.length+' users · '+adminUsers.filter(u=>u.active!==false&&u.discordId).length+' Rankma registered';adminUsers.forEach((u,i)=>{var row=make('div','registered-user-row'),info=make('div','registered-user-details'),actions=make('div','registered-user-actions');info.append(make('strong','',(u.displayName||u.handle)+' · '+u.handle),make('span','',(u.discordId?'Discord UID '+u.discordId+' · Rankma':'No Discord UID · Tournament only')+' · '+(u.active!==false?'Active':'Inactive')));var edit=make('button','button small','Edit'),del=make('button','button small danger','Delete');edit.type=del.type='button';edit.addEventListener('click',function(){editingUserHandle=u.handle;$('userEntryHandle').value=u.handle;$('userEntryName').value=u.displayName||'';$('userEntryDiscord').value=u.discordId||'';$('userEntryActive').value=String(u.active!==false);$('userEntrySave').textContent='Save user';$('userEntryCancel').classList.remove('hidden');});del.addEventListener('click',function(){if(!confirm('Delete '+(u.displayName||u.handle)+'?'))return;adminUsers.splice(i,1);saveUserDirectory('User deleted.');});actions.append(edit,del);row.append(info,actions);root.appendChild(row);});if(!adminUsers.length)root.appendChild(make('div','empty-state','No users yet. Add one above.'));}
+function resetUserEntry(){editingUserHandle='';$('userEntryForm').reset();$('userEntryActive').value='true';$('userEntrySave').textContent='Add user';$('userEntryCancel').classList.add('hidden');}
+function saveUserDirectory(msg){return api('/api/admin/users',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({users:adminUsers})}).then(d=>{adminUsers=Array.isArray(d.users)?d.users:adminUsers;renderUserDirectory();syncUserSelects();setStatus($('userDirectoryStatus'),msg||'User list saved. Rankma registrations synchronized.','success');}).catch(e=>setStatus($('userDirectoryStatus'),e.message||'Could not save users.','error'));}
+$('userEntryForm').addEventListener('submit',function(e){e.preventDefault();var h=$('userEntryHandle').value.trim(),d=$('userEntryDiscord').value.trim();if(!/^[0-9]{1,24}$/.test(h)){setStatus($('userDirectoryStatus'),'Sonolus handle must be digits only.','error');return;}if(d&&!/^[0-9]{1,32}$/.test(d)){setStatus($('userDirectoryStatus'),'Discord UID must be digits only.','error');return;}if(adminUsers.some(u=>u.handle!==editingUserHandle&&(u.handle===h||(d&&u.discordId===d)))){setStatus($('userDirectoryStatus'),'Handle or Discord UID already exists.','error');return;}var n={handle:h,displayName:$('userEntryName').value.trim(),discordId:d,active:$('userEntryActive').value==='true'};if(editingUserHandle){var i=adminUsers.findIndex(u=>u.handle===editingUserHandle);if(i>=0)adminUsers[i]=n;}else adminUsers.push(n);saveUserDirectory(editingUserHandle?'User updated.':'User added.').then(resetUserEntry);});
+$('userEntryCancel').addEventListener('click',resetUserEntry);
+$('rankSort').addEventListener('change',function(){
+state.perfSort=this.value==='date'?'date':'pp';
+state.expandedPerformance='';
+if(state.rankTab==='performances'&&state.rankData)renderTopPerformances(state.rankData);
+});
+
+
 
 function renderAdminStats(siteData,rankData,performanceData){
 var stats=[
 ['Rooms',Array.isArray(siteData.rooms)?siteData.rooms.length:0],
 ['Posts',Array.isArray(siteData.posts)?siteData.posts.length:0],
-['Ranked players',rankData.total||0],
+['Rankma registered',rankData.total||0],
 ['Performances',performanceData.total||0]
 ];
 $('adminStats').textContent='';
@@ -1420,8 +1466,9 @@ $('adminRooms').appendChild(card);
 }
 function loadAdminDashboard(){
 if(!state.admin||!state.adminToken)return Promise.resolve();
-setStatus($('adminStatus'),'Loading dashboard...');
-loadRegisteredUsers();
+setStatus($('adminStatus'),'Loading dashboard...',null,0);
+loadChampionshipAdmin();
+loadUserDirectory();
 return Promise.all([
 api('/api/site'),
 api('/api/ranked?page=1'),
@@ -1436,41 +1483,12 @@ updateHeader();
 if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
 renderAdminStats(site,results[1],results[2]);
 renderAdminRooms(Array.isArray(site.rooms)?site.rooms:[]);
-if(site.settings){
-$('siteTitle').value=site.settings.title||'';
-$('siteTagline').value=site.settings.tagline||'';
-$('siteDescription').value=site.settings.description||'';
-$('siteDiscord').value=site.settings.discordUrl||'';
-}
+
 setStatus($('adminStatus'),'Dashboard updated.','success');
 }).catch(err=>setStatus($('adminStatus'),err.message||'Could not load dashboard.','error'));
 }
 $('adminRefresh').addEventListener('click',loadAdminDashboard);
 $('adminRoomsRefresh').addEventListener('click',()=>api('/api/site').then(data=>renderAdminRooms(Array.isArray(data.rooms)?data.rooms:[])).catch(err=>setStatus($('adminStatus'),err.message,'error')));
-
-$('siteSettingsForm').addEventListener('submit',function(e){
-e.preventDefault();
-if(!state.admin)return;
-var b=$('siteSettingsSave');
-b.disabled=true;
-setStatus($('siteSettingsStatus'),'Saving...');
-var payload={
-title:$('siteTitle').value,
-tagline:$('siteTagline').value,
-description:$('siteDescription').value,
-discordUrl:$('siteDiscord').value
-};
-api('/api/site',{
-method:'POST',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify(payload)
-}).then(data=>{
-var s=data.settings||payload;
-$('discordNav').href=s.discordUrl||'#';
-$('discordButton').href=s.discordUrl||'#';
-setStatus($('siteSettingsStatus'),'Saved.','success');
-}).catch(err=>setStatus($('siteSettingsStatus'),err.message||'Could not save settings.','error')).finally(()=>b.disabled=false);
-});
 
 try{
 state.adminToken=localStorage.getItem('xx_admin_token')||'';
@@ -1479,20 +1497,34 @@ state.playerName=localStorage.getItem('xx_player_name')||'';
 if(state.playerName==='Admin')state.playerName='';
 state.theme=localStorage.getItem('xx_theme')||'system';
 }catch(e){}
-applyTheme(state.theme);
+function safeRun(label,fn){
+try{
+var r=fn();
+if(r&&typeof r.catch==='function')r.catch(function(e){console.error(label,e);});
+}catch(e){console.error(label,e);}
+}
+safeRun('theme',function(){applyTheme(state.theme);});
+safeRun('init-ui',function(){
 $('playerHandle').value=state.handle;
 $('headerHandle').value=state.handle;
 updateAdminPasswordVisibility('playerHandle','adminPasswordField');
 updateAdminPasswordVisibility('headerHandle','headerPasswordField');
 updateHeader();
-
-var initialPage=location.hash.replace('#','');
-if(!['home','ranked','settings'].includes(initialPage))initialPage='home';
+});
+safeRun('init-page',function(){
+var initialPage=String(location.hash||'').replace('#','');
+if(['home','ranked','championship','settings'].indexOf(initialPage)===-1)initialPage='home';
 setPage(initialPage);
-loadPosts();
-if(state.adminToken&&state.handle==='163292')checkAdminSession();
-else{state.admin=false;updateHeader();}
-if(state.handle)loadPlayerProfile();
+});
+safeRun('init-posts',loadPosts);
+safeRun('init-admin',function(){
+if(state.adminToken&&state.handle==='163292')return checkAdminSession();
+state.admin=false;
+updateHeader();
+});
+safeRun('init-profile',function(){
+if(state.handle)return loadPlayerProfile();
+});
 })();
 </script>
 </body>
