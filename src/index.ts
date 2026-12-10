@@ -9,6 +9,7 @@ import {
     getPlaylists,
     refreshDailyAssets,
     getAvailableEditions,
+    getEditionData,
     getCurrentEdition,
     getLiveEdition,
     type SheetChart,
@@ -29,7 +30,7 @@ export { Lobby } from './lobby.ts'
 export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
 import { DEFAULT_REGISTERED_USERS, handleForDiscordId, isRegistered, normalizeRegisteredUsers, seasonById } from './ranking.ts'
-import { readChampionshipStore, writeChampionshipStore, normalizeChampionshipStore } from './championship.ts'
+import { readChampionshipStore, writeChampionshipStore, normalizeChampionshipStore, editionCodeFromName } from './championship.ts'
 import { readUserDirectory, writeUserDirectory, normalizeUserDirectory, isDirectoryRankedUser } from './users.ts'
 import { calculatePP } from './pp.ts'
 type WorkerEnv = Env & {
@@ -1304,6 +1305,58 @@ export default {
             const result = calculatePP({ rating: Number(body.rating), noteCount: Number(body.noteCount), perfect: 0, great: Number(body.great), good: Number(body.good), bad: Number(body.bad), miss: Number(body.miss), combo: Number(body.combo), difficulty: String(body.difficulty ?? 'MASTER'), speed: Number(body.speed ?? 1), constantSource: body.constantSource === '39s' ? '39s' : body.constantSource === 'custom' ? 'custom' : 'rating' })
             if (!result.pp && (Number(body.noteCount) <= 0 || Number(body.combo) > Number(body.noteCount))) return message(400, 'Check note count and max combo.')
             return json(result)
+        }
+
+        if (path === '/api/admin/championship/migrate-legacy' && req.method === 'POST') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const store = await readChampionshipStore(env)
+            const existing = new Set(store.editions.map(edition => edition.code))
+            let names: string[]
+            try {
+                names = (await getAvailableEditions()).filter(name => /^(WINTER|SPRING|SUMMER|FALL)\\s+20\\d{2}$/i.test(name))
+            } catch (error) {
+                return message(502, error instanceof Error ? error.message : 'Could not read the legacy edition sheet.')
+            }
+            const imported: string[] = []
+            for (const name of names) {
+                const code = editionCodeFromName(name)
+                if (!code || existing.has(code)) continue
+                try {
+                    const legacy = await getEditionData(name)
+                    const groupsByName = new Map<string, string>()
+                    for (const groupName of Object.values(legacy.divisions)) {
+                        const clean = String(groupName || '').trim()
+                        if (clean && !groupsByName.has(clean)) groupsByName.set(clean, 'group-' + groupsByName.size + 1)
+                    }
+                    const groups = Array.from(groupsByName, ([groupName, id]) => ({
+                        id, name: groupName, set: 'A' as const, period: { startsAt: '', endsAt: '' },
+                    }))
+                    const participants = Object.entries(legacy.divisions).map(([handle, groupName]) => ({
+                        handle, displayName: '', groupId: groupsByName.get(String(groupName)) || '', skill: null, results: [],
+                    }))
+                    const mapCharts = (charts: SheetChart[]) => charts.map(chart => ({
+                        id: chart.id, url: chart.url, title: chart.displayTitle || chart.name, jacketUrl: chart.coverUrl || '',
+                    }))
+                    store.editions.push({
+                        code, name, theme: '', active: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+                        periods: { spotlight: { startsAt: '', endsAt: '' }, qualification: { startsAt: '', endsAt: '' }, groups: {}, finals: { startsAt: '', endsAt: '' } },
+                        qualification: { enabled: false, A: [], B: [] },
+                        groupStage: { enabled: false, A: mapCharts(legacy.groupStage), B: [] },
+                        finalsCharts: { separateBrackets: false, standard: mapCharts(legacy.final), upper: [], lower: [] },
+                        groups, participants,
+                    })
+                    existing.add(code)
+                    imported.push(code)
+                } catch (error) {
+                    console.error('[Championship] Legacy edition import failed:', name, error)
+                }
+            }
+            try {
+                const saved = await writeChampionshipStore(env, store)
+                return json({ ok: true, imported, editions: saved.editions })
+            } catch (error) {
+                return message(503, error instanceof Error ? error.message : 'Could not save imported editions.')
+            }
         }
 
         if (path === '/api/admin/login' && req.method === 'POST') {
