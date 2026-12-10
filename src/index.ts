@@ -1091,6 +1091,8 @@ function sanitizePublicEdition(ed: Awaited<ReturnType<typeof listChampionshipEdi
         theme: ed.theme,
         status: ed.status,
         currentPhase: computeCurrentPhase(ed),
+        participantsCount: ed.participants.length,
+        groupsCount: ed.groups.length,
         settings: ed.settings,
         charts: ed.charts,
         groups: ed.groups,
