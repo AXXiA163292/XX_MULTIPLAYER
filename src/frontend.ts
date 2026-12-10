@@ -1378,16 +1378,21 @@ function renderChampionship(){
 var root=$('championshipContent');root.textContent='';
 if(!state.championships.length){root.appendChild(make('div','empty-state','No active Championship editions have been published yet.'));return;}
 state.championships.forEach(edition=>{
-var card=make('section','panel'),periods=edition.periods||{};
-card.append(make('h2','',edition.name+' · '+edition.code),make('div','championship-meta',edition.theme||'Championship edition'));
+var card=make('section','panel'),periods=edition.periods||{},now=Date.now(),current='Between phases';
+[['Spotlight',periods.spotlight],['Qualification',periods.qualification],['Group phase',null],['Finals',periods.finals]].forEach(pair=>{
+var p=pair[1]||{},start=Date.parse(p.startsAt||''),end=Date.parse(p.endsAt||'');
+if(Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&now<=end)current=pair[0];
+});
+(edition.groups||[]).forEach(group=>{var p=group.period||periods.groups&&periods.groups[group.id]||{},start=Date.parse(p.startsAt||''),end=Date.parse(p.endsAt||'');if(Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&now<=end)current='Group phase · '+group.name;});
+card.append(make('h2','',edition.name+' · '+edition.code),make('div','championship-meta',edition.theme||'Championship edition'),make('div','championship-phase','Current phase: '+current));
 [['Spotlight',periods.spotlight],['Qualification',periods.qualification],['Finals',periods.finals]].forEach(pair=>{var p=pair[1]||{},phase=make('div','championship-phase');phase.append(make('strong','',pair[0]),make('div','championship-meta',(p.startsAt||'Date to be announced')+' → '+(p.endsAt||'Date to be announced')));card.appendChild(phase);});
 var q=edition.qualification||{};['A','B'].forEach(set=>{var charts=q.enabled?(q[set]||[]):set==='A'?(q.A||[]):[];if(charts.length){card.appendChild(make('h3','','Qualification'+(q.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
 var gs=edition.groupStage||{};['A','B'].forEach(set=>{var charts=gs.enabled?(gs[set]||[]):set==='A'?(gs.A||[]):[];if(charts.length){card.appendChild(make('h3','','Group stage'+(gs.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
 var fs=edition.finalsCharts||{},finals=fs.separateBrackets?[...(fs.upper||[]),...(fs.lower||[])]:fs.standard||[];
-if(finals.length){card.appendChild(make('h3','','Finals'));finals.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
-(edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+' · Set '+group.set));var p=group.period||periods.groups&&periods.groups[group.id]||{};g.appendChild(make('div','championship-meta',(p.startsAt||'Schedule pending')+' → '+(p.endsAt||'Schedule pending')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);});card.appendChild(g);});
+if(finals.length){card.appendChild(make('h3','','Finals'));if(fs.separateBrackets){card.appendChild(make('h4','','Upper bracket'));(fs.upper||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));card.appendChild(make('h4','','Lower bracket'));(fs.lower||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));}else finals.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
+(edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+' · Set '+group.set));var p=group.period||periods.groups&&periods.groups[group.id]||{};g.appendChild(make('div','championship-meta',(p.startsAt||'Schedule pending')+' → '+(p.endsAt||'Schedule pending')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);(u.results||[]).forEach(result=>{var detail=make('div','championship-meta',(result.label||result.phase)+': '+(result.value||'')+(result.note?' · '+result.note:''));g.appendChild(detail);});});card.appendChild(g);});
 root.appendChild(card);
-});
+});});
 }
 function loadChampionship(){
 $('championshipContent').textContent='Loading Championship...';
