@@ -671,6 +671,21 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 
 <script>
 (function(){
+window.__XX_BOOT_ERRORS__=[];
+function recordBootError(kind,err){
+var msg=String(err&&(err.stack||err.message)||err||'Unknown error');
+window.__XX_BOOT_ERRORS__.push('['+kind+'] '+msg);
+}
+window.addEventListener('error',function(e){
+recordBootError('error',e.error||(e.message?e.message+' ('+(e.filename||'')+':'+(e.lineno||0)+')':e));
+});
+window.addEventListener('unhandledrejection',function(e){
+recordBootError('unhandledrejection',e.reason);
+});
+})();
+</script>
+<script>
+(function(){
 'use strict';
 var $=function(id){var n=document.getElementById(id);if(n)return n;n=document.createElement('div');n.showModal=n.close=function(){};return n;};
 function showInitError(label,err){
@@ -2734,6 +2749,30 @@ var missing=ids.filter(function(id){return !doc.getElementById(id);});
 add('Required HTML elements',missing.length?'WARN':'OK',missing.length?'Missing: '+missing.join(', '):'All '+ids.length+' checked elements exist');
 
 }catch(e){add('Homepage inspection','FAIL',errorText(e));}
+
+try{
+var frame=document.createElement('iframe');
+frame.style.cssText='position:fixed;left:-10000px;width:1000px;height:800px';
+frame.src='/';
+document.body.appendChild(frame);
+await new Promise(function(resolve,reject){
+var timer=setTimeout(function(){reject(new Error('Homepage iframe timed out after 12 seconds'));},12000);
+frame.onload=function(){clearTimeout(timer);resolve();};
+});
+var w=frame.contentWindow;
+var d=frame.contentDocument;
+add('Homepage iframe','OK','The actual homepage loaded in an isolated frame.');
+add('Iframe script state',d&&d.querySelector('script')?'OK':'FAIL','Script element: '+!!(d&&d.querySelector('script')));
+add('Iframe posts state',d&&d.getElementById('postList')?'OK':'FAIL','Posts panel exists: '+!!(d&&d.getElementById('postList')));
+add('Iframe page state',d&&d.documentElement.getAttribute('data-theme')?'OK':'WARN','Theme: '+(d&&d.documentElement.getAttribute('data-theme')));
+var bootErrors=w&&Array.isArray(w.__XX_BOOT_ERRORS__)?w.__XX_BOOT_ERRORS__:[];
+var postListText=d&&d.getElementById('postList')?d.getElementById('postList').textContent:'';
+add('Iframe runtime errors',bootErrors.length?'FAIL':'OK',bootErrors.length?bootErrors.join(' | '):'No uncaught errors captured');
+add('Iframe posts render','OK','postList text: '+(postListText||'').slice(0,120));
+frame.remove();
+}catch(e){
+add('Homepage iframe','FAIL',errorText(e));
+}
 
 add('Finished','OK',new Date().toISOString());
 }
