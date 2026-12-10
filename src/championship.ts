@@ -768,3 +768,162 @@ export async function saveUltimatePicks(
         httpMetadata: { contentType: 'application/json' },
     })
 }
+
+
+export async function listChampionshipEditions(env: Env): Promise<ChampionshipEdition[]> {
+    return listEditions(env)
+}
+
+export async function getChampionshipEditionByCode(
+    env: Env,
+    code: string,
+): Promise<ChampionshipEdition | null> {
+    return getEditionByCode(code, env)
+}
+
+export async function saveChampionshipEdition(
+    env: Env,
+    input: unknown,
+    existingCode?: string,
+): Promise<ChampionshipEdition> {
+    const editions = await listEditions(env)
+    const cleanExistingCode = existingCode ? normalizeEditionCode(existingCode) : ''
+    const existing = cleanExistingCode
+        ? editions.find(e => e.code === cleanExistingCode)
+        : undefined
+
+    if (cleanExistingCode && !existing) {
+        throw new Error('Edition not found.')
+    }
+
+    const edition = validateAndNormalizeEditionPayload(input, existing)
+
+    if (editions.some(e => e.code === edition.code && e.code !== existing?.code)) {
+        throw new Error('An edition with this code already exists.')
+    }
+
+    const next = existing
+        ? editions.map(e => e.code === existing.code ? edition : e)
+        : [...editions, edition]
+
+    await saveEditions(next, env)
+    await syncEditionResultsFile(edition, env)
+
+    return edition
+}
+
+export async function deleteChampionshipEdition(
+    env: Env,
+    code: string,
+): Promise<boolean> {
+    const clean = normalizeEditionCode(code)
+    const editions = await listEditions(env)
+    const existing = editions.find(e => e.code === clean)
+
+    if (!existing) return false
+
+    await saveEditions(
+        editions.filter(e => e.code !== clean),
+        env,
+    )
+
+    const bucket = bucketOf(env)
+    if (bucket) {
+        await bucket.delete(resultsKey(clean))
+    }
+
+    return true
+}
+
+export async function updateEditionParticipants(
+    env: Env,
+    code: string,
+    rawParticipants: unknown,
+): Promise<ChampionshipEdition | null> {
+    const edition = await getEditionByCode(code, env)
+    if (!edition) return null
+
+    if (!Array.isArray(rawParticipants)) {
+        throw new Error('A participants array is required.')
+    }
+
+    const participants = rawParticipants
+        .map(p => normalizeChampionshipParticipant(
+            p,
+            edition.settings.setsEnabled,
+            edition.groups,
+        ))
+        .filter((p): p is ChampionshipParticipant => p !== null)
+
+    if (participants.length !== rawParticipants.length) {
+        throw new Error('Some participants have invalid data.')
+    }
+
+    const handles = participants.map(p => p.handle)
+    if (new Set(handles).size !== handles.length) {
+        throw new Error('Duplicate participant handles are not allowed.')
+    }
+
+    const updated: ChampionshipEdition = {
+        ...edition,
+        participants,
+        updatedAt: Date.now(),
+    }
+
+    const editions = await listEditions(env)
+    await saveEditions(
+        editions.map(e => e.code === edition.code ? updated : e),
+        env,
+    )
+    await syncEditionResultsFile(updated, env)
+
+    return updated
+}
+
+export async function updateParticipantResults(
+    env: Env,
+    code: string,
+    handle: string,
+    rawResults: unknown,
+): Promise<ChampionshipEdition | null> {
+    const edition = await getEditionByCode(code, env)
+    if (!edition) return null
+
+    const cleanHandle = String(handle).trim()
+    const participant = edition.participants.find(p => p.handle === cleanHandle)
+
+    if (!participant) {
+        throw new Error('Participant not found.')
+    }
+
+    if (!Array.isArray(rawResults)) {
+        throw new Error('A results array is required.')
+    }
+
+    const results = rawResults
+        .map(normalizeChampionshipResult)
+        .filter((r): r is ChampionshipResult => r !== null)
+
+    if (results.length !== rawResults.length) {
+        throw new Error('Some results have invalid data.')
+    }
+
+    const updated: ChampionshipEdition = {
+        ...edition,
+        participants: edition.participants.map(p =>
+            p.handle === cleanHandle
+                ? { ...p, results }
+                : p,
+        ),
+        updatedAt: Date.now(),
+    }
+
+    const editions = await listEditions(env)
+    await saveEditions(
+        editions.map(e => e.code === edition.code ? updated : e),
+        env,
+    )
+    await syncEditionResultsFile(updated, env)
+
+    return updated
+}
