@@ -2071,3 +2071,55 @@ loadAdminDashboard();
 </body>
 </html>`;
 }
+
+export async function handleSiteRoute(
+    path: string,
+    method: string,
+    args: {
+        base: string
+        readConfig: () => Promise<SiteConfig>
+        getImage: (keys: string[]) => Promise<R2ObjectBody | null>
+    },
+): Promise<Response | null> {
+    if (method !== 'GET') return null
+
+    if (path === '/site/icon.png') {
+        const icon = await args.getImage(['site/icon.png'])
+
+        if (!icon) {
+            return new Response(null, { status: 404 })
+        }
+
+        return new Response(icon.body, {
+            headers: {
+                'Content-Type': icon.httpMetadata?.contentType ?? 'image/png',
+                'Cache-Control': 'public, max-age=86400',
+            },
+        })
+    }
+
+    const isHome = path === '/'
+    const isChampionship = /^\/championship(?:\/.*)?$/i.test(path)
+
+    if (!isHome && !isChampionship) return null
+
+    const [config, icon] = await Promise.all([
+        args.readConfig(),
+        args.getImage(['site/icon.png']),
+    ])
+
+    const html = renderSitePage({
+        base: args.base,
+        config,
+        hasSocialCard: false,
+        hasIcon: Boolean(icon),
+    })
+
+    return new Response(html, {
+        headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+        },
+    })
+}
