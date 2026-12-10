@@ -2737,12 +2737,7 @@ add('Startup functions',script.includes("safeRun('init-posts'")&&script.includes
 
 add('Main script size',script.length>10000?'OK':'WARN',script.length+' characters');
 
-try{
-new Function(script);
-add('JavaScript syntax','OK','The homepage script parses successfully.');
-}catch(e){
-add('JavaScript syntax','FAIL',errorText(e));
-}
+add('JavaScript syntax','WARN','Skipped because the browser CSP blocks unsafe-eval. Runtime errors are checked separately.');
 
 var ids=['postList','postFilters','homePage','championshipPage','rankedPage','ppPage','settingsPage','themeSelect'];
 var missing=ids.filter(function(id){return !doc.getElementById(id);});
@@ -2753,7 +2748,7 @@ add('Required HTML elements',missing.length?'WARN':'OK',missing.length?'Missing:
 try{
 var frame=document.createElement('iframe');
 frame.style.cssText='position:fixed;left:-10000px;width:1000px;height:800px';
-frame.src='/';
+frame.src='/debug-frame?debug='+Date.now();
 document.body.appendChild(frame);
 await new Promise(function(resolve,reject){
 var timer=setTimeout(function(){reject(new Error('Homepage iframe timed out after 12 seconds'));},12000);
@@ -2820,6 +2815,40 @@ export async function handleSiteRoute(
                 ].join('; '),
             },
         })
+    }
+
+    if (path === '/debug-frame' && method === 'GET') {
+        const [config, iconObj] = await Promise.all([
+            options.readConfig(),
+            options.getImage(['server/XX!.png']),
+        ])
+
+        return new Response(
+            renderSitePage({
+                base: options.base,
+                config,
+                hasSocialCard: Boolean(iconObj),
+                hasIcon: Boolean(iconObj),
+            }),
+            {
+                headers: {
+                    'Content-Type': 'text/html;charset=UTF-8',
+                    'Cache-Control': 'no-store, no-cache, must-revalidate',
+                    'Referrer-Policy': 'strict-origin-when-cross-origin',
+                    'X-Content-Type-Options': 'nosniff',
+                    'Content-Security-Policy': [
+                        "default-src 'self'",
+                        "script-src 'unsafe-inline'",
+                        "style-src 'unsafe-inline' https://fonts.googleapis.com",
+                        "font-src https://fonts.gstatic.com",
+                        "img-src 'self' https: data: blob:",
+                        "connect-src 'self'",
+                        "base-uri 'none'",
+                        "frame-ancestors 'self'",
+                    ].join('; '),
+                },
+            },
+        )
     }
 
     if (path === '/' && method === 'GET') {
