@@ -63,7 +63,6 @@ export function renderSitePage(args: {
     const bannerUrl = `${base}/sonolus/server/banner`
     const sonolusHost = base.replace(/^https?:\/\//, '')
     const sonolusUrl = `https://open.sonolus.com/${sonolusHost}/`
-    // Reversed embed metadata: clickable link title is XX!, unlinked subtitle is AXX!A's server
     const embedTitle = config.title || 'XX!'
     const embedDescription = config.tagline || DEFAULT_SITE_CONFIG.tagline
 
@@ -674,6 +673,16 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 (function(){
 'use strict';
 var $=function(id){var n=document.getElementById(id);if(n)return n;n=document.createElement('div');n.showModal=n.close=function(){};return n;};
+function safeRun(label,fn){
+try{
+return fn();
+}catch(err){
+if(typeof console!=='undefined'&&console.warn){
+console.warn('[Init:'+label+']',err);
+}
+return undefined;
+}
+}
 var SITE_BASE=${JSON.stringify(base)};
 var UNKNOWN_JACKET='https://static.wikia.nocookie.net/projectsekai/images/d/d5/Unknownalbumart.png/revision/latest';
 var PLACEHOLDER_JACKET="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23888' fill-opacity='.25'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='%23888'%3E%3F%3C/text%3E%3C/svg%3E";
@@ -812,14 +821,28 @@ throw err;
 function applyTheme(theme){
 if(!['light','dark','system'].includes(theme))theme='system';
 state.theme=theme;
-var actual=theme;
-if(theme==='system')actual=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+var prefersDark=false;
+try{
+prefersDark=Boolean(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+}catch(e){
+prefersDark=false;
+}
+var actual=theme==='system'?(prefersDark?'dark':'light'):theme;
 document.documentElement.setAttribute('data-theme',actual);
 $('themeSelect').value=theme;
 try{localStorage.setItem('xx_theme',theme);}catch(e){}
 }
 $('themeSelect').addEventListener('change',function(){applyTheme(this.value);});
-if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(state.theme==='system')applyTheme('system');});
+safeRun('init-theme-listener',function(){
+if(typeof window.matchMedia!=='function')return;
+var mq=window.matchMedia('(prefers-color-scheme: dark)');
+var onSchemeChange=function(){if(state.theme==='system')applyTheme('system');};
+if(typeof mq.addEventListener==='function'){
+mq.addEventListener('change',onSchemeChange);
+}else if(typeof mq.addListener==='function'){
+mq.addListener(onSchemeChange);
+}
+});
 
 function setPage(page){
 if(!['home','championship','ranked','pp','settings'].includes(page))page='home';
@@ -831,18 +854,25 @@ $('ppPage').classList.toggle('hidden',page!=='pp');
 $('settingsPage').classList.toggle('hidden',page!=='settings');
 document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===page));
 if(page==='championship'){
-loadChampionship();
+safeRun('nav-championship',loadChampionship);
 }
 if(page==='ranked'){
-loadSeasons().then(()=>loadRanking());
-if(state.handle)loadPlayerProfile();
+safeRun('nav-ranked',function(){
+var seasonsReq=loadSeasons();
+if(seasonsReq&&typeof seasonsReq.then==='function'){
+seasonsReq.then(()=>safeRun('nav-ranked-list',loadRanking));
+}else{
+loadRanking();
 }
-if(page==='settings'&&state.admin)loadAdminDashboard();
-history.replaceState(null,'','#'+page);
+if(state.handle)loadPlayerProfile();
+});
+}
+if(page==='settings'&&state.admin)safeRun('nav-admin',loadAdminDashboard);
+try{history.replaceState(null,'','#'+page);}catch(e){}
 }
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{
 setPage(b.getAttribute('data-page'));
-window.scrollTo({top:0,behavior:'smooth'});
+try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}
 }));
 
 function buildWatermarkText(label){
@@ -949,12 +979,14 @@ return {admin:false,data};
 }
 function finishLogin(){
 if(state.admin){
-loadAdminDashboard();
-if(state.page==='championship')loadChampionship();
+safeRun('login-admin',loadAdminDashboard);
+if(state.page==='championship')safeRun('login-champ',loadChampionship);
 }
 if(state.page==='ranked'){
+safeRun('login-ranked',function(){
 loadSeasons().then(()=>loadRanking());
 loadPlayerProfile();
+});
 }
 }
 $('headerLoginForm').addEventListener('submit',function(e){
@@ -1361,7 +1393,6 @@ phasesGrid.appendChild(box);
 hero.appendChild(phasesGrid);
 container.appendChild(hero);
 
-// Group Schedules
 var activeSchedules=(ed.groupSchedules||[]).filter(s=>s.schedule);
 if(activeSchedules.length){
 var schedPanel=make('section','panel');
@@ -1379,7 +1410,6 @@ schedPanel.appendChild(sGrid);
 container.appendChild(schedPanel);
 }
 
-// Song Pools
 if(ed.splitSets){
 container.appendChild(renderPoolSection('Qualifications — Set A (6 charts)',ed.pools.qualifications.setA||[]));
 container.appendChild(renderPoolSection('Qualifications — Set B (6 charts)',ed.pools.qualifications.setB||[]));
@@ -1451,7 +1481,6 @@ return tr;
 panel.appendChild(buildTable(['Participant','Group','Group Hours','Bracket','SK!LL','Results'],rows));
 container.appendChild(panel);
 
-// Detailed results feed
 var allResults=[];
 participants.forEach(p=>{
 (p.results||[]).forEach(r=>{
@@ -2550,25 +2579,48 @@ discordUrl:$('siteDiscord').value.trim()
 }).then(loadPosts).then(()=>setStatus($('siteSettingsStatus'),'Information saved.','success')).catch(err=>setStatus($('siteSettingsStatus'),err.message||'Could not save settings.','error')).finally(()=>b.disabled=false);
 });
 
+safeRun('init-storage',function(){
+var storedTheme='system';
 try{
-applyTheme(localStorage.getItem('xx_theme')||'system');
+storedTheme=localStorage.getItem('xx_theme')||'system';
 state.handle=localStorage.getItem('xx_player_handle')||'';
 var storedName=localStorage.getItem('xx_player_name')||'';
 state.playerName=(storedName&&storedName!=='Admin')?storedName:'';
 state.adminToken=localStorage.getItem('xx_admin_token')||'';
 }catch(e){
-applyTheme('system');
+storedTheme='system';
 }
-updateHeader();
+applyTheme(storedTheme);
+});
+
+safeRun('init-ui',updateHeader);
+
+safeRun('init-player-field',function(){
 if(state.handle){
 $('playerHandle').value=state.handle;
 updateAdminPasswordVisibility('playerHandle','adminPasswordField');
 }
+});
+
+safeRun('init-page',function(){
 var initialHash=(location.hash||'').replace('#','');
-if(['home','championship','ranked','pp','settings'].includes(initialHash))setPage(initialHash);
-loadPosts().then(()=>{
+if(['home','championship','ranked','pp','settings'].includes(initialHash)){
+setPage(initialHash);
+}
+});
+
+safeRun('init-posts',function(){
+var req=loadPosts();
+if(req&&typeof req.then==='function'){
+req.then(function(){
+safeRun('init-session',function(){
 if(state.adminToken&&state.handle==='163292')checkAdminSession();
+});
+safeRun('init-profile',function(){
 if(state.handle)loadPlayerProfile();
+});
+});
+}
 });
 })();
 </script>
