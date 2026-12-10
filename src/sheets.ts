@@ -1205,7 +1205,7 @@ function officialRankedPoolFromSheet(
 async function getCustomJacketMap(
     env?: Env,
     forceRefresh = false,
-): Promise> {
+): Promise<Map<string, string>> {
     if (!forceRefresh) {
         const cached = await readBucketJson<Record<string, string>>(
             env,
