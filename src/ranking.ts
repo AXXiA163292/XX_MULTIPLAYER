@@ -1,8 +1,8 @@
 import {
     calculatePP,
     roundPP,
-    type ConstantSource,
-    type PPBreakdown,
+        type ConstantSource,
+    type PPResult,
 } from './pp.ts'
 import type { GameplayResult } from './types.ts'
 
@@ -69,6 +69,15 @@ export function normalizeDirectoryUsers(raw: unknown): RegisteredUser[] {
 }
 
 export const normalizeRegisteredUsers = normalizeDirectoryUsers
+
+export const RANKING_SETTINGS = {
+    tiers: ['diamond', 'master'] as const,
+    topCount: 39,
+    weight: 0.9,
+    minBattlePlayers: 2,
+    winnerCopies: 2,
+    pageSize: 20,
+} as const
 
 export function isRegistered(
     handle: string,
@@ -206,18 +215,22 @@ export type RankMatch = {
 
 export type RankReceiptPlayer = {
     handle: string
-    name: string
     index: number
     delta: number
     pp: number
-    completed: boolean
+    plays: number
+    wins: number
+    losses: number
     outcome: 'win' | 'loss' | 'draw' | 'solo'
+    completed: boolean
+    copies: number
 }
 
 export type RankReceipt = {
-    matchId: string
-    playedAt: number
+    id: string
     season: SeasonInfo
+    playedAt: number
+    generation: number
     players: Record<string, RankReceiptPlayer>
 }
 
@@ -246,7 +259,7 @@ export type StoredPerformance = {
     good: number
     miss: number
     pp: number
-    breakdown: PPBreakdown
+        breakdown: PPResult
     indexBefore: number
     indexAfter: number
     indexDelta: number
@@ -400,4 +413,199 @@ export function computeIndexDelta(params: {
     if (!completed && outcome === 'loss') delta -= 6
 
     return { delta, outcome }
+}
+
+type MatchPerformance = {
+    pp: number
+    rating: number
+    baseConstant: number
+    grade: string
+    points: number
+    perfect: number
+    great: number
+    good: number
+    miss: number
+    combo: number
+    totalCount: number
+    chartWeight: number
+    arc: number
+    aim: number
+    skill: number
+}
+
+function performance(
+    match: RankMatch,
+    player: RankParticipant,
+): MatchPerformance | null {
+    const result = player.result
+
+    if (
+        !player.started ||
+        !result ||
+        result.disqualified ||
+        result.grade === 'X' ||
+        result.grade === 'fail'
+    ) return null
+
+    const counts = [
+        result.perfect,
+        result.great,
+        result.good,
+        result.miss,
+        result.combo,
+        result.totalCount,
+    ]
+
+    if (!counts.every(n => Number.isSafeInteger(n) && n >= 0)) {
+        return null
+    }
+
+    const noteCount = match.chart.noteCount ?? result.totalCount
+
+    if (
+        !Number.isSafeInteger(noteCount) ||
+        noteCount <= 0 ||
+        result.totalCount !== noteCount ||
+        result.combo > noteCount ||
+        result.perfect + result.great + result.good + result.miss !== noteCount
+    ) return null
+
+    if (
+        result.grade === 'allPerfect' &&
+        (result.perfect !== noteCount || result.combo !== noteCount)
+    ) return null
+
+    if (
+        result.grade === 'fullCombo' &&
+        (result.miss !== 0 || result.combo !== noteCount)
+    ) return null
+
+    const evaluated = evaluateMatchPerformance(match.chart, result)
+
+    if (!evaluated.completed) return null
+
+    return {
+        pp: roundPP(evaluated.pp),
+        rating: evaluated.breakdown.chartRating,
+        baseConstant: evaluated.constant,
+        grade:
+            result.grade === 'allPerfect' ? 'AP' :
+            result.grade === 'fullCombo' ? 'FC' :
+            result.grade === 'pass' ? 'P' : 'F',
+        points: 3 * result.perfect + 2 * result.great + result.good,
+        perfect: result.perfect,
+        great: result.great,
+        good: result.good,
+        miss: result.miss,
+        combo: result.combo,
+        totalCount: result.totalCount,
+        chartWeight: evaluated.breakdown.chartWeight,
+        arc: evaluated.breakdown.arc,
+        aim: evaluated.breakdown.aim,
+        skill: evaluated.breakdown.skill,
+    }
+}
+
+export function matchAwards(
+    match: RankMatch,
+    registeredUsers: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
+) {
+    const unique = [
+        ...new Map(match.participants.map(p => [p.handle, p])).values(),
+    ]
+
+    const all = unique.map(player => ({
+        player,
+        perf: performance(match, player),
+    }))
+
+    const valid = all
+        .filter((item): item is {
+            player: RankParticipant
+            perf: MatchPerformance
+        } => item.perf !== null)
+        .sort((a, b) =>
+            b.perf.points - a.perf.points ||
+            b.perf.perfect - a.perf.perfect ||
+            b.perf.combo - a.perf.combo,
+        )
+
+    const registered = all.filter(
+        item =>
+            isRegistered(item.player.handle, registeredUsers) &&
+            item.player.started,
+    )
+
+    const battle =
+        registered.length >= RANKING_SETTINGS.minBattlePlayers &&
+        valid.length > 0
+
+    const tied =
+        battle &&
+        valid.length > 1 &&
+        valid[0]!.perf.points === valid[1]!.perf.points &&
+        valid[0]!.perf.perfect === valid[1]!.perf.perfect &&
+        valid[0]!.perf.combo === valid[1]!.perf.combo
+
+    const winner = battle && !tied ? valid[0]?.player.handle : undefined
+
+    if (!valid.length) return []
+
+    return registered
+        .filter(item => item.perf !== null || battle)
+        .map(item => {
+            const outcome: RankReceiptPlayer['outcome'] =
+                !battle ? 'solo' :
+                tied
+                    ? item.perf &&
+                      item.perf.points === valid[0]!.perf.points &&
+                      item.perf.perfect === valid[0]!.perf.perfect &&
+                      item.perf.combo === valid[0]!.perf.combo
+                        ? 'draw'
+                        : 'loss'
+                    : item.player.handle === winner
+                        ? 'win'
+                        : 'loss'
+
+            return {
+                ...item,
+                outcome,
+                copies:
+                    outcome === 'win' && item.perf
+                        ? RANKING_SETTINGS.winnerCopies
+                        : item.perf ? 1 : 0,
+            }
+        })
+}
+
+export function topScores(
+    scores: number[],
+    pp: number,
+    copies = 1,
+): number[] {
+    const values = scores.filter(
+        value => Number.isFinite(value) && value >= 0,
+    )
+
+    if (Number.isFinite(pp) && pp >= 0) {
+        for (let i = 0; i < copies; i++) {
+            values.push(pp)
+        }
+    }
+
+    return values
+        .sort((a, b) => b - a)
+        .slice(0, RANKING_SETTINGS.topCount)
+}
+
+export function weightedPP(scores: number[]): number {
+    return scores
+        .filter(value => Number.isFinite(value) && value >= 0)
+        .sort((a, b) => b - a)
+        .slice(0, RANKING_SETTINGS.topCount)
+        .reduce(
+            (sum, pp, i) =>
+                sum + pp * Math.pow(RANKING_SETTINGS.weight, i),
+            0,
+        )
 }
