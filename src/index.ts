@@ -31,7 +31,7 @@ export { Chat } from './chat.ts'
 export { Ranking } from './rankma-index.ts'
 import { DEFAULT_REGISTERED_USERS, handleForDiscordId, isRegistered, normalizeRegisteredUsers, seasonById } from './ranking.ts'
 import { readChampionshipStore, writeChampionshipStore, normalizeChampionshipStore, editionCodeFromName } from './championship.ts'
-import { readUserDirectory, writeUserDirectory, normalizeUserDirectory, isDirectoryRankedUser } from './users.ts'
+import { readUserDirectory, writeUserDirectory, normalizeUserDirectory, isDirectoryRankedUser, readUserDirectorySettings, writeUserDirectorySettings } from './users.ts'
 import { calculatePP } from './pp.ts'
 type WorkerEnv = Env & {
     COMMUNITY_BUCKET?: R2Bucket
@@ -1277,10 +1277,15 @@ export default {
         if (path === '/api/admin/users' && req.method === 'GET') {
             if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
             const stored = await readUserDirectory(env)
+            const settings = await readUserDirectorySettings(env)
             const users = stored.users.length ? stored.users : DEFAULT_REGISTERED_USERS.map(user => ({ handle: user.handle, displayName: '', discordId: user.discordId, active: true, createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }))
-            return json({ users })
+            return json({ users, rankmaRequiresDiscord: settings.rankmaRequiresDiscord })
         }
 
+        if (path === '/api/admin/users/settings' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            try { const body = await req.json(); const settings = await writeUserDirectorySettings(env, body); const directory = await readUserDirectory(env); const registered = directory.users.filter(user => isDirectoryRankedUser(user, settings)).map(user => ({ handle: user.handle, discordId: user.discordId })); const bucket = communityBucket(env); if (bucket) await bucket.put(REGISTERED_USERS_KEY, JSON.stringify(registered), { httpMetadata: { contentType: 'application/json' } }); return json(settings); } catch (error) { return message(503, error instanceof Error ? error.message : 'Could not save Rankma registration setting.') }
+        }
         if (path === '/api/admin/users' && req.method === 'PUT') {
             if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
             let body: any
@@ -1290,7 +1295,8 @@ export default {
             if (directory.users.length !== body.users.length) return message(400, 'Some users have invalid or duplicate handles or Discord IDs.')
             try {
                 const saved = await writeUserDirectory(env, directory)
-                const registered = saved.users.filter(isDirectoryRankedUser).map(user => ({ handle: user.handle, discordId: user.discordId }))
+                const settings = await readUserDirectorySettings(env)
+                const registered = saved.users.filter(user => isDirectoryRankedUser(user, settings)).map(user => ({ handle: user.handle, discordId: user.discordId }))
                 const bucket = communityBucket(env)
                 if (bucket) await bucket.put(REGISTERED_USERS_KEY, JSON.stringify(registered), { httpMetadata: { contentType: 'application/json' } })
                 return json({ ok: true, users: saved.users, registeredUsers: registered })
