@@ -1558,16 +1558,19 @@ export async function handleSiteRoute(
     }
 
     if (path === '/') {
-        const [config,image] = await Promise.all([
-            deps.readConfig(),
-            deps.getImage(SITE_IMAGE_KEYS),
+        const config = await Promise.race<SiteConfig>([
+            deps.readConfig().catch(() => DEFAULT_SITE_CONFIG),
+            new Promise<SiteConfig>(resolve => {
+                setTimeout(() => resolve(DEFAULT_SITE_CONFIG), 1200)
+            }),
         ])
+
         return new Response(
             renderSitePage({
                 base:deps.base,
                 config,
-                hasSocialCard:Boolean(image),
-                hasIcon:Boolean(image),
+                hasSocialCard:false,
+                hasIcon:true,
             }),
             {
                 headers:{
