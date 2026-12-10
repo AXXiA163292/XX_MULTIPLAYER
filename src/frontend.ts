@@ -677,7 +677,8 @@ var msg=String(err&&(err.stack||err.message)||err||'Unknown error');
 window.__XX_BOOT_ERRORS__.push('['+kind+'] '+msg);
 }
 window.addEventListener('error',function(e){
-recordBootError('error',e.error||(e.message?e.message+' ('+(e.filename||'')+':'+(e.lineno||0)+')':e));
+var where=(e.filename||location.href)+':'+(e.lineno||0)+':'+(e.colno||0);
+recordBootError('error',(e.message||'JavaScript error')+' @ '+where+(e.error&&e.error.stack?'\n'+e.error.stack:''));
 });
 window.addEventListener('unhandledrejection',function(e){
 recordBootError('unhandledrejection',e.reason);
@@ -2761,9 +2762,11 @@ add('Iframe script state',d&&d.querySelector('script')?'OK':'FAIL','Script eleme
 add('Iframe posts state',d&&d.getElementById('postList')?'OK':'FAIL','Posts panel exists: '+!!(d&&d.getElementById('postList')));
 add('Iframe page state',d&&d.documentElement.getAttribute('data-theme')?'OK':'WARN','Theme: '+(d&&d.documentElement.getAttribute('data-theme')));
 var bootErrors=w&&Array.isArray(w.__XX_BOOT_ERRORS__)?w.__XX_BOOT_ERRORS__:[];
-var postListText=d&&d.getElementById('postList')?d.getElementById('postList').textContent:'';
+var postListEl=d&&d.getElementById('postList');
+var postListText=postListEl?postListEl.textContent:'';
+var postCards=postListEl?postListEl.querySelectorAll('.post-card').length:0;
 add('Iframe runtime errors',bootErrors.length?'FAIL':'OK',bootErrors.length?bootErrors.join(' | '):'No uncaught errors captured');
-add('Iframe posts render','OK','postList text: '+(postListText||'').slice(0,120));
+add('Iframe posts render',postCards>0?'OK':'FAIL','postCards: '+postCards+' | postList text: '+(postListText||'').slice(0,120));
 frame.remove();
 }catch(e){
 add('Homepage iframe','FAIL',errorText(e));
