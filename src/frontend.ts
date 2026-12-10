@@ -2776,6 +2776,16 @@ add('Required HTML elements',missing.length?'WARN':'OK',missing.length?'Missing:
 }catch(e){add('Homepage inspection','FAIL',errorText(e));}
 
 try{
+try{
+var probeResponse=await fetch('/debug-frame?source_probe='+Date.now(),{cache:'no-store'});
+var probeHtml=await probeResponse.text();
+var probeScripts=(probeHtml.match(/<script\b/gi)||[]).length;
+add('Debug frame HTTP response',probeResponse.ok?'OK':'FAIL','HTTP '+probeResponse.status+' | '+probeHtml.length+' characters');
+add('Debug frame boot recorder source',probeHtml.includes('version:2,bootAt')?'OK':'FAIL','Boot recorder source present: '+probeHtml.includes('version:2,bootAt'));
+add('Debug frame main marker source',probeHtml.includes('__XX_MAIN_STATE__')?'OK':'FAIL','Main marker source present: '+probeHtml.includes('__XX_MAIN_STATE__'));
+add('Debug frame scripts',probeScripts>=2?'OK':'FAIL','Script tags: '+probeScripts);
+}catch(probeError){add('Debug frame HTTP response','FAIL',errorText(probeError));}
+
 var frame=document.createElement('iframe');
 frame.style.cssText='position:fixed;left:-10000px;width:1000px;height:800px';
 frame.src='/debug-frame?debug='+Date.now();
@@ -2793,8 +2803,11 @@ var boot=w&&w.__XX_DIAG__?w.__XX_DIAG__:null;
 var waitStarted=Date.now();
 while(w&&w.__XX_MAIN_STATE__&&!w.__XX_MAIN_STATE__.loadPostsSettled&&Date.now()-waitStarted<10000){await new Promise(function(resolve){setTimeout(resolve,100);});}
 var mainState=w&&w.__XX_MAIN_STATE__;
-add('Homepage iframe','OK','The actual homepage loaded in an isolated frame.');
+add('Homepage iframe','OK','URL: '+(w?w.location.href:'unavailable')+' | readyState: '+(d?d.readyState:'unavailable'));
 add('Iframe script state',d&&d.querySelector('script')?'OK':'FAIL','Script element: '+!!(d&&d.querySelector('script')));
+add('Iframe script inventory',scripts.length?'OK':'FAIL',scripts.map(function(s,i){return '#'+i+' type='+(s.type||'classic')+' chars='+(s.textContent||'').length+' mainMarker='+(s.textContent||'').includes('__XX_MAIN_STATE__')+' bootMarker='+(s.textContent||'').includes('__XX_DIAG__');}).join(' || '));
+add('Main script source',mainScript?'OK':'FAIL',mainScript?'Found | chars='+(mainScript.textContent||'').length:'Marker missing from iframe HTML');
+add('Boot diagnostic recorder',boot&&boot.bootRecorderStarted?'OK':'FAIL',boot?'Started | events='+boot.events.length:'First diagnostic script did not execute');
 add('Main script execution',mainState&&mainState.started?'OK':'FAIL',mainState?'Started: '+mainState.started+' | loadPosts calls: '+mainState.loadPostsCalls+' | rendered: '+mainState.postsRendered:'Main script did not set its execution marker');
 add('Homepage posts request',mainState&&mainState.loadPostsSettled?'OK':mainState?'WARN':'FAIL',mainState?'settled: '+mainState.loadPostsSettled+' | calls: '+mainState.loadPostsCalls+' | error: '+(mainState.loadPostsError||'none'):'No main-script state');
 add('Iframe posts state',d&&d.getElementById('postList')?'OK':'FAIL','Posts panel exists: '+!!(d&&d.getElementById('postList')));
