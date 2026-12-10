@@ -719,7 +719,7 @@ posts:[],rooms:[],filter:'all',page:'home',rankTab:'leaderboard',
 rankData:null,handle:'',playerName:'',
 playerData:null,adminToken:'',admin:false,theme:'system',
 registeredUsers:[],playerNames:{},perfSort:'pp',
-editingRegisteredHandle:'',seasons:[],expandedPerformance:'',
+seasons:[],expandedPerformance:'',
 champTab:'overview',
 champEditions:[],
 champSelectedCode:'',
@@ -2647,6 +2647,108 @@ if(state.handle)loadPlayerProfile();
 </html>`
 }
 
+function renderSiteDebugPage(): string {
+    return String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XX! Site diagnostics</title>
+<style>
+body{margin:0;padding:20px;background:#17151a;color:#f5f2f6;font:16px system-ui,sans-serif}
+main{max-width:850px;margin:auto}
+h1{font-size:25px}
+p{color:#c9c1cb}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+button{border:0;border-radius:9px;padding:11px 15px;background:#a34e79;color:white;font-weight:700}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#252129;border:1px solid #514553;border-radius:10px;padding:15px;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<h1>XX! Site diagnostics</h1>
+<p>Independent tests of the deployed homepage and API.</p>
+<div class="actions">
+<button id="run">Run again</button>
+<button id="copy">Copy report</button>
+<a href="/" style="color:white;align-self:center">Open homepage</a>
+</div>
+<pre id="report">Starting...</pre>
+</main>
+<script>
+(function(){
+var out=document.getElementById('report');
+var report=[];
+function add(name,status,detail){
+report.push('['+status+'] '+name+(detail?'\n  '+detail:''));
+out.textContent=report.join('\n\n');
+}
+function errorText(e){return String(e&&e.stack||e&&e.message||e||'Unknown error');}
+async function check(){
+report=[];
+out.textContent='Running diagnostics...';
+
+['fetch','Promise','Headers','AbortController','URL','DOMParser'].forEach(function(k){
+add('Browser '+k,typeof window[k]==='function'?'OK':'FAIL','typeof '+k+' = '+typeof window[k]);
+});
+
+try{
+var response=await fetch('/api/site?debug='+Date.now(),{cache:'no-store'});
+var body=await response.text();
+var data=null;
+try{data=JSON.parse(body);}catch(e){}
+add('API request',response.ok&&data?'OK':'FAIL','HTTP '+response.status+' | '+body.length+' characters | '+(response.headers.get('content-type')||''));
+if(data){
+add('API structure',Array.isArray(data.posts)&&Array.isArray(data.rooms)&&!!data.settings?'OK':'WARN','posts: '+(Array.isArray(data.posts)?data.posts.length:'invalid')+' | rooms: '+(Array.isArray(data.rooms)?data.rooms.length:'invalid')+' | settings: '+!!data.settings);
+}else{
+add('API JSON parsing','FAIL',body.slice(0,500));
+}
+}catch(e){add('API request','FAIL',errorText(e));}
+
+try{
+var response=await fetch('/?debug_probe='+Date.now(),{cache:'no-store'});
+var html=await response.text();
+add('Homepage request',response.ok?'OK':'FAIL','HTTP '+response.status+' | '+html.length+' characters');
+
+var doc=new DOMParser().parseFromString(html,'text/html');
+var scripts=Array.from(doc.querySelectorAll('script'));
+add('Homepage scripts',scripts.length?'OK':'FAIL','Found '+scripts.length+' script tags');
+
+var script=scripts.map(function(x){return x.textContent||'';}).sort(function(a,b){return b.length-a.length;})[0]||'';
+
+add('Diagnostic instrumentation',script.includes('showInitError')&&script.includes('unhandledrejection')?'OK':'WARN','showInitError: '+script.includes('showInitError')+' | rejection listener: '+script.includes('unhandledrejection'));
+
+add('Startup functions',script.includes("safeRun('init-posts'")&&script.includes('function loadPosts()')?'OK':'WARN','init-posts: '+script.includes("safeRun('init-posts'")+' | loadPosts: '+script.includes('function loadPosts()'));
+
+add('Main script size',script.length>10000?'OK':'WARN',script.length+' characters');
+
+var ids=['postList','postFilters','homePage','championshipPage','rankedPage','ppPage','settingsPage','themeSelect'];
+var missing=ids.filter(function(id){return !doc.getElementById(id);});
+add('Required HTML elements',missing.length?'WARN':'OK',missing.length?'Missing: '+missing.join(', '):'All '+ids.length+' checked elements exist');
+
+}catch(e){add('Homepage inspection','FAIL',errorText(e));}
+
+add('Finished','OK',new Date().toISOString());
+}
+document.getElementById('run').addEventListener('click',function(){
+check().catch(function(e){add('Diagnostic runner','FAIL',errorText(e));});
+});
+document.getElementById('copy').addEventListener('click',function(){
+var t=document.createElement('textarea');
+t.value=out.textContent;
+document.body.appendChild(t);
+t.select();
+document.execCommand('copy');
+t.remove();
+this.textContent='Copied';
+});
+check().catch(function(e){add('Diagnostic runner','FAIL',errorText(e));});
+})();
+</script>
+</body>
+</html>`;
+}
+
 export async function handleSiteRoute(
     path: string,
     method: string,
@@ -2656,6 +2758,24 @@ export async function handleSiteRoute(
         getImage: (keys: string[]) => Promise<R2ObjectBody | null>
     },
 ): Promise<Response | null> {
+    if (path === '/debug' && method === 'GET') {
+        return new Response(renderSiteDebugPage(), {
+            headers: {
+                'Content-Type': 'text/html;charset=UTF-8',
+                'Cache-Control': 'no-store, no-cache, must-revalidate',
+                'X-Content-Type-Options': 'nosniff',
+                'Content-Security-Policy': [
+                    "default-src 'self'",
+                    "script-src 'unsafe-inline'",
+                    "style-src 'unsafe-inline'",
+                    "connect-src 'self'",
+                    "base-uri 'none'",
+                    "frame-ancestors 'none'",
+                ].join('; '),
+            },
+        })
+    }
+
     if (path === '/' && method === 'GET') {
         const [config, iconObj] = await Promise.all([
             options.readConfig(),
