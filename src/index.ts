@@ -1252,6 +1252,60 @@ export default {
             return message(410, 'Manage users from the user directory. Only users with a Discord ID are included in Rankma.')
         }
 
+        if (path === '/api/championship' && req.method === 'GET') {
+            const store = await readChampionshipStore(env)
+            return json({ updatedAt: store.updatedAt, editions: store.editions.filter(edition => edition.active) })
+        }
+
+        if (path === '/api/admin/championship' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            return json(await readChampionshipStore(env))
+        }
+
+        if (path === '/api/admin/championship' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid Championship data.') }
+            if (!Array.isArray(body?.editions)) return message(400, 'An editions array is required.')
+            const store = normalizeChampionshipStore(body)
+            if (store.editions.length !== body.editions.length) return message(400, 'Some editions have invalid or duplicate codes.')
+            try { return json({ ok: true, ...(await writeChampionshipStore(env, store)) }) }
+            catch (error) { return message(503, error instanceof Error ? error.message : 'Could not save Championship data.') }
+        }
+
+        if (path === '/api/admin/users' && req.method === 'GET') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            const stored = await readUserDirectory(env)
+            const users = stored.users.length ? stored.users : DEFAULT_REGISTERED_USERS.map(user => ({ handle: user.handle, displayName: '', discordId: user.discordId, active: true, createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }))
+            return json({ users })
+        }
+
+        if (path === '/api/admin/users' && req.method === 'PUT') {
+            if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid user directory data.') }
+            if (!Array.isArray(body?.users)) return message(400, 'A users array is required.')
+            const directory = normalizeUserDirectory({ users: body.users })
+            if (directory.users.length !== body.users.length) return message(400, 'Some users have invalid or duplicate handles or Discord IDs.')
+            try {
+                const saved = await writeUserDirectory(env, directory)
+                const registered = saved.users.filter(isDirectoryRankedUser).map(user => ({ handle: user.handle, discordId: user.discordId }))
+                const bucket = communityBucket(env)
+                if (bucket) await bucket.put(REGISTERED_USERS_KEY, JSON.stringify(registered), { httpMetadata: { contentType: 'application/json' } })
+                return json({ ok: true, users: saved.users, registeredUsers: registered })
+            } catch (error) { return message(503, error instanceof Error ? error.message : 'Could not save user directory.') }
+        }
+
+        if (path === '/api/pp/calculate' && req.method === 'POST') {
+            let body: any
+            try { body = await req.json() } catch { return message(400, 'Invalid PP input.') }
+            const keys = ['rating', 'noteCount', 'great', 'good', 'bad', 'miss', 'combo']
+            if (keys.some(key => !Number.isFinite(Number(body?.[key])))) return message(400, 'All numeric fields are required.')
+            const result = calculatePP({ rating: Number(body.rating), noteCount: Number(body.noteCount), perfect: 0, great: Number(body.great), good: Number(body.good), bad: Number(body.bad), miss: Number(body.miss), combo: Number(body.combo), difficulty: String(body.difficulty ?? 'MASTER'), speed: Number(body.speed ?? 1), constantSource: body.constantSource === '39s' ? '39s' : body.constantSource === 'custom' ? 'custom' : 'rating' })
+            if (!result.pp && (Number(body.noteCount) <= 0 || Number(body.combo) > Number(body.noteCount))) return message(400, 'Check note count and max combo.')
+            return json(result)
+        }
+
         if (path === '/api/admin/login' && req.method === 'POST') {
             if (!env.RANKING_ADMIN_KEY) {
                 return message(503, 'Admin authentication is unavailable.')
