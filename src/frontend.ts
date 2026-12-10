@@ -63,6 +63,8 @@ export function renderSitePage(args: {
     const bannerUrl = `${base}/sonolus/server/banner`
     const sonolusHost = base.replace(/^https?:\/\//, '')
     const sonolusUrl = `https://open.sonolus.com/${sonolusHost}/`
+    const embedTitle = config.tagline || DEFAULT_SITE_CONFIG.tagline
+    const embedDescription = config.title || 'XX!'
 
     const favicon = args.hasIcon
         ? `<link rel="icon" type="image/png" href="${escapeHtml(iconUrl)}">`
@@ -79,14 +81,14 @@ export function renderSitePage(args: {
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#a34e79">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="XX!">
-<meta property="og:title" content="XX! Championship">
-<meta property="og:description" content="${escapeHtml(config.description)}">
-<meta property="og:url" content="${escapeHtml(base)}/">
+<meta property="og:title" content="${escapeHtml(embedTitle)}">
+<meta property="og:description" content="${escapeHtml(embedDescription)}">
 <meta property="og:image" content="${escapeHtml(iconUrl)}">
 <meta property="og:image:secure_url" content="${escapeHtml(iconUrl)}">
 <meta property="og:image:alt" content="XX! server icon">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${escapeHtml(embedTitle)}">
+<meta name="twitter:description" content="${escapeHtml(embedDescription)}">
 <meta name="twitter:image" content="${escapeHtml(iconUrl)}">
 ${favicon}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -465,16 +467,32 @@ registeredUsers:[],playerNames:{},perfSort:'pp',
 editingRegisteredHandle:'',seasons:[],expandedPerformance:''
 };
 var LABELS={announcements:'Announcement',posts:'Post',results:'Results'};
+var statusTimers=new WeakMap();
 function make(tag,cls,text){
 var n=document.createElement(tag);
 if(cls)n.className=cls;
 if(text!==undefined&&text!==null)n.textContent=String(text);
 return n;
 }
-function setStatus(node,text,type){
+function setStatus(node,text,type,durationMs){
 if(!node)return;
-node.textContent=text||'';
+var prev=statusTimers.get(node);
+if(prev){clearTimeout(prev);statusTimers.delete(node);}
+var msg=text||'';
+node.textContent=msg;
 node.className='status'+(type?' '+type:'');
+if(!msg||type==='error')return;
+var delay=typeof durationMs==='number'?durationMs:3500;
+if(delay>0){
+var timer=setTimeout(function(){
+if(node.textContent===msg){
+node.textContent='';
+node.className='status';
+}
+statusTimers.delete(node);
+},delay);
+statusTimers.set(node,timer);
+}
 }
 function isNumericHandle(value){
 var t=String(value||'').trim();
@@ -699,7 +717,7 @@ $('headerLoginForm').addEventListener('submit',function(e){
 e.preventDefault();
 var b=$('headerLoginSubmit');
 b.disabled=true;
-setStatus($('headerLoginStatus'),'Logging in...');
+setStatus($('headerLoginStatus'),'Logging in...',null,0);
 loginWithHandle($('headerHandle').value,$('headerPassword').value).then(()=>{
 $('loginDialog').close();
 if($('adminPassword'))$('adminPassword').value='';
@@ -711,7 +729,7 @@ $('playerLoginForm').addEventListener('submit',function(e){
 e.preventDefault();
 var b=$('playerLoginButton');
 b.disabled=true;
-setStatus($('playerLoginStatus'),'Logging in...');
+setStatus($('playerLoginStatus'),'Logging in...',null,0);
 loginWithHandle($('playerHandle').value,$('adminPassword')?$('adminPassword').value:'').then(()=>{
 setStatus($('playerLoginStatus'),'Logged in.','success');
 if($('adminPassword'))$('adminPassword').value='';
@@ -918,7 +936,7 @@ description:$('postEditorDescription').value.trim()
 };
 var b=$('postEditorSave');
 b.disabled=true;
-setStatus($('postEditorStatus'),id?'Saving changes...':'Publishing...');
+setStatus($('postEditorStatus'),id?'Saving changes...':'Publishing...',null,0);
 var path=id?'/api/posts/'+encodeURIComponent(id):'/api/posts';
 api(path,{
 method:id?'PATCH':'POST',
@@ -1405,7 +1423,7 @@ setStatus($('registeredUsersStatus'),'Registered players loaded.','success');
 }
 function saveRegisteredUsers(users){
 if(!state.admin)return Promise.reject(new Error('Administrator access required.'));
-setStatus($('registeredUsersStatus'),'Saving registered players...');
+setStatus($('registeredUsersStatus'),'Saving registered players...',null,0);
 $('registeredUserSave').disabled=true;
 return api('/api/admin/registered-users',{
 method:'PUT',
@@ -1492,7 +1510,7 @@ $('adminRooms').appendChild(card);
 }
 function loadAdminDashboard(){
 if(!state.admin||!state.adminToken)return Promise.resolve();
-setStatus($('adminStatus'),'Loading dashboard...');
+setStatus($('adminStatus'),'Loading dashboard...',null,0);
 loadRegisteredUsers();
 return Promise.all([
 api('/api/site'),
@@ -1525,7 +1543,7 @@ e.preventDefault();
 if(!state.admin)return;
 var b=$('siteSettingsSave');
 b.disabled=true;
-setStatus($('siteSettingsStatus'),'Saving...');
+setStatus($('siteSettingsStatus'),'Saving...',null,0);
 var payload={
 title:$('siteTitle').value,
 tagline:$('siteTagline').value,
