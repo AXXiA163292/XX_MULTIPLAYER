@@ -1,3 +1,4 @@
+
 export type UserProfile = {
     id: string
     handle: string
@@ -128,27 +129,6 @@ export type RoomSummary = {
     accuracyMax?: number
     fullCombo?: boolean
     allPerfect?: boolean
-}
-
-export type DirectoryUser = {
-    handle: string
-    discordId: string
-    displayName: string
-    active: boolean
-}
-
-export type ChampionshipPeriod = {
-    start: number | null
-    end: number | null
-}
-
-export type ChampionshipResult = {
-    phase: 'spotlight' | 'qualification' | 'group' | 'final'
-    chartUrl: string
-    score: number | null
-    placement: number | null
-    note: string
-    updatedAt: number
 }
 
 export type Env = {
