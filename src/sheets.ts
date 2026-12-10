@@ -2,6 +2,8 @@ import type { CustomSongsMode, RankedVocalType } from './forms.ts'
 import type { Env, LevelItem } from './types.ts'
 
 const CUSTOM_SHEET_ID = '1Fpp_sJbGjuKxUAcWhZOM1YqHJJrUHTWE56lO4dthhak'
+const INDEX_SHEET_ID = '1mBDbWoTsZlg-tgdnX7DBCSX1bx6EdEFIaKW6Gb4SkC8'
+const INDEX_SHEET_TAB = 'index'
 const METADATA_TAB = 'METADATA_RAW'
 
 const R2_LEVEL_LIST_KEY = 'server/level-list/index.json'
@@ -46,7 +48,6 @@ export type RankedCustomChart = SheetChart & {
     playLevel: number
     isAppend: boolean
 }
-
 export type SheetChart = {
     id: string
     url: string
@@ -205,6 +206,12 @@ function normalizeId(value: unknown): string {
         .trim()
         .replace(/^'/, '')
         .trim()
+}
+
+function normalizeEditionLabel(value: unknown): string {
+    return normalizeId(value)
+        .replace(/\s+/g, ' ')
+        .toUpperCase()
 }
 
 function chartFromUrl(
@@ -432,20 +439,20 @@ function projectMetadataRows(rows: string[][]): string[][] {
     const keys = headers.map(rankingCompactHeader)
 
     const required = new Set([
-        'id',
-        'displaytitle',
-        'jacketurl',
-        'musicvocalids',
-        ...Array.from({ length: 12 }, (_, i) => `v${i + 2}musicvocaltype`),
-        ...OFFICIAL_DIFFS.flatMap(diff => [
-            `${diff}playlevel`,
-            `${diff}levellinksbuga`,
-            `${diff}totalnotecount`,
-            `${diff}judgment`,
-            `${diff}judgmenten`,
-            `${diff}constant`,
-        ]),
-    ])
+    'id',
+    'displaytitle',
+    'jacketurl',
+    'musicvocalids',
+    ...Array.from({length: 12}, (_, i) => `v${i + 2}musicvocaltype`),
+    ...OFFICIAL_DIFFS.flatMap(diff => [
+        `${diff}playlevel`,
+        `${diff}levellinksbuga`,
+        `${diff}totalnotecount`,
+        `${diff}judgment`,
+        `${diff}judgmenten`,
+        `${diff}constant`,
+    ]),
+])
 
     const selected = keys
         .map((key, index) => required.has(key) ? index : -1)
@@ -459,38 +466,38 @@ async function getMetadataRows(
     forceRefresh = false,
 ): Promise<string[][]> {
     if (!forceRefresh) {
-        const cached = await readBucketJson<string[][]>(
-            env,
-            R2_METADATA_ROWS_KEY,
-            REFRESH_CACHE_MS,
-        )
+    const cached = await readBucketJson<string[][]>(
+        env,
+        R2_METADATA_ROWS_KEY,
+        REFRESH_CACHE_MS,
+    )
 
         if (
-            cached &&
-            cached.some(row =>
-                row.some(cell => rankingCompactHeader(cell) === 'displaytitle'),
-            ) &&
-            cached.some(row =>
-                row.some(cell => rankingCompactHeader(cell) === 'jacketurl'),
-            )
-        ) {
-            try {
-                const compact = projectMetadataRows(cached)
+        cached &&
+        cached.some(row =>
+            row.some(cell => rankingCompactHeader(cell) === 'displaytitle'),
+        ) &&
+        cached.some(row =>
+            row.some(cell => rankingCompactHeader(cell) === 'jacketurl'),
+        )
+    ) {
+        try {
+            const compact = projectMetadataRows(cached)
 
-                if (compact[0]?.length !== cached[0]?.length && env) {
-                    await writeBucketJson(
-                        env,
-                        R2_METADATA_ROWS_KEY,
-                        compact,
-                    ).catch(console.warn)
-                }
-
-                return compact
-            } catch {
-                console.warn('[Ranking] Invalid cached metadata. Fetching METADATA_RAW again.')
+            if (compact[0]?.length !== cached[0]?.length && env) {
+                await writeBucketJson(
+                    env,
+                    R2_METADATA_ROWS_KEY,
+                    compact,
+                ).catch(console.warn)
             }
+
+            return compact
+        } catch {
+            console.warn('[Ranking] Invalid cached metadata. Fetching METADATA_RAW again.')
         }
     }
+}
 
     const rows = projectMetadataRows(
         await fetchSheet(CUSTOM_SHEET_ID, METADATA_TAB),
@@ -502,7 +509,6 @@ async function getMetadataRows(
 
     return rows
 }
-
 function buildCustomLevels(rows: Row[]): SheetChart[] {
     return rows
         .filter(row =>
@@ -757,6 +763,79 @@ export async function getPlaylists(
     return playlists
 }
 
+function splitHandles(value: string): string[] {
+    return value
+        .split(',')
+        .map(handle => handle.trim())
+        .filter(Boolean)
+}
+
+function isGroupHeader(header: string): boolean {
+    return /^[A-Z]$/i.test(header)
+}
+
+function compactHeaderKey(value: string): string {
+    return normalizeEditionLabel(value)
+        .replace(/[^A-Z0-9]/g, '')
+}
+
+function parseIndexSheet(rows: string[][]): {
+    headers: string[]
+    normalized: string[]
+    compact: string[]
+    editionCol: number
+    dataRows: string[][]
+} {
+    const headerRowIndex = rows.findIndex(row =>
+        row.some(cell => {
+            const c = compactHeaderKey(cell)
+            return c === 'G1' ||
+                c === 'F1' ||
+                c === 'EDITION'
+        }),
+    )
+
+    const idx = headerRowIndex >= 0 ? headerRowIndex : 0
+    const headerRow = rows[idx] ?? []
+
+    const headers = headerRow.map(cell => normalizeId(cell))
+
+    const normalized =
+        headers.map(cell => normalizeEditionLabel(cell))
+
+    const compact =
+        headers.map(cell => compactHeaderKey(cell))
+
+    const editionColFound = compact.indexOf('EDITION')
+    const editionCol = editionColFound >= 0
+        ? editionColFound : 0
+
+    const dataRows = rows.slice(idx + 1)
+
+    return {
+        headers,
+        normalized,
+        compact,
+        editionCol,
+        dataRows,
+    }
+}
+
+function findIndexColumn(
+    normalized: string[],
+    compact: string[],
+    key: string,
+): number {
+    const upper = key.toUpperCase()
+    const exact = normalized.indexOf(upper)
+
+    if (exact >= 0) return exact
+
+    const targetCompact = compactHeaderKey(upper)
+
+    return compact.indexOf(targetCompact)
+}
+
 export function getLiveEdition(date = new Date()): string {
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'Europe/Paris',
@@ -781,8 +860,343 @@ export function getLiveEdition(date = new Date()): string {
     return `FALL ${year}`
 }
 
+export async function getAvailableEditions(): Promise<string[]> {
+    const rows = await fetchSheet(INDEX_SHEET_ID, INDEX_SHEET_TAB)
+
+    const { editionCol, dataRows } = parseIndexSheet(rows)
+
+    const editions = dataRows
+        .map(row => normalizeEditionLabel(row[editionCol]))
+        .filter(value =>
+            /^(WINTER|SPRING|SUMMER|FALL|ULTIMATE)\s+\d{4}$/
+                .test(value),
+        )
+
+    return [...new Set(editions)].reverse()
+}
+
+export async function getEditionData(
+    requestedEdition = getLiveEdition(),
+): Promise<EditionData> {
+    const rows = await fetchSheet(INDEX_SHEET_ID, INDEX_SHEET_TAB)
+
+    const {
+        normalized,
+        compact,
+        editionCol,
+        dataRows,
+    } = parseIndexSheet(rows)
+
+    const edition = normalizeEditionLabel(requestedEdition)
+
+    const activeRow = dataRows.find(
+        row => normalizeEditionLabel(row[editionCol]) === edition,
+    )
+
+    const groupStage: SheetChart[] = []
+    const final: SheetChart[] = []
+    const divisions: Record<string, string> = {}
+    const ultimateParticipants: string[] = []
+
+    if (!activeRow) {
+        console.error(`[INDEX] Edition not found: ${edition}`)
+
+        return {
+            edition,
+            groupStage,
+            final,
+            divisions,
+            ultimateParticipants,
+        }
+    }
+
+    const column = (key: string) =>
+        findIndexColumn(normalized, compact, key)
+
+    const slots = [
+        'G1', 'G2', 'G3', 'G4', 'G5', 'G6',
+        'F1', 'F2', 'F3', 'F4',
+    ]
+
+    for (const slot of slots) {
+        const urlColumn = column(slot)
+        const playLevelColumn = column(`${slot}PLAYLEVEL`)
+        const constantColumn = column(`${slot}CONSTANT`)
+
+        if (urlColumn < 0) continue
+
+        const rawUrl = normalizeId(activeRow[urlColumn])
+        const chart = chartFromUrl(slot, rawUrl)
+
+        if (!chart) continue
+
+        if (playLevelColumn >= 0) {
+            const playLevel =
+                parseEditionPlayLevel(activeRow[playLevelColumn])
+
+            if (playLevel !== null) {
+                chart.playLevel = playLevel
+            }
+        }
+
+        if (constantColumn >= 0) {
+            const constant = parseConstantValue(
+                normalizeId(activeRow[constantColumn]),
+            )
+
+            if (constant !== null) {
+                chart.constant = constant
+            }
+        }
+
+        if (slot.startsWith('G')) {
+            groupStage.push(chart)
+        } else {
+            final.push(chart)
+        }
+    }
+
+    for (let i = 0; i < normalized.length; i++) {
+        const header = normalized[i] ?? ''
+        const value = normalizeId(activeRow[i])
+
+        if (!header || !value) continue
+
+        if (isGroupHeader(header)) {
+            for (const handle of splitHandles(value)) {
+                divisions[handle] = `Group ${header}`
+            }
+            continue
+        }
+
+        if (header === 'UB' || header === 'LB') {
+            const division = header === 'UB'
+                ? 'Upper Bracket'
+                : 'Lower Bracket'
+
+            for (const handle of splitHandles(value)) {
+                divisions[handle] = division
+            }
+            continue
+        }
+
+        if (header === 'UX') {
+            ultimateParticipants.push(
+                ...splitHandles(value),
+            )
+        }
+    }
+
+    const sortByNumber = (a: SheetChart, b: SheetChart) =>
+        Number(a.id.slice(1)) - Number(b.id.slice(1))
+
+    console.log('[INDEX] Loaded edition:', {
+        edition,
+        groupStage: groupStage.map(chart => ({
+            id: chart.id,
+            playLevel: chart.playLevel,
+            constant: chart.constant,
+        })),
+        final: final.map(chart => ({
+            id: chart.id,
+            playLevel: chart.playLevel,
+            constant: chart.constant,
+        })),
+    })
+
+    return {
+        edition,
+        groupStage: groupStage.sort(sortByNumber),
+        final: final.sort(sortByNumber),
+        divisions,
+        ultimateParticipants,
+    }
+}
+
+function parseEditionPlayLevel(value: unknown): number | null {
+    const raw = normalizeId(value).replace(',', '.')
+
+    if (!raw) return null
+
+    const parsed = Number(raw)
+
+    return Number.isFinite(parsed) ? parsed : null
+}
+
 function ultimatePicksKey(edition: string): string {
     return `ultimate-editions/${edition.toLowerCase().replace(/\s+/g, '-')}/picks.json`
+}
+
+export async function getUltimateEditionData(
+    requestedEdition = getLiveEdition(),
+): Promise<UltimateEditionData> {
+    const rows = await fetchSheet(INDEX_SHEET_ID, INDEX_SHEET_TAB)
+
+    const {
+        normalized,
+        compact,
+        editionCol,
+        dataRows,
+    } = parseIndexSheet(rows)
+
+    const edition = normalizeEditionLabel(requestedEdition)
+
+    if (!/^ULTIMATE\s+\d{4}$/.test(edition)) {
+        return {
+            edition,
+            seasons: {
+                winter: [],
+                spring: [],
+                summer: [],
+                fall: [],
+            },
+            contestWinner: null,
+            ultimate: null,
+            participants: [],
+        }
+    }
+
+    const ultimateRow = dataRows.find(
+        row => normalizeEditionLabel(row[editionCol]) === edition,
+    )
+
+    const year = edition.match(/\d{4}$/)![0]
+
+    const getRow = (name: string) =>
+        dataRows.find(
+            row => normalizeEditionLabel(row[editionCol]) === name,
+        )
+
+    const buildSeasonPool = (
+        row: string[] | undefined,
+        season: string,
+    ): SheetChart[] => {
+        if (!row) return []
+
+        const charts: SheetChart[] = []
+
+        for (const slot of [
+            'G1', 'G2', 'G3', 'G4', 'G5', 'G6',
+            'F1', 'F2', 'F3', 'F4',
+        ]) {
+            const urlColumn = findIndexColumn(
+                normalized,
+                compact,
+                slot,
+            )
+
+            const levelColumn = findIndexColumn(
+                normalized,
+                compact,
+                `${slot}PLAYLEVEL`,
+            )
+
+            const constantColumn = findIndexColumn(
+                normalized,
+                compact,
+                `${slot}CONSTANT`,
+            )
+
+            if (urlColumn < 0 || levelColumn < 0) continue
+
+            const playLevel =
+                parseEditionPlayLevel(row[levelColumn])
+
+            const rawUrl = normalizeId(row[urlColumn])
+
+            if (playLevel === null || playLevel < 32) continue
+
+            const chart = chartFromUrl(slot, rawUrl)
+
+            if (!chart) continue
+
+            chart.id = `${season}-${slot}`
+            chart.playLevel = playLevel
+
+            if (constantColumn >= 0) {
+                const constant = parseConstantValue(
+                    normalizeId(row[constantColumn]),
+                )
+
+                if (constant !== null) {
+                    chart.constant = constant
+                }
+            }
+
+            charts.push(chart)
+        }
+
+        return charts
+    }
+
+    const seasons = {
+        winter: buildSeasonPool(getRow(`WINTER ${year}`), 'WINTER'),
+        spring: buildSeasonPool(getRow(`SPRING ${year}`), 'SPRING'),
+        summer: buildSeasonPool(getRow(`SUMMER ${year}`), 'SUMMER'),
+        fall: buildSeasonPool(getRow(`FALL ${year}`), 'FALL'),
+    }
+
+    const getFixedChart = (
+        slot: 'F1' | 'F2',
+    ): SheetChart | null => {
+        if (!ultimateRow) return null
+
+        const column = findIndexColumn(normalized, compact, slot)
+
+        if (column < 0) return null
+
+        const chart = chartFromUrl(
+            slot,
+            normalizeId(ultimateRow[column]),
+        )
+
+        if (!chart) return null
+
+        const levelColumn = findIndexColumn(
+            normalized,
+            compact,
+            `${slot}PLAYLEVEL`,
+        )
+
+        const constantColumn = findIndexColumn(
+            normalized,
+            compact,
+            `${slot}CONSTANT`,
+        )
+
+        if (levelColumn >= 0) {
+            const playLevel =
+                parseEditionPlayLevel(ultimateRow[levelColumn])
+
+            if (playLevel !== null) {
+                chart.playLevel = playLevel
+            }
+        }
+
+        if (constantColumn >= 0) {
+            const constant = parseConstantValue(
+                normalizeId(ultimateRow[constantColumn]),
+            )
+
+            if (constant !== null) {
+                chart.constant = constant
+            }
+        }
+
+        return chart
+    }
+
+    const uxColumn = findIndexColumn(normalized, compact, 'UX')
+
+    return {
+        edition,
+        seasons,
+        contestWinner: getFixedChart('F1'),
+        ultimate: getFixedChart('F2'),
+        participants: ultimateRow && uxColumn >= 0
+            ? splitHandles(normalizeId(ultimateRow[uxColumn]))
+            : [],
+    }
 }
 
 export async function getSavedUltimatePicks(
@@ -893,6 +1307,14 @@ const rankingCompactHeader = (value: string) =>
     normalizeId(value)
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '')
+
+const canonicalMusicId = (value: string) => {
+    const id = normalizeId(value)
+
+    return /^\d+$/.test(id)
+        ? String(Number(id))
+        : id.toLowerCase()
+}
 
 function judgmentConstant(level: number, judgment: string): number | null {
     const key = normalizeId(judgment).toLowerCase()
@@ -1009,6 +1431,7 @@ function applyRankedVocalType(
     }
 }
 
+
 function officialRankedPoolFromSheet(
     values: string[][],
     tier: RankedTier,
@@ -1028,13 +1451,13 @@ function officialRankedPoolFromSheet(
 
     const compactHeaders = headers.map(rankingCompactHeader)
 
-    const idCol = compactHeaders.indexOf('id')
+        const idCol = compactHeaders.indexOf('id')
     const displayTitleCol = compactHeaders.indexOf('displaytitle')
     const musicVocalIdsCol = compactHeaders.indexOf('musicvocalids')
     const jacketUrlCol = compactHeaders.indexOf('jacketurl')
 
     const vocalTypeCols = Array.from(
-        { length: 12 },
+        {length: 12},
         (_, index) => compactHeaders.indexOf(`v${index + 2}musicvocaltype`),
     )
 
@@ -1075,8 +1498,8 @@ function officialRankedPoolFromSheet(
         const rawId = idCol >= 0 ? normalizeId(cells[idCol]) : ''
         const rowId = rawId || String(rowIdx)
         const displayTitle = displayTitleCol >= 0
-            ? normalizeId(cells[displayTitleCol])
-            : ''
+    ? normalizeId(cells[displayTitleCol])
+    : ''
 
         let vocalMetadata: {
             musicVocalIds: number[]
@@ -1084,7 +1507,7 @@ function officialRankedPoolFromSheet(
         } | undefined
 
         for (const diff of OFFICIAL_DIFFS) {
-            const { levelCol, linkCol } = cols[diff]
+            const {levelCol, linkCol} = cols[diff]
 
             if (levelCol < 0 || linkCol < 0) continue
 
@@ -1121,7 +1544,7 @@ function officialRankedPoolFromSheet(
                 vocalMetadata = {
                     musicVocalIds,
                     ...(sekaiVocalVersion
-                        ? { sekaiVocalVersion }
+                        ? {sekaiVocalVersion}
                         : {}),
                 }
             }
@@ -1175,27 +1598,27 @@ function officialRankedPoolFromSheet(
                     : undefined
 
             pool.push({
-                ...chart,
-                ...(displayTitle ? { displayTitle } : {}),
-                playLevel: level,
-                constant,
-                constantSource: judgmentValue !== null
-                    ? 'judgment'
-                    : hasSheetConstant
-                        ? '39s'
-                        : 'rating',
-                judgment: judgment || null,
-                difficulty: OFFICIAL_DIFF_NAMES[diff],
-                noteCount,
-                coverUrl: jacketUrlCol >= 0
-                    ? normalizeId(cells[jacketUrlCol]) || null
-                    : null,
-                musicVocalIds: vocalMetadata.musicVocalIds,
-                metadataVersion: 4,
-                ...(vocalMetadata.sekaiVocalVersion
-                    ? { sekaiVocalVersion: vocalMetadata.sekaiVocalVersion }
-                    : {}),
-            })
+    ...chart,
+    ...(displayTitle ? {displayTitle} : {}),
+    playLevel: level,
+    constant,
+    constantSource: judgmentValue !== null
+        ? 'judgment'
+        : hasSheetConstant
+            ? '39s'
+            : 'rating',
+    judgment: judgment || null,
+    difficulty: OFFICIAL_DIFF_NAMES[diff],
+    noteCount,
+        coverUrl: jacketUrlCol >= 0
+        ? normalizeId(cells[jacketUrlCol]) || null
+        : null,
+    musicVocalIds: vocalMetadata.musicVocalIds,
+    metadataVersion: 4,
+    ...(vocalMetadata.sekaiVocalVersion
+        ? {sekaiVocalVersion: vocalMetadata.sekaiVocalVersion}
+        : {}),
+})
         }
     }
 
@@ -1359,7 +1782,7 @@ async function getRankedTierOfficialPool(
     )
 
     if (
-        cached &&
+                cached &&
         cached.every(c =>
             c.metadataVersion === 4 &&
             Object.prototype.hasOwnProperty.call(c, 'judgment') &&
@@ -1467,6 +1890,7 @@ export type RefreshSummary = {
     errors: string[]
 }
 
+
 export type RefreshTask =
     | { type: 'prepare' }
     | { type: 'custom' }
@@ -1487,18 +1911,18 @@ export async function refreshDailyAssets(
         errors: [],
     }
 
-    if (task.type === 'prepare') {
-        try {
-            await getMetadataRows(env)
-            console.log('[Refresh] Compact metadata cache prepared.')
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error)
-            console.error('[Refresh] Preparation failed:', msg)
-            summary.errors.push(`prepare: ${msg}`)
-        }
-
-        return summary
+        if (task.type === 'prepare') {
+    try {
+        await getMetadataRows(env)
+        console.log('[Refresh] Compact metadata cache prepared.')
+    } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error)
+        console.error('[Refresh] Preparation failed:', msg)
+        summary.errors.push(`prepare: ${msg}`)
     }
+
+    return summary
+}
 
     if (task.type === 'custom') {
         try {
@@ -1530,12 +1954,12 @@ export async function refreshDailyAssets(
     }
 
     try {
-        const metaRows = await getMetadataRows(env)
+    const metaRows = await getMetadataRows(env)
 
-        const charts = officialRankedPoolFromSheet(
-            metaRows,
-            task.tier,
-        )
+    const charts = officialRankedPoolFromSheet(
+        metaRows,
+        task.tier,
+    )
 
         await writeBucketJson(
             env,
