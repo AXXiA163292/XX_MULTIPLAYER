@@ -46,6 +46,7 @@ export type RankedCustomChart = SheetChart & {
     playLevel: number
     isAppend: boolean
 }
+
 export type SheetChart = {
     id: string
     url: string
@@ -1546,7 +1547,7 @@ export async function refreshDailyAssets(
     } catch (error) {
         const msg = error instanceof Error ? error.message : String(error)
         console.error(`[Refresh] Failed ${task.tier} pool refresh:`, msg)
-        summary.errors.push(`${task.tier}:${msg}`)
+        summary.errors.push(`${task.tier}: ${msg}`)
     }
 
     return summary
