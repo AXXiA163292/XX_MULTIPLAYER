@@ -354,13 +354,6 @@ const POST_LABELS: Record<PostCategory, {
     },
 }
 
-const hubCategory = (name: string): PostCategory | null => {
-    if (name === 'xx-announcements') return 'announcements'
-    if (name === 'xx-posts') return 'posts'
-    if (name === 'xx-results') return 'results'
-    return null
-}
-
 function parseCategoryString(raw: string | null | undefined): PostCategory | null {
     if (!raw) return null
     const clean = raw.trim().toLowerCase()
@@ -476,26 +469,6 @@ const chatActionForm = {
             type: 'text',
             def: '',
             placeholder: 'Write a message...',
-            limit: 500,
-            shortcuts: [],
-        },
-    ],
-}
-
-const postCommentForm = {
-    name: 'Comment',
-    type: 'postComment',
-    title: 'Comment',
-    icon: 'comment',
-    requireConfirmation: false,
-    options: [
-        {
-            name: 'Comment',
-            query: 'text',
-            required: false,
-            type: 'text',
-            def: '',
-            placeholder: 'Write a comment...',
             limit: 500,
             shortcuts: [],
         },
