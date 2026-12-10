@@ -203,6 +203,40 @@ export async function getUltimateEditionData(
     }
 }
 
+const ultimatePicksKey = (edition: string, handle: string) =>
+    `championship/ultimate-picks/${encodeURIComponent(edition.trim().toUpperCase())}/${encodeURIComponent(handle.trim())}.json`
+
+export async function getSavedUltimatePicks(
+    edition: string,
+    handle: string,
+    env?: Env,
+): Promise<string[]> {
+    const bucket = env?.COMMUNITY_BUCKET ?? null
+    if (!bucket) return []
+    const obj = await bucket.get(ultimatePicksKey(edition, handle)).catch(() => null)
+    if (!obj) return []
+    try {
+        const parsed = await obj.json()
+        return Array.isArray(parsed) ? parsed.map(String) : []
+    } catch {
+        return []
+    }
+}
+
+export async function saveUltimatePicks(
+    edition: string,
+    handle: string,
+    picks: string[],
+    env?: Env,
+): Promise<void> {
+    const bucket = env?.COMMUNITY_BUCKET ?? null
+    if (!bucket) return
+    const cleanPicks = Array.isArray(picks) ? picks.map(String) : []
+    await bucket.put(ultimatePicksKey(edition, handle), JSON.stringify(cleanPicks), {
+        httpMetadata: { contentType: 'application/json' },
+    })
+}
+
 const PAGE_SIZE = 20
 
 async function readAssetJson<T>(env: Env, key: string): Promise<T | null> {
@@ -242,6 +276,64 @@ export async function getPlaylists(env: Env): Promise<SheetPlaylist[]> {
     if (Array.isArray(cached)) return cached as SheetPlaylist[]
     if (Array.isArray(cached?.playlists)) return cached.playlists as SheetPlaylist[]
     return []
+}
+
+export async function pickRankedLevel(
+    tier: RankedTier,
+    env?: Env,
+    excludeKeys?: Iterable<string>,
+): Promise<SheetChart | null> {
+    if (!env) return null
+    const tierUpper = String(tier ?? 'master').toUpperCase()
+    const cached = await readAssetJson<any>(
+        env,
+        `ranked-match/${tierUpper}/levels.json`,
+    )
+    const rawList: any[] = Array.isArray(cached)
+        ? cached
+        : Array.isArray(cached?.charts)
+            ? cached.charts
+            : Array.isArray(cached?.levels)
+                ? cached.levels
+                : []
+
+    const excluded = new Set(excludeKeys ? Array.from(excludeKeys) : [])
+    const candidates: SheetChart[] = rawList
+        .map((entry: any, idx: number) => {
+            const item = entry?.item ?? entry
+            if (!item || typeof item !== 'object') return null
+            const address = String(item.source ?? entry?.address ?? '').trim()
+            const name = String(item.name ?? entry?.name ?? `ranked-${idx}`).trim()
+            if (!address || !name) return null
+            const rating = Number(item.rating ?? entry?.rating)
+            const constant = Number(entry?.constant ?? item.rating)
+            return {
+                id: String(entry?.id ?? name),
+                address,
+                name,
+                title: typeof item.title === 'string' ? item.title : undefined,
+                artists: typeof item.artists === 'string' ? item.artists : undefined,
+                author: typeof item.author === 'string' ? item.author : undefined,
+                difficulty: typeof entry?.difficulty === 'string' ? entry.difficulty : undefined,
+                rating: Number.isFinite(rating) ? rating : undefined,
+                constant: Number.isFinite(constant) ? constant : undefined,
+                constantSource: entry?.constantSource ?? 'rating',
+                noteCount: Number.isFinite(Number(entry?.noteCount))
+                    ? Number(entry.noteCount)
+                    : undefined,
+                coverUrl: typeof entry?.coverUrl === 'string' ? entry.coverUrl : undefined,
+            } satisfies SheetChart
+        })
+        .filter((c): c is SheetChart => c !== null)
+
+    if (!candidates.length) return null
+
+    const filtered = candidates.filter(
+        (c) => !excluded.has(`${c.address}::${c.name}`) && !excluded.has(c.id),
+    )
+    const pool = filtered.length > 0 ? filtered : candidates
+    const pickIdx = Math.floor(Math.random() * pool.length)
+    return pool[pickIdx] ?? null
 }
 
 export async function refreshDailyAssets(
