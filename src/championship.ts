@@ -106,7 +106,7 @@ const cleanChart = (value: unknown, index: number): ChampionshipChart | null => 
     if (!url) return null
 
     try {
-        const parsed = new URL(url)
+        const parsed = new URL(url.replace(/^sonolus:\/\//i, 'https://'))
         if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
     } catch {
         return null
@@ -121,20 +121,20 @@ const cleanChart = (value: unknown, index: number): ChampionshipChart | null => 
     }
 }
 
-const cleanCharts = (value: unknown): ChampionshipChart[] =>
+const cleanCharts = (value: unknown, max = 12): ChampionshipChart[] =>
     Array.isArray(value)
-        ? value.map(cleanChart).filter((chart): chart is ChampionshipChart => chart !== null).slice(0, 12)
+        ? value.map(cleanChart).filter((chart): chart is ChampionshipChart => chart !== null).slice(0, max)
         : []
 
-const cleanSets = (value: unknown): ChampionshipChartSets => {
+const cleanSets = (value: unknown, maxCharts = 6): ChampionshipChartSets => {
     const raw = value && typeof value === 'object'
         ? value as Record<string, unknown>
         : {}
 
     return {
         enabled: raw.enabled === true,
-        A: cleanCharts(raw.A),
-        B: cleanCharts(raw.B),
+        A: cleanCharts(raw.A, maxCharts),
+        B: cleanCharts(raw.B, maxCharts),
     }
 }
 
@@ -251,13 +251,13 @@ export function normalizeChampionshipEdition(value: unknown): ChampionshipEditio
             groups: groupPeriods,
             finals: cleanPeriod(periodsRaw.finals),
         },
-        qualification: cleanSets(raw.qualification),
-        groupStage: cleanSets(raw.groupStage),
+        qualification: cleanSets(raw.qualification, 6),
+        groupStage: cleanSets(raw.groupStage, 6),
         finalsCharts: {
             separateBrackets: finalsRaw.separateBrackets === true,
-            standard: cleanCharts(finalsRaw.standard),
-            upper: cleanCharts(finalsRaw.upper),
-            lower: cleanCharts(finalsRaw.lower),
+            standard: cleanCharts(finalsRaw.standard, 4),
+            upper: cleanCharts(finalsRaw.upper, 4),
+            lower: cleanCharts(finalsRaw.lower, 4),
         },
         groups,
         participants,

@@ -434,15 +434,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <div class="panel-heading"><div><h2>Administrator</h2><p>Website and ranked data.</p></div><span class="admin-heading-status"><span class="admin-dot"></span> Authenticated</span></div>
 <div class="admin-stats" id="adminStats"><div class="admin-stat"><span>Rooms</span><strong>—</strong></div><div class="admin-stat"><span>Posts</span><strong>—</strong></div><div class="admin-stat"><span>Ranked players</span><strong>—</strong></div><div class="admin-stat"><span>Performances</span><strong>—</strong></div></div>
 <div class="form-actions"><button class="button" id="adminRefresh" type="button">Refresh dashboard</button><span class="status" id="adminStatus" role="status"></span></div>
-<div class="admin-subsection"><h3>Registered players</h3><p class="muted" id="registeredUsersTotal">Loading registered handles...</p><div class="registered-user-list" id="registeredUsersList"></div>
-<form id="registeredUserForm" style="margin-top:14px">
-<div class="settings-grid">
-<div class="field"><label for="registeredUserHandle">Sonolus handle</label><input id="registeredUserHandle" type="text" inputmode="numeric" maxlength="24" placeholder="Numeric handle" required></div>
-<div class="field"><label for="registeredUserDiscord">Discord user ID</label><input id="registeredUserDiscord" type="text" inputmode="numeric" maxlength="32" placeholder="Optional Discord ID"></div>
-</div>
-<div class="form-actions"><button class="button primary" id="registeredUserSave" type="submit">Add registered player</button><button class="button hidden" id="registeredUserCancel" type="button">Cancel edit</button><button class="button small" id="registeredUsersRefresh" type="button">Refresh</button><span class="status" id="registeredUsersStatus" role="status"></span></div>
-</form>
-</div>
+<div class="admin-subsection"><h3>Rankma registered players</h3><p class="muted">This list is generated from the user directory. Only active users with a Discord ID appear here.</p><p class="muted" id="registeredUsersTotal">Loading registered handles...</p><div class="registered-user-list" id="registeredUsersList"></div><div class="form-actions"><button class="button small" id="registeredUsersRefresh" type="button">Refresh</button><span class="status" id="registeredUsersStatus" role="status"></span></div></div>
 <div class="admin-subsection"><div class="panel-heading"><div><h3>Active rooms</h3><p id="adminRoomsTotal"></p></div><button class="button small" id="adminRoomsRefresh" type="button">Refresh</button></div><div class="admin-room-list" id="adminRooms"></div></div>
 <div class="admin-subsection"><h3>Championship management</h3><p class="muted">Edit complete edition data, including chart sets, phase dates, groups, participants, SK!LL and results.</p><div class="form-actions"><button class="button" id="championshipAdminLoad" type="button">Load editions</button><button class="button primary" id="championshipAdminSave" type="button">Save editions</button><span class="status" id="championshipAdminStatus"></span></div><div class="field"><label for="championshipJson">Editions JSON</label><textarea id="championshipJson" class="admin-json" spellcheck="false"></textarea></div></div><div class="admin-subsection"><h3>User directory</h3><p class="muted">Users with a Discord ID are synchronized to Rankma. Users without one remain available for Championship participants.</p><div class="form-actions"><button class="button" id="userDirectoryLoad" type="button">Load users</button><button class="button primary" id="userDirectorySave" type="button">Save users</button><span class="status" id="userDirectoryStatus"></span></div><div class="field"><label for="userDirectoryJson">Users JSON</label><textarea id="userDirectoryJson" class="admin-json" spellcheck="false"></textarea></div></div><div class="admin-subsection"><h3>Public site information</h3><form id="siteSettingsForm"><div class="settings-grid">
 <div class="field"><label for="siteTitle">Site title</label><input id="siteTitle" maxlength="60"></div>
@@ -1441,43 +1433,14 @@ if(state.registeredUsers.length)renderRegisteredUsers(state.registeredUsers);
 }
 function renderRegisteredUsers(users){
 state.registeredUsers=Array.isArray(users)?users:[];
-state.registeredUsers.forEach(u=>{
-if(u.handle&&(u.name||u.playerName))state.playerNames[String(u.handle)]=u.name||u.playerName;
-});
+state.registeredUsers.forEach(u=>{if(u.handle&&(u.name||u.playerName))state.playerNames[String(u.handle)]=u.name||u.playerName;});
 $('registeredUsersTotal').textContent=state.registeredUsers.length+' registered players';
-var list=$('registeredUsersList');
-list.textContent='';
-if(!state.registeredUsers.length){
-list.appendChild(make('div','empty-state','No registered players.'));
-return;
-}
+var list=$('registeredUsersList');list.textContent='';
+if(!state.registeredUsers.length){list.appendChild(make('div','empty-state','No registered players.'));return;}
 state.registeredUsers.forEach(user=>{
-var row=make('div','registered-user-row');
-var details=make('div','registered-user-details');
-var actions=make('div','registered-user-actions');
+var row=make('div','registered-user-row'),details=make('div','registered-user-details');
 details.append(make('strong','',formatRegisteredPlayerLabel(user)),make('span','',user.discordId||'No Discord ID linked'));
-var edit=make('button','button small','Edit');
-edit.type='button';
-edit.addEventListener('click',()=>{
-if(!state.admin)return;
-state.editingRegisteredHandle=String(user.handle);
-$('registeredUserHandle').value=String(user.handle);
-$('registeredUserDiscord').value=String(user.discordId||'');
-$('registeredUserSave').textContent='Save changes';
-$('registeredUserCancel').classList.remove('hidden');
-setStatus($('registeredUsersStatus'),'Editing '+formatRegisteredPlayerLabel(user)+'.');
-});
-var remove=make('button','button danger small','Remove');
-remove.type='button';
-remove.disabled=String(user.handle)==='163292';
-remove.title=remove.disabled?'Administrator account cannot be removed here.':'Remove registered player';
-remove.addEventListener('click',()=>{
-if(!state.admin||!confirm('Remove '+formatRegisteredPlayerLabel(user)+' from registered players?'))return;
-saveRegisteredUsers(state.registeredUsers.filter(x=>String(x.handle)!==String(user.handle)));
-});
-actions.append(edit,remove);
-row.append(details,actions);
-list.appendChild(row);
+row.appendChild(details);list.appendChild(row);
 });
 }
 function loadRegisteredUsers(){

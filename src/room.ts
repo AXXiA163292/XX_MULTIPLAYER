@@ -1096,10 +1096,13 @@ export class Room extends DurableObject<Env> {
                     const group = storedEdition.groups.find(item => item.id === settings.group || item.name.toLowerCase() === settings.group.toLowerCase())
                     const set = group?.set ?? 'A'
                     const groupCharts = storedEdition.groupStage.enabled ? storedEdition.groupStage[set] : storedEdition.groupStage.A
-                    const finalCharts = storedEdition.finalsCharts.separateBrackets ? storedEdition.finalsCharts.upper : storedEdition.finalsCharts.standard
+                    const bracket = settings.group.trim().toLowerCase()
+                    const finalCharts = storedEdition.finalsCharts.separateBrackets
+                        ? bracket === 'lower' ? storedEdition.finalsCharts.lower : storedEdition.finalsCharts.upper
+                        : storedEdition.finalsCharts.standard
                     const groupPool = toSheetCharts(groupCharts)
                     const finalPool = toSheetCharts(finalCharts)
-                    poolCharts = settings.group ? groupPool : finalPool
+                    poolCharts = bracket === 'upper' || bracket === 'lower' ? finalPool : settings.group ? groupPool : finalPool
                     editionData = {
                         edition: storedEdition.name,
                         groupStage: groupPool,
