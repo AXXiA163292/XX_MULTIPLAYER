@@ -54,7 +54,6 @@ export type PPInput = {
     miss: number
     combo: number
     difficulty?: string
-    constantSource?: '39s' | 'custom' | 'rating' | 'judgment' | 'sheet'
     speed?: number
 }
 
