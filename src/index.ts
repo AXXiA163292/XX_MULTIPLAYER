@@ -1303,7 +1303,7 @@ export default {
                     const end = Date.parse(period?.endsAt || '')
                     return Number.isFinite(end) ? end : NaN
                 }).filter(Number.isFinite)
-                const groupPhaseEnd = groupEnds.length ? Math.max(...groupEnds) + 30 * 60 * 1000 : Infinity
+                const groupPhaseEnd = edition.groups.length > 0 && groupEnds.length === edition.groups.length ? Math.max(...groupEnds) + 30 * 60 * 1000 : Infinity
                 const qualificationLive = Date.parse(periods.qualification?.startsAt || '') <= now
                 const groupPhaseEnded = now >= groupPhaseEnd
                 const finalsMoment = Date.parse(periods.finals?.endsAt || periods.finals?.startsAt || '')
