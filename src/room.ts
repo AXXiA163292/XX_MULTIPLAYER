@@ -36,7 +36,6 @@ import {
 import { readChampionshipEditions } from './championship.ts'
 import {
     getLiveEdition,
-    getEditionData,
     getUltimateEditionData,
     getSavedUltimatePicks,
     saveUltimatePicks,
