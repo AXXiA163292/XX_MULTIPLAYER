@@ -2673,11 +2673,9 @@ export class Room extends DurableObject<Env> {
                     }]),
                 ...(isOwner ? [closeRoomForm] : []),
             ],
-            optionValues: isMaster
-                ? serializeSettings(state.settings)
-                : isOwner
-                    ? 'type=closeRoom'
-                    : '',
+            optionValues: isOwner && !isMaster
+                ? 'type=closeRoom'
+                : serializeSettings(state.settings),
             level: isLead ||
                 isOpenType(state.settings.type) ||
                 state.status !== 'selecting'
