@@ -95,7 +95,7 @@ export function renderSitePage(args: {
 ${favicon}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Red+Hat+Display:wght@400;500;600;700;800;900&family=Roboto+Condensed:wght@400;500;600;700;800;900&display=swap"rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Red+Hat+Display:wght@400;500;600;700;800;900&family=Roboto+Condensed:wght@400;500;600;700;800;900&family=Archivo+Black&display=swap"rel="stylesheet">
 <style>
 :root{
 color-scheme:light;
@@ -382,6 +382,15 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .championship-song-title{font-family:'Montserrat',sans-serif;font-weight:800;text-transform:uppercase}.champ-song-modal-info h2{font-family:'Montserrat',sans-serif;font-weight:800}.championship-song-meta{ text-transform:none!important;font-weight:500}.championship-song-details{position:relative;justify-content:flex-start;padding:7px 9px 27px}.championship-song-title{font-family:'Montserrat',sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:-.025em}.champ-song-modal-info h2{font-family:'Montserrat',sans-serif;font-weight:900;letter-spacing:-.025em}.championship-song-meta{ text-transform:none!important;font-weight:500}.championship-song-difficulty{position:absolute;right:9px;bottom:7px;margin:0;padding:0;font-family:'Red Hat Display',sans-serif;font-size:13px;font-weight:900;line-height:1;text-transform:none;white-space:nowrap}.championship-chart-static{cursor:default!important}.championship-chart-static:hover{filter:none}.championship-song-dialog .dialog-top{justify-content:flex-end}.championship-song-dialog #champSongDialogClose{font-size:0;background:transparent;color:transparent;width:31px;height:31px;padding:0}.championship-song-dialog #champSongDialogClose::before{content:''}
 @media(max-width:760px){.championship-chart{height:88px;min-height:88px;max-height:88px}.championship-jacket{width:88px;height:88px;flex-basis:88px}.championship-song-details{height:88px;padding:7px 7px}}
 @media(max-width:420px){.championship-chart{height:76px;min-height:76px;max-height:76px}.championship-jacket{width:76px;height:76px;flex-basis:76px}.championship-song-details{height:76px;padding:6px}.championship-chart-source{top:4px;right:5px;font-size:8px}}
+
+/* Championship typography refinement */
+.championship-song-title{font-family:'Archivo Black','Montserrat',sans-serif;font-size:clamp(16px,2.55vw,23px);font-weight:400;line-height:1.04;letter-spacing:-.035em}
+.champ-song-modal-info h2{font-family:'Archivo Black','Montserrat',sans-serif;font-size:clamp(25px,6.2vw,38px);font-weight:400;line-height:1.02;letter-spacing:-.035em}
+.championship-song-meta{font-size:11.5px;font-weight:600;line-height:1.18;gap:2px}
+.championship-chart-source{font-size:10px;font-weight:900;padding:3px 7px}
+.championship-song-difficulty{font-size:14px;font-weight:900}
+.champ-song-modal-info div{font-size:13px;font-weight:700;line-height:1.3}
+.champ-song-difficulty-button{font-size:13px;font-weight:900}
 </style>
 </head>
 <body>
