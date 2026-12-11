@@ -1133,10 +1133,6 @@ export class Room extends DurableObject<Env> {
         this.st.poolCharts = poolCharts
         this.st.suggestions = suggestionsFromCharts(poolCharts, host.id)
 
-        const firstPoolChart = !isOpenType(settings.type)
-            ? (poolCharts[0] ?? null)
-            : null
-
         this.st.createdAt = Date.now()
         this.st.configured = true
         this.st.hostId = host.id
@@ -1150,12 +1146,8 @@ export class Room extends DurableObject<Env> {
         }
         this.st.reserved = null
         this.st.status = 'selecting'
-        this.st.level = firstPoolChart
-            ? { address: firstPoolChart.address, name: firstPoolChart.name }
-            : null
-        this.st.levelInfo = this.st.level
-            ? await fetchLevelInfo(this.st.level, firstPoolChart?.constant, firstPoolChart?.displayTitle)
-            : null
+        this.st.level = null
+        this.st.levelInfo = null
         this.st.levelOptions = []
         this.st.round = null
         this.st.results = {}
