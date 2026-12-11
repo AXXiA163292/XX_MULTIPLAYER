@@ -12,6 +12,7 @@ export type ChampionshipChart = {
     url: string
     title: string
     jacketUrl: string
+    alternateUrls?: string[]
 }
 
 export type ChampionshipChartSets = {
@@ -108,7 +109,8 @@ const cleanChart = (value: unknown, index: number): ChampionshipChart | null => 
             if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
         } catch { return null }
     }
-    return { id: cleanText(raw.id, 48) || `chart-${index + 1}`, url, title: cleanText(raw.title, 120), jacketUrl: cleanText(raw.jacketUrl, 1000) }
+    const alternateUrls = Array.isArray(raw.alternateUrls) ? raw.alternateUrls.slice(0, 3).map(value => cleanText(value, 1000)) : []
+    return { id: cleanText(raw.id, 48) || `chart-${index + 1}`, url, title: cleanText(raw.title, 120), jacketUrl: cleanText(raw.jacketUrl, 1000), ...(alternateUrls.some(Boolean) ? { alternateUrls } : {}) }
 }
 const cleanCharts = (value: unknown, max = 12): ChampionshipChart[] =>
     Array.isArray(value)

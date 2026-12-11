@@ -1056,7 +1056,7 @@ async function resolveChampionshipChartMetadata(chart: any): Promise<any> {
         const difficultyTag = isOfficial
             ? tags[0]?.title
             : tags.find((tag: any) => /^#(easy|normal|hard|expert|master|append)$/i.test(String(tag?.title ?? '')))?.title
-        return {
+        const resolvedChart = {
             ...chart,
             title: item.title || chart.title,
             artists: String(item.artists ?? ''),
@@ -1065,6 +1065,10 @@ async function resolveChampionshipChartMetadata(chart: any): Promise<any> {
             rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : null,
             jacketUrl: jacketUrl || chart.jacketUrl || '',
         }
+        if (Array.isArray(chart.alternateUrls) && chart.alternateUrls.length) {
+            resolvedChart.alternateCharts = await Promise.all(chart.alternateUrls.filter((url: string) => Boolean(String(url).trim())).slice(0, 3).map((url: string, index: number) => resolveChampionshipChartMetadata({ id: chart.id + '-alternate-' + index, url })))
+        }
+        return resolvedChart
     } catch (error) {
         console.warn('Could not resolve Championship chart metadata:', rawUrl, error)
         return chart
