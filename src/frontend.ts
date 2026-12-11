@@ -421,7 +421,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 <div class="panel hidden" id="ppResultPanel" style="margin-top:14px"><div class="pp-result" id="ppResultValue">0.0 pp</div><div class="muted" id="ppResultDetails"></div></div></section>
 <section class="panel player-summary hidden" id="myPlayerPanel"><div id="myPlayerContent"></div></section>
 </section>
-<section class="page hidden" id="championshipPage"><div class="page-heading"><div><h1>Championship</h1><p>Current editions, groups, schedules and results.</p></div><button class="button small" id="championshipRefresh" type="button">↻ Refresh</button></div><div id="championshipContent"><div class="empty-state">Loading Championship...</div></div></section>
+<section class="page hidden" id="championshipPage"><div class="page-heading"><div><h1>Championship</h1><p>Current editions, groups, schedules and results.</p></div><button class="button small" id="championshipRefresh" type="button">↻ Refresh</button></div><div id="championshipContent"><div class="empty-state">Loading Championship...</div></div><section class="panel hidden" id="championshipManagement"><div class="panel-heading"><div><h2>Championship Management</h2><p>Manage editions, set lists, song pools, groups and participants.</p></div></div><div id="championshipAdminMount"></div></section></section>
 <section class="page hidden" id="settingsPage">
 <div class="page-heading"><div><h1>Settings</h1><p>Account and display preferences.</p></div></div>
 <section class="panel"><div class="panel-heading"><div><h2>Appearance</h2><p>Choose the website theme.</p></div></div><div class="field"><label for="themeSelect">Theme</label><select id="themeSelect" class="theme-select"><option value="light">Light</option><option value="dark">Dark</option><option value="system" selected>System</option></select></div></section>
@@ -591,13 +591,13 @@ try{localStorage.setItem('xx_theme',theme);}catch(e){}
 $('themeSelect').addEventListener('change',function(){applyTheme(this.value);});
 if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(state.theme==='system')applyTheme('system');});
 
-function setPage(page){
+var champAdminSection=Array.from(document.querySelectorAll('#adminPanel .admin-subsection')).find(x=>x.querySelector('h3')&&x.querySelector('h3').textContent.trim()==='Championship editions');if(champAdminSection)$('championshipAdminMount').appendChild(champAdminSection);function setPage(page){
 if(!['home','ranked','championship','settings'].includes(page))page='home';
 state.page=page;
 $('homePage').classList.toggle('hidden',page!=='home');
 $('rankedPage').classList.toggle('hidden',page!=='ranked');
 $('championshipPage').classList.toggle('hidden',page!=='championship');
-$('settingsPage').classList.toggle('hidden',page!=='settings');$('adminPanel').classList.toggle('hidden',!state.admin||page!=='championship');
+$('settingsPage').classList.toggle('hidden',page!=='settings');$('adminPanel').classList.toggle('hidden',!state.admin||page!=='settings');$('championshipManagement').classList.toggle('hidden',!state.admin||page!=='championship');
 document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===page));
 if(page==='ranked'){
 loadSeasons().then(()=>loadRanking());
@@ -625,7 +625,7 @@ var tag=logged?effectiveName+'#'+state.handle:'';
 $('topbar').setAttribute('data-user-watermark',buildWatermarkText(tag));
 $('playerLoginPanel').classList.toggle('hidden',logged);
 $('logoutSection').classList.toggle('hidden',!logged);
-$('adminPanel').classList.toggle('hidden',!state.admin||state.page!=='championship');
+$('adminPanel').classList.toggle('hidden',!state.admin||state.page!=='settings');$('championshipManagement').classList.toggle('hidden',!state.admin||state.page!=='championship');
 $('createPostOpen').classList.toggle('hidden',!state.admin);
 }
 function updateAdminPasswordVisibility(inputId,fieldId){
@@ -1370,23 +1370,22 @@ img.src=chart.jacketUrl||PLACEHOLDER_JACKET;img.alt='';
 var link=make('a','',chart.title||chart.id||'Open chart');link.href=chart.url;link.target='_blank';link.rel='noopener';
 details.appendChild(link);details.appendChild(make('div','championship-meta',chart.url||''));row.append(img,details);return row;
 }
+function formatChampionshipDate(value){if(!value)return 'Date to be announced';var d=new Date(value);if(!Number.isFinite(d.getTime()))return 'Date to be announced';return d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
 function renderChampionship(){
 var root=$('championshipContent');root.textContent='';
 if(!state.championships.length){root.appendChild(make('div','empty-state','No active Championship editions have been published yet.'));return;}
 state.championships.forEach(edition=>{
-var card=make('section','panel'),periods=edition.periods||{},now=Date.now(),current='Between phases';
-[['Spotlight',periods.spotlight],['Qualification',periods.qualification],['Group phase',null],['Finals',periods.finals]].forEach(pair=>{
-var p=pair[1]||{},start=Date.parse(p.startsAt||''),end=Date.parse(p.endsAt||'');
-if(Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&now<=end)current=pair[0];
-});
-(edition.groups||[]).forEach(group=>{var p=group.period||periods.groups&&periods.groups[group.id]||{},start=Date.parse(p.startsAt||''),end=Date.parse(p.endsAt||'');if(Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&now<=end)current='Group phase · '+group.name;});
-card.append(make('h2','',edition.name+' · '+edition.code),make('div','championship-meta',edition.theme||'Championship edition'),make('div','championship-phase','Current phase: '+current));
-[['Spotlight',periods.spotlight],['Qualification',periods.qualification],['Finals',periods.finals]].forEach(pair=>{var p=pair[1]||{},phase=make('div','championship-phase');phase.append(make('strong','',pair[0]),make('div','championship-meta',(p.startsAt||'Date to be announced')+' → '+(p.endsAt||'Date to be announced')));card.appendChild(phase);});
-var q=edition.qualification||{};['A','B'].forEach(set=>{var charts=q.enabled?(q[set]||[]):set==='A'?(q.A||[]):[];if(charts.length){card.appendChild(make('h3','','Qualification'+(q.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
-var gs=edition.groupStage||{};['A','B'].forEach(set=>{var charts=gs.enabled?(gs[set]||[]):set==='A'?(gs.A||[]):[];if(charts.length){card.appendChild(make('h3','','Group stage'+(gs.enabled?' · Set '+set:'')));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});
+var card=make('section','panel'),periods=edition.periods||{},now=Date.now(),phases=[['Spotlight',periods.spotlight,'spotlight'],['Qualification',periods.qualification,'qualification'],['Finals',periods.finals,'finals']],current='Between phases',upcoming=[];
+(edition.groups||[]).forEach(group=>{var p=group.period||periods.groups&&periods.groups[group.id]||{};if(p.startsAt&&p.endsAt)phases.push(['Group · '+group.name,p,'group']);});
+phases.forEach(pair=>{var p=pair[1]||{},start=Date.parse(p.startsAt||''),end=Date.parse(p.endsAt||'');if(Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&now<=end)current=pair[0];if(Number.isFinite(start)&&start>now)upcoming.push({name:pair[0],start:start,end:end,period:p});});
+card.append(make('h2','',edition.name),make('div','championship-meta',edition.theme||'Championship'),make('div','championship-phase','Current phase: '+current));
+var participant=(edition.participants||[]).some(p=>String(p.handle)===String(state.handle));
+if(participant&&upcoming.length){var next=make('div','championship-phase');next.appendChild(make('strong','','Upcoming phases'));upcoming.sort((a,b)=>a.start-b.start).forEach(p=>next.appendChild(make('div','championship-meta',p.name+' · '+formatChampionshipDate(p.period.startsAt)+' → '+formatChampionshipDate(p.period.endsAt))));card.appendChild(next);}
+var q=edition.qualification||{},hasQ=(q.A||[]).length||(q.B||[]).length;
+if(hasQ){card.appendChild(make('h3','','Set List'+(q.enabled&&((q.A||[]).length||(q.B||[]).length)?'':' · Single set')));['A','B'].forEach(set=>{var charts=q[set]||[];if(charts.length){if(q.enabled)card.appendChild(make('h4','', 'Set '+set));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});}
 var fs=edition.finalsCharts||{},finals=fs.separateBrackets?[...(fs.upper||[]),...(fs.lower||[])]:fs.standard||[];
-if(finals.length){card.appendChild(make('h3','','Finals'));if(fs.separateBrackets){card.appendChild(make('h4','','Upper bracket'));(fs.upper||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));card.appendChild(make('h4','','Lower bracket'));(fs.lower||[]).forEach(c=>card.appendChild(renderChampionshipChart(c)));}else finals.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
-(edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+' · Set '+group.set));var p=group.period||periods.groups&&periods.groups[group.id]||{};g.appendChild(make('div','championship-meta',(p.startsAt||'Schedule pending')+' → '+(p.endsAt||'Schedule pending')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);(u.results||[]).forEach(result=>{var detail=make('div','championship-meta',(result.label||result.phase)+': '+(result.value||'')+(result.note?' · '+result.note:''));g.appendChild(detail);});});card.appendChild(g);});
+if(finals.length){card.appendChild(make('h3','','Song Pool · Finals'));if(fs.separateBrackets){if((fs.upper||[]).length){card.appendChild(make('h4','','Upper Bracket Set'));fs.upper.forEach(c=>card.appendChild(renderChampionshipChart(c)));}if((fs.lower||[]).length){card.appendChild(make('h4','','Lower Bracket Set'));fs.lower.forEach(c=>card.appendChild(renderChampionshipChart(c)));}}else finals.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
+(edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+(group.set==='B'?' · Set B':'')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);(u.results||[]).forEach(result=>g.appendChild(make('div','championship-meta',(result.label||result.phase)+': '+(result.value||'')+(result.note?' · '+result.note:''))));});card.appendChild(g);});
 root.appendChild(card);
 });
 }
