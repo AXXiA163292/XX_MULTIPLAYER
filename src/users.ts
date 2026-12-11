@@ -5,6 +5,7 @@ export type DirectoryUser = {
     displayName: string
     discordId: string
     active: boolean
+    rankedMatch: boolean
     createdAt: string
     updatedAt: string
 }
@@ -38,6 +39,7 @@ export function normalizeDirectoryUser(value: unknown): DirectoryUser | null {
         displayName: cleanText(raw.displayName, 48),
         discordId,
         active: raw.active !== false,
+        rankedMatch: raw.rankedMatch !== false,
         createdAt,
         updatedAt: cleanText(raw.updatedAt, 40) || createdAt,
     }
@@ -107,5 +109,5 @@ export async function readDirectoryUsers(env: Env): Promise<DirectoryUser[]> {
 }
 
 export function isDirectoryRankedUser(user: DirectoryUser): boolean {
-    return user.active && /^[0-9]{1,32}$/.test(user.discordId)
+    return user.active && user.rankedMatch
 }
