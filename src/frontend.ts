@@ -1434,7 +1434,7 @@ var card=make('section','panel championship-season-card'),periods=edition.period
 card.classList.add('championship-season-'+season);
 var spotlightStart=Date.parse(periods.spotlight&&periods.spotlight.startsAt||''),spotlightEnd=Date.parse(periods.spotlight&&periods.spotlight.endsAt||''),spotlightLive=Number.isFinite(spotlightStart)&&Number.isFinite(spotlightEnd)&&Date.now()>=spotlightStart&&Date.now()<=spotlightEnd;
 card.append(make('h2','championship-season-title',edition.name),make('div','championship-meta championship-season-theme',edition.theme||''));
-if(spotlightLive){var spotlight=make('div','championship-spotlight');spotlight.appendChild(make('h3','','Spotlight Submission'));var browse=make('a','button primary','Brows');browse.href='https://discord.gg/9zgRFWaeU';browse.target='_blank';browse.rel='noopener';spotlight.appendChild(browse);card.appendChild(spotlight);}
+if(spotlightLive){var spotlight=make('div','championship-spotlight');spotlight.appendChild(make('h3','','Spotlight Submission'));var browse=make('a','button primary','Browse');browse.href='https://discord.gg/9zgRFWaeU';browse.target='_blank';browse.rel='noopener';spotlight.appendChild(browse);card.appendChild(spotlight);}
 var qA=q.A||[],qB=q.B||[],qSets=[{title:'Set A',charts:qA,startIndex:0},{title:'Set B',charts:qB,startIndex:qA.length}];
 if(qA.length||qB.length)championshipPhaseSection(card,'Qualification Phase',qSets,'qualification',state.admin||visibility.qualification===true,periods.qualification);
 var groupA=gs.A||[],groupB=gs.B||[],groupSets=[{title:'Set A',charts:groupA},{title:'Set B',charts:groupB}];
