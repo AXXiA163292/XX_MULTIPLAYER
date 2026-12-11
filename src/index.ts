@@ -1051,12 +1051,17 @@ async function resolveChampionshipChartMetadata(chart: any): Promise<any> {
         const jacketUrl = typeof cover === 'string'
             ? (cover.startsWith('/') ? parsed.origin + cover : cover)
             : ''
+        const isOfficial = host === 'sonolus.sbuga.com'
+        const tags = Array.isArray(item.tags) ? item.tags : []
+        const difficultyTag = isOfficial
+            ? tags[0]?.title
+            : tags.find((tag: any) => /^#(easy|normal|hard|expert|master|append)$/i.test(String(tag?.title ?? '')))?.title
         return {
             ...chart,
             title: item.title || chart.title,
             artists: String(item.artists ?? ''),
-            author: String(item.author ?? ''),
-            difficulty: Array.isArray(item.tags) ? String(item.tags[0]?.title ?? '') : '',
+            author: isOfficial ? '' : String(item.author ?? ''),
+            difficulty: String(difficultyTag ?? '').replace(/^#/, ''),
             rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : null,
             jacketUrl: jacketUrl || chart.jacketUrl || '',
         }
