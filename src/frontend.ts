@@ -1375,7 +1375,7 @@ if(chart.rating!==null&&chart.rating!==undefined&&chart.rating!=='')labels.appen
 top.append(img,body);body.append(source,title);if(meta.childNodes.length)body.appendChild(meta);row.appendChild(top);if(labels.childNodes.length)row.appendChild(labels);
 (chart.alternateCharts||[]).slice(0,3).forEach(function(alt){if(!alt||!alt.url)return;var tag=make('a','championship-song-chip championship-alternate-chip difficulty-'+String(alt.difficulty||'').toLowerCase(),[alt.difficulty||'DIFF',alt.rating!==null&&alt.rating!==undefined?'LV.'+alt.rating:''].filter(Boolean).join(' · '));tag.href=alt.url;tag.target='_blank';tag.rel='noopener';tag.addEventListener('click',function(event){event.stopPropagation();});row.appendChild(tag);});return row;
 }
-function renderChampionshipGrid(charts,phase){var grid=make('div','championship-song-grid');charts.forEach((chart,index)=>grid.appendChild(renderChampionshipChart(chart,phase,index)));return grid;}
+function renderChampionshipGrid(charts,phase,startIndex){var grid=make('div','championship-song-grid');charts.forEach((chart,index)=>grid.appendChild(renderChampionshipChart(chart,phase,(startIndex||0)+index)));return grid;}
 function formatChampionshipDate(value){if(!value)return 'Date to be announced';var d=new Date(value);if(!Number.isFinite(d.getTime()))return 'Date to be announced';return d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
 function renderChampionship(){
 var root=$('championshipContent');root.textContent='';
@@ -1388,7 +1388,7 @@ card.append(make('h2','',edition.name),make('div','championship-meta',edition.th
 var participant=(edition.participants||[]).some(p=>String(p.handle)===String(state.handle));
 if(participant&&upcoming.length){var next=make('div','championship-phase');next.appendChild(make('strong','','Upcoming phases'));upcoming.sort((a,b)=>a.start-b.start).forEach(p=>next.appendChild(make('div','championship-meta',p.name+' · '+formatChampionshipDate(p.period.startsAt)+' → '+formatChampionshipDate(p.period.endsAt))));card.appendChild(next);}
 var q=edition.qualification||{},hasQ=(q.A||[]).length||(q.B||[]).length,hasQB=(q.B||[]).length>0;
-if(hasQ){card.appendChild(make('h3','','Set List'));['A','B'].forEach(set=>{var charts=q[set]||[];if(charts.length){if(hasQB)card.appendChild(make('h4','', 'Set '+set));card.appendChild(renderChampionshipGrid(charts,'qualification'));}});}
+if(hasQ){card.appendChild(make('h3','','Set List'));['A','B'].forEach(set=>{var charts=q[set]||[];if(charts.length){if(hasQB)card.appendChild(make('h4','', 'Set '+set));card.appendChild(renderChampionshipGrid(charts,'qualification',set==='B'?(q.A||[]).length:0));}});}
 var fs=edition.finalsCharts||{},finalA=fs.standard||[],finalB=fs.upper||[],hasFinalB=finalB.length>0;
 var gs=edition.groupStage||{},groupA=gs.A||[],groupB=gs.B||[];
 if(groupA.length||groupB.length){card.appendChild(make('h3','','Song Pool · Group Phase'));if(groupB.length){card.appendChild(make('h4','','Set A'));card.appendChild(renderChampionshipGrid(groupA,'group'));card.appendChild(make('h4','','Set B'));card.appendChild(renderChampionshipGrid(groupB,'group'));}else card.appendChild(renderChampionshipGrid(groupA,'group'));}
