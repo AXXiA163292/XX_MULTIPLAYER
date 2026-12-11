@@ -1108,7 +1108,7 @@ export class Room extends DurableObject<Env> {
                     const groupCharts = storedEdition.groupStage.enabled ? storedEdition.groupStage[set] : storedEdition.groupStage.A
                     const bracket = settings.group.trim().toLowerCase()
                     const finalCharts = storedEdition.finalsCharts.separateBrackets
-                        ? bracket === 'lower' ? storedEdition.finalsCharts.lower : storedEdition.finalsCharts.upper
+                        ? bracket === 'upper' ? storedEdition.finalsCharts.upper : storedEdition.finalsCharts.standard
                         : storedEdition.finalsCharts.standard
                     const groupPool = toSheetCharts(groupCharts)
                     const finalPool = toSheetCharts(finalCharts)
