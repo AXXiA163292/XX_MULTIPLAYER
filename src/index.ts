@@ -1253,7 +1253,10 @@ export default {
 
         if (path === '/api/championship' && req.method === 'GET') {
             const store = await readChampionshipStore(env)
-            return json({ updatedAt: store.updatedAt, editions: store.editions.filter(edition => edition.active) })
+            const directory = await readUserDirectory(env)
+            const names = new Map(directory.users.map(user => [user.handle, user.displayName]))
+            const editions = store.editions.filter(edition => edition.active).map(edition => ({ ...edition, participants: edition.participants.map(participant => ({ ...participant, displayName: names.get(participant.handle) || participant.handle })) }))
+            return json({ updatedAt: store.updatedAt, editions })
         }
 
         if (path === '/api/admin/championship' && req.method === 'GET') {
