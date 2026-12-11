@@ -1067,7 +1067,7 @@ async function resolveChampionshipChartMetadata(chart: any): Promise<any> {
             previewUrl: (() => { const preview = item.preview?.url || item.track_pre?.url || item.trackPre?.url || ''; return typeof preview === 'string' ? (preview.startsWith('/') ? parsed.origin + preview : preview) : ''; })(),
         }
         if (Array.isArray(chart.alternateUrls) && chart.alternateUrls.length) {
-            resolvedChart.alternateCharts = await Promise.all(chart.alternateUrls.filter((url: string) => Boolean(String(url).trim())).slice(0, 1).map((url: string, index: number) => resolveChampionshipChartMetadata({ id: chart.id + '-alternate-' + index, url })))
+            resolvedChart.alternateCharts = await Promise.all(chart.alternateUrls.filter((url: string) => Boolean(String(url).trim())).slice(0, 2).map((url: string, index: number) => resolveChampionshipChartMetadata({ id: chart.id + '-alternate-' + index, url })))
         }
         return resolvedChart
     } catch (error) {

@@ -99,7 +99,7 @@ const cleanPeriod = (value: unknown): PhasePeriod => {
     }
 }
 
-const cleanChart = (value: unknown, index: number): ChampionshipChart | null => {
+const cleanChart = (value: unknown, index: number, maxAlternateUrls = 0): ChampionshipChart | null => {
     if (!value || typeof value !== 'object') return null
     const raw = value as Record<string, unknown>
     const url = cleanText(raw.url, 1000)
@@ -109,13 +109,13 @@ const cleanChart = (value: unknown, index: number): ChampionshipChart | null => 
             if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
         } catch { return null }
     }
-    const alternateUrls = Array.isArray(raw.alternateUrls) ? raw.alternateUrls.slice(0, 1).map(value => cleanText(value, 1000)) : []
+    const alternateUrls = Array.isArray(raw.alternateUrls) ? raw.alternateUrls.slice(0, maxAlternateUrls).map(value => cleanText(value, 1000)) : []
     return { id: cleanText(raw.id, 48) || `chart-${index + 1}`, url, title: cleanText(raw.title, 120), jacketUrl: cleanText(raw.jacketUrl, 1000), ...(alternateUrls.some(Boolean) ? { alternateUrls } : {}) }
 }
-const cleanCharts = (value: unknown, max = 12): ChampionshipChart[] =>
+const cleanCharts = (value: unknown, max = 12, maxAlternateUrls = 0): ChampionshipChart[] =>
     Array.isArray(value)
         ? Array.from({ length: Math.min(value.length, max) }, (_, index) =>
-            cleanChart(value[index], index) ?? {
+            cleanChart(value[index], index, maxAlternateUrls) ?? {
                 id: `chart-${index + 1}`,
                 url: '',
                 title: '',
@@ -123,15 +123,15 @@ const cleanCharts = (value: unknown, max = 12): ChampionshipChart[] =>
             },
         )
         : []
-const cleanSets = (value: unknown, maxCharts = 6): ChampionshipChartSets => {
+const cleanSets = (value: unknown, maxCharts = 6, maxAlternateUrls = 0): ChampionshipChartSets => {
     const raw = value && typeof value === 'object'
         ? value as Record<string, unknown>
         : {}
 
     return {
         enabled: raw.enabled === true,
-        A: cleanCharts(raw.A, maxCharts),
-        B: cleanCharts(raw.B, maxCharts),
+        A: cleanCharts(raw.A, maxCharts, maxAlternateUrls),
+        B: cleanCharts(raw.B, maxCharts, maxAlternateUrls),
     }
 }
 
@@ -248,8 +248,8 @@ export function normalizeChampionshipEdition(value: unknown): ChampionshipEditio
             groups: groupPeriods,
             finals: cleanPeriod(periodsRaw.finals),
         },
-        qualification: cleanSets(raw.qualification, 6),
-        groupStage: cleanSets(raw.groupStage, 6),
+        qualification: cleanSets(raw.qualification, 6, 2),
+        groupStage: cleanSets(raw.groupStage, 6, 0),
         finalsCharts: {
             separateBrackets: finalsRaw.separateBrackets === true,
             standard: cleanCharts(finalsRaw.standard, 4),
