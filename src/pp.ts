@@ -241,8 +241,7 @@ export function calculatePP(
 
     const appendMultiplier =
         difficulty === 'APPEND' &&
-        c.append.enabled &&
-        true
+        c.append.enabled
             ? 1 + Math.pow(
                 (c.append.referenceRating - rating) /
                     c.append.divisor,
