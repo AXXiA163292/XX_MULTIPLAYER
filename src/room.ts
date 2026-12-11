@@ -2659,18 +2659,11 @@ export class Room extends DurableObject<Env> {
             master,
             lead,
             options: [
-                ...(isMaster
-                    ? roomFormsForType(
-                        state.settings.type,
-                        this.hostIsTournament(),
-                        state.editionOptions,
-                    )
-                    : [{
-                        type: state.settings.type,
-                        title: 'Room',
-                        requireConfirmation: false,
-                        options: [],
-                    }]),
+                ...roomFormsForType(
+                    state.settings.type,
+                    this.hostIsTournament(),
+                    state.editionOptions,
+                ),
                 ...(isOwner ? [closeRoomForm] : []),
             ],
             optionValues: isOwner && !isMaster
