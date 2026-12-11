@@ -37,7 +37,6 @@ export function normalizeRegisteredUsers(value: unknown): RegisteredUser[] {
         const discordId = String(item.discordId ?? '').trim()
 
         if (!handle || !/^[0-9]+$/.test(handle)) continue
-        if (!discordId) continue
         if (handle.length > 24 || discordId.length > 32) continue
         if (discordId && !/^[0-9]+$/.test(discordId)) continue
         if (handles.has(handle)) continue
