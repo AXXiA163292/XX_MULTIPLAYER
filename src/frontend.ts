@@ -1375,6 +1375,7 @@ if(chart.rating!==null&&chart.rating!==undefined&&chart.rating!=='')labels.appen
 var link=make('a','championship-open-chart','Open chart');link.href=chart.url;link.target='_blank';link.rel='noopener';
 top.append(img,body);body.append(source,title);if(meta.childNodes.length)body.appendChild(meta);row.appendChild(top);if(labels.childNodes.length)row.appendChild(labels);row.appendChild(link);return row;
 }
+function renderChampionshipGrid(charts){var grid=make('div','championship-song-grid');charts.forEach(chart=>grid.appendChild(renderChampionshipChart(chart)));return grid;}
 function formatChampionshipDate(value){if(!value)return 'Date to be announced';var d=new Date(value);if(!Number.isFinite(d.getTime()))return 'Date to be announced';return d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
 function renderChampionship(){
 var root=$('championshipContent');root.textContent='';
@@ -1387,11 +1388,11 @@ card.append(make('h2','',edition.name),make('div','championship-meta',edition.th
 var participant=(edition.participants||[]).some(p=>String(p.handle)===String(state.handle));
 if(participant&&upcoming.length){var next=make('div','championship-phase');next.appendChild(make('strong','','Upcoming phases'));upcoming.sort((a,b)=>a.start-b.start).forEach(p=>next.appendChild(make('div','championship-meta',p.name+' · '+formatChampionshipDate(p.period.startsAt)+' → '+formatChampionshipDate(p.period.endsAt))));card.appendChild(next);}
 var q=edition.qualification||{},hasQ=(q.A||[]).length||(q.B||[]).length,hasQB=(q.B||[]).length>0;
-if(hasQ){card.appendChild(make('h3','','Set List'));['A','B'].forEach(set=>{var charts=q[set]||[];if(charts.length){if(hasQB)card.appendChild(make('h4','', 'Set '+set));charts.forEach(c=>card.appendChild(renderChampionshipChart(c)));}});}
+if(hasQ){card.appendChild(make('h3','','Set List'));['A','B'].forEach(set=>{var charts=q[set]||[];if(charts.length){if(hasQB)card.appendChild(make('h4','', 'Set '+set));card.appendChild(renderChampionshipGrid(charts));}});}
 var fs=edition.finalsCharts||{},finalA=fs.standard||[],finalB=fs.upper||[],hasFinalB=finalB.length>0;
 var gs=edition.groupStage||{},groupA=gs.A||[],groupB=gs.B||[];
-if(groupA.length||groupB.length){card.appendChild(make('h3','','Song Pool · Group Phase'));if(groupB.length){card.appendChild(make('h4','','Set A'));groupA.forEach(c=>card.appendChild(renderChampionshipChart(c)));card.appendChild(make('h4','','Set B'));groupB.forEach(c=>card.appendChild(renderChampionshipChart(c)));}else groupA.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
-if(finalA.length||finalB.length){card.appendChild(make('h3','','Song Pool · Finals'));if(hasFinalB){card.appendChild(make('h4','','Set A · Lower Bracket'));finalA.forEach(c=>card.appendChild(renderChampionshipChart(c)));card.appendChild(make('h4','','Set B · Upper Bracket'));finalB.forEach(c=>card.appendChild(renderChampionshipChart(c)));}else finalA.forEach(c=>card.appendChild(renderChampionshipChart(c)));}
+if(groupA.length||groupB.length){card.appendChild(make('h3','','Song Pool · Group Phase'));if(groupB.length){card.appendChild(make('h4','','Set A'));card.appendChild(renderChampionshipGrid(groupA));card.appendChild(make('h4','','Set B'));card.appendChild(renderChampionshipGrid(groupB));}else card.appendChild(renderChampionshipGrid(groupA));}
+if(finalA.length||finalB.length){card.appendChild(make('h3','','Song Pool · Finals'));if(hasFinalB){card.appendChild(make('h4','','Set A · Lower Bracket'));card.appendChild(renderChampionshipGrid(finalA));card.appendChild(make('h4','','Set B · Upper Bracket'));card.appendChild(renderChampionshipGrid(finalB));}else card.appendChild(renderChampionshipGrid(finalA));}
 (edition.groups||[]).forEach(group=>{var g=make('div','championship-group');g.appendChild(make('strong','',group.name+(group.set==='B'?' · Set B':'')));(edition.participants||[]).filter(u=>u.groupId===group.id).forEach(u=>{var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle),make('span','championship-meta','SK!LL '+(u.skill??'—')));g.appendChild(person);(u.results||[]).forEach(result=>g.appendChild(make('div','championship-meta',(result.label||result.phase)+': '+(result.value||'')+(result.note?' · '+result.note:''))));});card.appendChild(g);});
 root.appendChild(card);
 });
