@@ -131,7 +131,7 @@ export type RankReceipt = {
 export const isRegistered = (
     handle: string,
     users: readonly RegisteredUser[] = DEFAULT_REGISTERED_USERS,
-) => users.some(user => user.handle === String(handle).trim() && Boolean(user.discordId))
+) => users.some(user => user.handle === String(handle).trim())
 
 export const isRankedTier = (tier: string) =>
     (RANKING_SETTINGS.tiers as readonly string[])
