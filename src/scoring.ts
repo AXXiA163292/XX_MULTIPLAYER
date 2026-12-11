@@ -123,6 +123,8 @@ export function roundPoints(
         miss: result.miss,
         combo: result.combo,
         difficulty: round?.difficulty,
+        constantSource: round?.constantSource,
+        speed: 1,
     }).pp
 }
 
