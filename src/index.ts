@@ -1027,6 +1027,45 @@ async function remoteLevelDetails(
     }
 }
 
+async function resolveChampionshipChartMetadata(chart: any): Promise<any> {
+    const rawUrl = String(chart?.url ?? '').trim()
+    if (!rawUrl) return chart
+    try {
+        const parsed = new URL(rawUrl.replace(/^sonolus:\/\//i, 'https://'))
+        const host = parsed.hostname.toLowerCase()
+        const allowed = host === 'sonolus.sbuga.com' || host === 'untitledcharts.com' || host.endsWith('.untitledcharts.com')
+        if (!allowed) return chart
+        const match = parsed.pathname.match(/\/levels\/([^/]+)\/?$/)
+        if (!match) return chart
+        const levelName = decodeURIComponent(match[1]!)
+        const endpoint = parsed.origin + '/sonolus/levels/' + encodeURIComponent(levelName)
+        const response = await fetch(endpoint, {
+            headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+            signal: AbortSignal.timeout(8000),
+        })
+        if (!response.ok) return chart
+        const data: any = await response.json()
+        const item = data?.item ?? data
+        if (!item || typeof item.title !== 'string') return chart
+        const cover = item.cover?.url || item.thumbnail?.url || item.engine?.thumbnail?.url || ''
+        const jacketUrl = typeof cover === 'string'
+            ? (cover.startsWith('/') ? parsed.origin + cover : cover)
+            : ''
+        return {
+            ...chart,
+            title: item.title || chart.title,
+            artists: String(item.artists ?? ''),
+            author: String(item.author ?? ''),
+            difficulty: Array.isArray(item.tags) ? String(item.tags[0]?.title ?? '') : '',
+            rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : null,
+            jacketUrl: jacketUrl || chart.jacketUrl || '',
+        }
+    } catch (error) {
+        console.warn('Could not resolve Championship chart metadata:', rawUrl, error)
+        return chart
+    }
+}
+
 async function remoteLevelItem(
     chart: SheetChart,
 ): Promise<RemoteLevelItem | null> {
@@ -1255,7 +1294,57 @@ export default {
             const store = await readChampionshipStore(env)
             const directory = await readUserDirectory(env)
             const names = new Map(directory.users.map(user => [user.handle, user.displayName]))
-            const editions = store.editions.filter(edition => edition.active).map(edition => ({ ...edition, participants: edition.participants.map(participant => ({ ...participant, displayName: names.get(participant.handle) || participant.handle })) }))
+            const isSpoilerAdmin = await isWebsiteAdmin(req, env)
+            const now = Date.now()
+            const editions = await Promise.all(store.editions.filter(edition => edition.active).map(async edition => {
+                const periods = edition.periods || {} as any
+                const groupEnds = (edition.groups || []).map(group => {
+                    const period = group.period || periods.groups?.[group.id]
+                    const end = Date.parse(period?.endsAt || '')
+                    return Number.isFinite(end) ? end : NaN
+                }).filter(Number.isFinite)
+                const groupPhaseEnd = groupEnds.length ? Math.max(...groupEnds) + 30 * 60 * 1000 : Infinity
+                const qualificationLive = Date.parse(periods.qualification?.startsAt || '') <= now
+                const groupPhaseEnded = now >= groupPhaseEnd
+                const finalsMoment = Date.parse(periods.finals?.endsAt || periods.finals?.startsAt || '')
+                const finalsEnded = Number.isFinite(finalsMoment) && now >= finalsMoment
+                const publicEdition: any = {
+                    ...edition,
+                    participants: edition.participants.map(participant => ({
+                        ...participant,
+                        displayName: names.get(participant.handle) || participant.handle,
+                    })),
+                }
+                if (!isSpoilerAdmin) {
+                    if (!qualificationLive) publicEdition.qualification = { ...edition.qualification, A: [], B: [] }
+                    if (!groupPhaseEnded) publicEdition.groupStage = { ...edition.groupStage, A: [], B: [] }
+                    if (!finalsEnded) publicEdition.finalsCharts = { ...edition.finalsCharts, standard: [], upper: [], lower: [] }
+                }
+                const charts = [
+                    ...(publicEdition.qualification?.A || []), ...(publicEdition.qualification?.B || []),
+                    ...(publicEdition.groupStage?.A || []), ...(publicEdition.groupStage?.B || []),
+                    ...(publicEdition.finalsCharts?.standard || []), ...(publicEdition.finalsCharts?.upper || []),
+                    ...(publicEdition.finalsCharts?.lower || []),
+                ]
+                const resolved = await Promise.all(charts.map(resolveChampionshipChartMetadata))
+                let cursor = 0
+                const replaceSet = (set: any) => (set || []).map(() => resolved[cursor++] || set[cursor - 1])
+                if (publicEdition.qualification) {
+                    publicEdition.qualification = { ...publicEdition.qualification, A: replaceSet(publicEdition.qualification.A), B: replaceSet(publicEdition.qualification.B) }
+                }
+                if (publicEdition.groupStage) {
+                    publicEdition.groupStage = { ...publicEdition.groupStage, A: replaceSet(publicEdition.groupStage.A), B: replaceSet(publicEdition.groupStage.B) }
+                }
+                if (publicEdition.finalsCharts) {
+                    publicEdition.finalsCharts = {
+                        ...publicEdition.finalsCharts,
+                        standard: replaceSet(publicEdition.finalsCharts.standard),
+                        upper: replaceSet(publicEdition.finalsCharts.upper),
+                        lower: replaceSet(publicEdition.finalsCharts.lower),
+                    }
+                }
+                return publicEdition
+            }))
             return json({ updatedAt: store.updatedAt, editions })
         }
 
