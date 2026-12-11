@@ -8,7 +8,7 @@ Links
 
 - Sonolus Server: https://xx.axxia163292.workers.dev
 - Server Website: https://xx.axxia163292.workers.dev
-- Discord Community: https://discord.gg/xxsrG9G6f
+- Discord Community: https://discord.gg/9zgRFWaeU
 
 Features
 
@@ -143,4 +143,4 @@ XX! Championship is built for the Sonolus and Project SEKAI community.
 
 Join the Discord to follow announcements, participate in events, share results, and connect with other players.
 
-https://discord.gg/xxsrG9G6f
+https://discord.gg/9zgRFWaeU

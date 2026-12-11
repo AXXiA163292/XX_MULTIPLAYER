@@ -1308,49 +1308,83 @@ export default {
             const now = Date.now()
             const editions = await Promise.all(store.editions.filter(edition => edition.active).map(async edition => {
                 const periods = edition.periods || {} as any
-                const groupEnds = (edition.groups || []).map(group => {
+                const groups = edition.groups || []
+                const groupEnds = groups.map(group => {
                     const period = group.period || periods.groups?.[group.id]
                     const end = Date.parse(period?.endsAt || '')
                     return Number.isFinite(end) ? end : NaN
                 }).filter(Number.isFinite)
-                const groupPhaseEnd = edition.groups.length > 0 && groupEnds.length === edition.groups.length ? Math.max(...groupEnds) + 30 * 60 * 1000 : Infinity
-                const qualificationLive = Date.parse(periods.qualification?.startsAt || '') <= now
+                const groupPhaseEnd = groups.length === 0
+                    ? 0
+                    : groupEnds.length === groups.length
+                        ? Math.max(...groupEnds) + 30 * 60 * 1000
+                        : Infinity
                 const groupPhaseEnded = now >= groupPhaseEnd
                 const finalsMoment = Date.parse(periods.finals?.endsAt || periods.finals?.startsAt || '')
                 const finalsEnded = Number.isFinite(finalsMoment) && now >= finalsMoment
                 const publicEdition: any = {
                     ...edition,
+                    chartVisibility: {
+                        qualification: isSpoilerAdmin || groupPhaseEnded,
+                        groupStage: isSpoilerAdmin || groupPhaseEnded,
+                        finals: isSpoilerAdmin || finalsEnded,
+                    },
                     participants: edition.participants.map(participant => ({
                         ...participant,
                         displayName: names.get(participant.handle) || participant.handle,
                     })),
                 }
+                const hideSet = (set: any[]) => (set || []).map((_, index) => ({
+                    id: 'hidden-chart-' + (index + 1),
+                    url: '',
+                    title: '',
+                    jacketUrl: '',
+                }))
                 if (!isSpoilerAdmin) {
-                    if (!qualificationLive) publicEdition.qualification = { ...edition.qualification, A: [], B: [] }
-                    if (!groupPhaseEnded) publicEdition.groupStage = { ...edition.groupStage, A: [], B: [] }
-                    if (!finalsEnded) publicEdition.finalsCharts = { ...edition.finalsCharts, standard: [], upper: [], lower: [] }
+                    if (!groupPhaseEnded) {
+                        publicEdition.qualification = {
+                            ...edition.qualification,
+                            A: hideSet(edition.qualification?.A),
+                            B: hideSet(edition.qualification?.B),
+                        }
+                        publicEdition.groupStage = {
+                            ...edition.groupStage,
+                            A: hideSet(edition.groupStage?.A),
+                            B: hideSet(edition.groupStage?.B),
+                        }
+                    }
+                    if (!finalsEnded) {
+                        publicEdition.finalsCharts = {
+                            ...edition.finalsCharts,
+                            standard: hideSet(edition.finalsCharts?.standard),
+                            upper: hideSet(edition.finalsCharts?.upper),
+                            lower: hideSet(edition.finalsCharts?.lower),
+                        }
+                    }
                 }
-                const charts = [
-                    ...(publicEdition.qualification?.A || []), ...(publicEdition.qualification?.B || []),
-                    ...(publicEdition.groupStage?.A || []), ...(publicEdition.groupStage?.B || []),
-                    ...(publicEdition.finalsCharts?.standard || []), ...(publicEdition.finalsCharts?.upper || []),
-                    ...(publicEdition.finalsCharts?.lower || []),
-                ]
-                const resolved = await Promise.all(charts.map(resolveChampionshipChartMetadata))
-                let cursor = 0
-                const replaceSet = (set: any) => (set || []).map(() => resolved[cursor++] || set[cursor - 1])
+                const resolveSet = async (set: any[]) => Promise.all((set || []).map(chart =>
+                    chart.url ? resolveChampionshipChartMetadata(chart) : chart,
+                ))
                 if (publicEdition.qualification) {
-                    publicEdition.qualification = { ...publicEdition.qualification, A: replaceSet(publicEdition.qualification.A), B: replaceSet(publicEdition.qualification.B) }
+                    publicEdition.qualification = {
+                        ...publicEdition.qualification,
+                        A: await resolveSet(publicEdition.qualification.A),
+                        B: await resolveSet(publicEdition.qualification.B),
+                    }
                 }
                 if (publicEdition.groupStage) {
-                    publicEdition.groupStage = { ...publicEdition.groupStage, A: replaceSet(publicEdition.groupStage.A), B: replaceSet(publicEdition.groupStage.B) }
+                    publicEdition.groupStage = {
+                        ...publicEdition.groupStage,
+                        A: await resolveSet(publicEdition.groupStage.A),
+                        B: await resolveSet(publicEdition.groupStage.B),
+                    }
                 }
                 if (publicEdition.finalsCharts) {
                     publicEdition.finalsCharts = {
                         ...publicEdition.finalsCharts,
-                        standard: replaceSet(publicEdition.finalsCharts.standard),
-                        upper: replaceSet(publicEdition.finalsCharts.upper),
-                        lower: replaceSet(publicEdition.finalsCharts.lower),
+                        standard: await resolveSet(publicEdition.finalsCharts.standard),
+                        upper: await resolveSet(publicEdition.finalsCharts.upper),
+                        lower: await resolveSet(publicEdition.finalsCharts.lower),
                     }
                 }
                 return publicEdition
