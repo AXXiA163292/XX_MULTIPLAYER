@@ -1063,6 +1063,7 @@ async function resolveChampionshipChartMetadata(chart: any): Promise<any> {
             author: isOfficial ? '' : String(item.author ?? ''),
             difficulty: String(difficultyTag ?? '').replace(/^#/, ''),
             rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : null,
+            noteCount: (() => { const rawDescription = item.description; const description = typeof rawDescription === 'string' ? rawDescription : Array.isArray(rawDescription) ? rawDescription.join('\n') : rawDescription && typeof rawDescription === 'object' ? Object.values(rawDescription).filter((v: any) => typeof v === 'string').join('\n') : ''; const match = description.match(/(?:^|\n)\s*(?:#COMBO\s*:\s*#SEPARATOR_COLON\s*:\s*|#COMBO\s*:\s*|Combo\s*(?:•|:)\s*)([\d,]+)/i); const n = match ? Number(match[1].replace(/,/g,'')) : null; return Number.isSafeInteger(n) && n > 0 ? n : null; })(),
             jacketUrl: jacketUrl || chart.jacketUrl || '',
             previewUrl: (() => { const preview = item.preview?.url || item.track_pre?.url || item.trackPre?.url || ''; return typeof preview === 'string' ? (preview.startsWith('/') ? parsed.origin + preview : preview) : ''; })(),
         }
