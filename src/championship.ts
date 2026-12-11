@@ -100,32 +100,18 @@ const cleanPeriod = (value: unknown): PhasePeriod => {
 
 const cleanChart = (value: unknown, index: number): ChampionshipChart | null => {
     if (!value || typeof value !== 'object') return null
-
     const raw = value as Record<string, unknown>
     const url = cleanText(raw.url, 1000)
-    if (!url) return null
-
-    try {
-        const parsed = new URL(url.replace(/^sonolus:\/\//i, 'https://'))
-        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
-    } catch {
-        return null
+    if (url) {
+        try {
+            const parsed = new URL(url.replace(/^sonolus:\/\//i, 'https://'))
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+        } catch { return null }
     }
-
-    const jacketUrl = cleanText(raw.jacketUrl, 1000)
-    return {
-        id: cleanText(raw.id, 48) || `chart-${index + 1}`,
-        url,
-        title: cleanText(raw.title, 120),
-        jacketUrl,
-    }
+    return { id: cleanText(raw.id, 48) || `chart-${index + 1}`, url, title: cleanText(raw.title, 120), jacketUrl: cleanText(raw.jacketUrl, 1000) }
 }
-
 const cleanCharts = (value: unknown, max = 12): ChampionshipChart[] =>
-    Array.isArray(value)
-        ? value.map(cleanChart).filter((chart): chart is ChampionshipChart => chart !== null).slice(0, max)
-        : []
-
+    Array.isArray(value) ? value.map(cleanChart).filter((chart): chart is ChampionshipChart => chart !== null).slice(0, max) : []
 const cleanSets = (value: unknown, maxCharts = 6): ChampionshipChartSets => {
     const raw = value && typeof value === 'object'
         ? value as Record<string, unknown>
