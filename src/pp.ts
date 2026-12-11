@@ -47,15 +47,15 @@ export const PP_SETTINGS = {
 export type PPInput = {
     rating: number
     noteCount: number
-    perfect?: number
+    perfect: number
     great: number
     good: number
     bad: number
     miss: number
     combo: number
     difficulty?: string
-    constantSource?: '39s' | 'custom' | 'rating' | 'judgment' | 'sheet'
     speed?: number
+    constantSource?: '39s' | 'custom' | 'rating' | 'judgment' | 'sheet'
 }
 
 export type PPResult = {
@@ -221,13 +221,15 @@ export function calculatePP(
         speed > PP_SETTINGS.maxSpeed
     ) return zero
 
-    const perfect = input.perfect ?? (
-        nc - input.great - input.good - input.bad - input.miss
-    )
+    const perfect =
+        nc -
+        input.great -
+        input.good -
+        input.bad -
+        input.miss
 
     if (
         perfect < 0 ||
-        perfect + input.great + input.good + input.bad + input.miss !== nc ||
         input.great < 0 ||
         input.good < 0 ||
         input.bad < 0 ||
@@ -241,7 +243,7 @@ export function calculatePP(
     const appendMultiplier =
         difficulty === 'APPEND' &&
         c.append.enabled &&
-        true
+        input.constantSource !== '39s'
             ? 1 + Math.pow(
                 (c.append.referenceRating - rating) /
                     c.append.divisor,

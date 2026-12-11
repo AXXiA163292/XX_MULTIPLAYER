@@ -16,11 +16,6 @@ export type UserDirectoryStore = {
 }
 
 export const USER_DIRECTORY_KEY = 'users/directory.json'
-export const USER_DIRECTORY_SETTINGS_KEY = 'users/settings.json'
-export type UserDirectorySettings = { rankmaRequiresDiscord: boolean }
-export const DEFAULT_USER_DIRECTORY_SETTINGS: UserDirectorySettings = { rankmaRequiresDiscord: true }
-export async function readUserDirectorySettings(env: Env): Promise<UserDirectorySettings> { const bucket=env.COMMUNITY_BUCKET;if(!bucket)return DEFAULT_USER_DIRECTORY_SETTINGS;const obj=await bucket.get(USER_DIRECTORY_SETTINGS_KEY);if(!obj)return DEFAULT_USER_DIRECTORY_SETTINGS;try{const raw=await obj.json<Record<string,unknown>>();return {rankmaRequiresDiscord:raw.rankmaRequiresDiscord!==false}}catch{return DEFAULT_USER_DIRECTORY_SETTINGS} }
-export async function writeUserDirectorySettings(env: Env,value: unknown): Promise<UserDirectorySettings> {const bucket=env.COMMUNITY_BUCKET;if(!bucket)throw new Error('COMMUNITY_BUCKET is not configured.');const raw=value&&typeof value==='object'?value as Record<string,unknown>:{};const settings={rankmaRequiresDiscord:raw.rankmaRequiresDiscord!==false};await bucket.put(USER_DIRECTORY_SETTINGS_KEY,JSON.stringify(settings),{httpMetadata:{contentType:'application/json'}});return settings}
 
 const cleanText = (value: unknown, max: number): string =>
     String(value ?? '').trim().slice(0, max)
@@ -109,6 +104,6 @@ export async function readDirectoryUsers(env: Env): Promise<DirectoryUser[]> {
     return (await readUserDirectory(env)).users
 }
 
-export function isDirectoryRankedUser(user: DirectoryUser, settings: UserDirectorySettings = DEFAULT_USER_DIRECTORY_SETTINGS): boolean {
-    return user.active && (!settings.rankmaRequiresDiscord || /^[0-9]{1,32}$/.test(user.discordId))
+export function isDirectoryRankedUser(user: DirectoryUser): boolean {
+    return user.active && /^[0-9]{1,32}$/.test(user.discordId)
 }
