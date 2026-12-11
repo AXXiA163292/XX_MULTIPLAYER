@@ -35,7 +35,6 @@ import {
 } from './scoring.ts'
 import { readChampionshipEditions } from './championship.ts'
 import {
-    getAvailableEditions,
     getLiveEdition,
     getEditionData,
     getUltimateEditionData,
@@ -1008,17 +1007,13 @@ export class Room extends DurableObject<Env> {
             settings.title = defaultCustomRoomTitle(host.name)
         }
 
-        const championshipEditions = await readChampionshipEditions(this.env).catch((error) => {
+        const championshipEditions = (await readChampionshipEditions(this.env).catch((error) => {
             console.error('[ROOM CONFIG] Could not load Championship editions:', error)
             return []
-        })
+        })).filter(edition => edition.active)
         const requestedName = (settings.edition || getLiveEdition()).trim().toUpperCase()
         const requestedStoredEdition = championshipEditions.find(edition => edition.name.toUpperCase() === requestedName || edition.code.toUpperCase() === requestedName)
-        const legacyEditions = requestedStoredEdition ? [] : await getAvailableEditions().catch((error) => {
-            console.error('[ROOM CONFIG] Could not load legacy edition options:', error)
-            return []
-        })
-        const editionOptions = [...championshipEditions.map(edition => edition.name), ...legacyEditions.filter(name => /^ULTIMATE\\s+\\d{4}$/i.test(name))].filter((name, index, all) => all.indexOf(name) === index)
+        const editionOptions = championshipEditions.map(edition => edition.name)
 
         this.st.editionOptions = editionOptions
 
@@ -1035,7 +1030,7 @@ export class Room extends DurableObject<Env> {
             settings.group = (settings.group ?? '').trim()
 
             if (!settings.edition) {
-                console.error('[ROOM CONFIG] No valid edition available in Sheets.')
+                console.error('[ROOM CONFIG] No active Championship edition is available in the R2 edition store.')
                 return false
             }
 
@@ -1112,8 +1107,8 @@ export class Room extends DurableObject<Env> {
                         ultimateParticipants: [],
                     }
                 } else {
-                    editionData = await getEditionData(settings.edition)
-                    poolCharts = chartsForTournament(editionData, settings.group)
+                    console.error('[ROOM CONFIG] Selected tournament edition is not present in the active Championship store:', settings.edition)
+                    return false
                 }
             }
         } catch (error) {
