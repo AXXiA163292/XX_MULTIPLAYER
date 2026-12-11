@@ -43,6 +43,7 @@ export type ChampionshipParticipant = {
     groupId: string
     skill: number | null
     results: ChampionshipResult[]
+    qualificationScores: { chartId: string; great: number; good: number; miss: number; combo: number }[]
 }
 
 export type ChampionshipEdition = {
@@ -175,6 +176,7 @@ const cleanParticipant = (value: unknown): ChampionshipParticipant | null => {
             ? Math.min(skill, 100000)
             : null,
         results: cleanResults(raw.results),
+        qualificationScores: Array.isArray(raw.qualificationScores) ? raw.qualificationScores.flatMap((entry) => { if (!entry || typeof entry !== 'object') return []; const score = entry as Record<string, unknown>; const count = (key: string) => { const n = Number(score[key] ?? 0); return Number.isFinite(n) ? Math.max(0, Math.min(1000000, Math.floor(n))) : 0 }; return [{ chartId: cleanText(score.chartId, 1000), great: count('great'), good: count('good'), miss: count('miss'), combo: count('combo') }]; }).slice(0, 24) : [],
     }
 }
 
@@ -246,7 +248,7 @@ export function normalizeChampionshipEdition(value: unknown): ChampionshipEditio
             spotlight: cleanPeriod(periodsRaw.spotlight),
             qualification: cleanPeriod(periodsRaw.qualification),
             groups: groupPeriods,
-            finals: cleanPeriod(periodsRaw.finals),
+            finals: (() => { const period = cleanPeriod(periodsRaw.finals); if (!period.endsAt && period.startsAt) { const start = Date.parse(period.startsAt); if (Number.isFinite(start)) period.endsAt = new Date(start + 30 * 60_000).toISOString() } return period })(),
         },
         qualification: cleanSets(raw.qualification, 6, 2),
         groupStage: cleanSets(raw.groupStage, 6, 0),
