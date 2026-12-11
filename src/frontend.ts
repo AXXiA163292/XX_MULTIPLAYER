@@ -384,11 +384,11 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 @media(max-width:420px){.championship-chart{height:76px;min-height:76px;max-height:76px}.championship-jacket{width:76px;height:76px;flex-basis:76px}.championship-song-details{height:76px;padding:6px}.championship-chart-source{top:4px;right:5px;font-size:8px}}
 
 /* Championship typography refinement */
-.championship-song-title{font-family:'Montserrat',sans-serif;font-size:clamp(16px,2.55vw,23px);font-weight:900;line-height:1.04;letter-spacing:-.025em}
-.champ-song-modal-info h2{font-family:'Montserrat',sans-serif;font-size:clamp(25px,6.2vw,38px);font-weight:900;line-height:1.02;letter-spacing:-.025em}
+.championship-song-title{font-family:'Red Hat Display',sans-serif;font-size:clamp(16px,2.55vw,23px);font-weight:800;line-height:1.04;letter-spacing:-.025em}
+.champ-song-modal-info h2{font-family:'Red Hat Display',sans-serif;font-size:clamp(25px,6.2vw,38px);font-weight:800;line-height:1.02;letter-spacing:-.025em}
 .championship-song-meta{font-size:11.5px;font-weight:600;line-height:1.18;gap:2px}
 .championship-chart-source{font-size:10px;font-weight:900;padding:3px 7px}
-.championship-song-difficulty{font-size:14px;font-weight:900}
+.championship-song-difficulty{font-family:'Red Hat Display',sans-serif;font-size:14px;font-weight:700}
 .championship-song-title{font-family:'Montserrat',sans-serif;font-size:clamp(16px,2.55vw,23px);font-weight:900;line-height:1.04;letter-spacing:-.025em}.champ-song-modal-info h2{font-family:'Montserrat',sans-serif;font-size:clamp(25px,6.2vw,38px);font-weight:900;line-height:1.02;letter-spacing:-.025em}.championship-song-meta{font-size:12px;font-weight:700;line-height:1.2}.championship-chart-source{font-size:10px;font-weight:900;letter-spacing:.055em}.champ-song-modal-info div{font-size:13px;font-weight:700}.champ-song-difficulty-buttons{gap:8px}.champ-song-difficulty-button{font-size:13px;font-weight:900}
 .champ-song-modal-info div{font-size:13px;font-weight:700;line-height:1.3}
 .champ-song-difficulty-button{font-size:13px;font-weight:900}
