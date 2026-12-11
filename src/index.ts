@@ -1300,7 +1300,7 @@ export default {
             try { body = await req.json() } catch { return message(400, 'Invalid PP input.') }
             const keys = ['rating', 'noteCount', 'great', 'good', 'bad', 'miss', 'combo']
             if (keys.some(key => !Number.isFinite(Number(body?.[key])))) return message(400, 'All numeric fields are required.')
-            const result = calculatePP({ rating: Number(body.rating), noteCount: Number(body.noteCount), perfect: 0, great: Number(body.great), good: Number(body.good), bad: Number(body.bad), miss: Number(body.miss), combo: Number(body.combo), difficulty: String(body.difficulty ?? 'MASTER'), speed: Number(body.speed ?? 1), constantSource: body.constantSource === '39s' ? '39s' : body.constantSource === 'custom' ? 'custom' : 'rating' })
+            const result = calculatePP({ rating: Number(body.rating), noteCount: Number(body.noteCount), ...(body.perfect !== undefined && body.perfect !== '' ? { perfect: Number(body.perfect) } : {}), great: Number(body.great), good: Number(body.good), bad: Number(body.bad), miss: Number(body.miss), combo: Number(body.combo), difficulty: String(body.difficulty ?? 'MASTER') })
             if (!result.pp && (Number(body.noteCount) <= 0 || Number(body.combo) > Number(body.noteCount))) return message(400, 'Check note count and max combo.')
             return json(result)
         }
