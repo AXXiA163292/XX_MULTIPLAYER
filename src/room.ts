@@ -1082,12 +1082,27 @@ export class Room extends DurableObject<Env> {
             } else if (settings.type === 'tournament') {
                 const storedEdition = championshipEditions.find(edition => edition.name.toUpperCase() === settings.edition.toUpperCase() || edition.code.toUpperCase() === settings.edition.toUpperCase())
                 if (storedEdition) {
-                    const toSheetCharts = (items: typeof storedEdition.groupStage.A): SheetChart[] => items.map(chart => {
-                        const parsed = new URL(chart.url.replace(/^sonolus:\/\//i, 'https://'))
-                        const match = parsed.pathname.match(/\/levels\/([^/]+)\/?$/i)
-                        const name = match ? decodeURIComponent(match[1]!) : ''
-                        return { id: chart.id, url: chart.url, address: parsed.origin, name, displayTitle: chart.title || name, coverUrl: chart.jacketUrl || null }
-                    }).filter(chart => chart.name)
+                    const toSheetCharts = (items: typeof storedEdition.groupStage.A): SheetChart[] => items.flatMap(chart => {
+                        const rawUrl = String(chart.url ?? '').trim()
+                        if (!rawUrl) return []
+                        try {
+                            const parsed = new URL(rawUrl.replace(/^sonolus:\/\//i, 'https://'))
+                            const match = parsed.pathname.match(/\/levels\/([^/]+)\/?$/i)
+                            const name = match ? decodeURIComponent(match[1]!) : ''
+                            if (!name) return []
+                            return [{
+                                id: chart.id,
+                                url: rawUrl,
+                                address: parsed.origin,
+                                name,
+                                displayTitle: chart.title || name,
+                                coverUrl: chart.jacketUrl || null,
+                            }]
+                        } catch (error) {
+                            console.warn('[ROOM CONFIG] Skipping invalid Championship chart URL:', chart.id, rawUrl, error)
+                            return []
+                        }
+                    })
                     const group = storedEdition.groups.find(item => item.id === settings.group || item.name.toLowerCase() === settings.group.toLowerCase())
                     const set = group?.set ?? 'A'
                     const groupCharts = storedEdition.groupStage.enabled ? storedEdition.groupStage[set] : storedEdition.groupStage.A
