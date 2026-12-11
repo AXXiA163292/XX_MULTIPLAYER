@@ -1107,9 +1107,19 @@ export class Room extends DurableObject<Env> {
                     const set = group?.set ?? 'A'
                     const groupCharts = storedEdition.groupStage.enabled ? storedEdition.groupStage[set] : storedEdition.groupStage.A
                     const bracket = settings.group.trim().toLowerCase()
+                    const standardFinalCharts = storedEdition.finalsCharts.standard || []
+                    const legacyLowerFinalCharts = storedEdition.finalsCharts.lower || []
+                    const standardWithLegacyFallback = Array.from(
+                        { length: Math.max(standardFinalCharts.length, legacyLowerFinalCharts.length) },
+                        (_, index) => {
+                            const standard = standardFinalCharts[index]
+                            const legacy = legacyLowerFinalCharts[index]
+                            return standard && String(standard.url || '').trim() ? standard : legacy || standard
+                        },
+                    ).filter((chart): chart is NonNullable<typeof chart> => Boolean(chart))
                     const finalCharts = storedEdition.finalsCharts.separateBrackets
-                        ? bracket === 'upper' ? storedEdition.finalsCharts.upper : storedEdition.finalsCharts.standard
-                        : storedEdition.finalsCharts.standard
+                        ? bracket === 'upper' ? storedEdition.finalsCharts.upper : standardWithLegacyFallback
+                        : standardWithLegacyFallback
                     const groupPool = toSheetCharts(groupCharts)
                     const finalPool = toSheetCharts(finalCharts)
                     poolCharts = bracket === 'upper' || bracket === 'lower' ? finalPool : settings.group ? groupPool : finalPool
