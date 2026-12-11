@@ -47,7 +47,7 @@ export const PP_SETTINGS = {
 export type PPInput = {
     rating: number
     noteCount: number
-    perfect: number
+    perfect?: number
     great: number
     good: number
     bad: number
@@ -220,12 +220,7 @@ export function calculatePP(
         speed > PP_SETTINGS.maxSpeed
     ) return zero
 
-    const perfect =
-        nc -
-        input.great -
-        input.good -
-        input.bad -
-        input.miss
+    const perfect = input.perfect ?? (nc - input.great - input.good - input.bad - input.miss)
 
     if (
         perfect < 0 ||
