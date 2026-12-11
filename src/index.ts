@@ -76,13 +76,13 @@ const REGISTERED_USERS_KEY = 'ranking/registered-users.json'
 
 async function readRegisteredUsers(env: WorkerEnv) {
     const bucket = communityBucket(env)
-    if (!bucket) return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
+    if (!bucket) return DEFAULT_REGISTERED_USERS.map(user => ({ ...user }))
 
     const object = await bucket.get(REGISTERED_USERS_KEY)
     if (!object) return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
 
     try {
-        return normalizeRegisteredUsers(await object.json()).filter(user => Boolean(user.discordId))
+        return normalizeRegisteredUsers(await object.json())
     } catch {
         return DEFAULT_REGISTERED_USERS.filter(user => user.discordId).map(user => ({ ...user }))
     }
