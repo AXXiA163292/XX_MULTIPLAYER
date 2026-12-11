@@ -109,5 +109,5 @@ export async function readDirectoryUsers(env: Env): Promise<DirectoryUser[]> {
 }
 
 export function isDirectoryRankedUser(user: DirectoryUser): boolean {
-    return user.active && user.rankedMatch
+    return user.rankedMatch
 }
