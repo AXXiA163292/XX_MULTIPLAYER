@@ -224,6 +224,7 @@ export function calculatePP(
 
     if (
         perfect < 0 ||
+        perfect + input.great + input.good + input.bad + input.miss !== nc ||
         input.great < 0 ||
         input.good < 0 ||
         input.bad < 0 ||
