@@ -1276,7 +1276,7 @@ export default {
             if (!(await isWebsiteAdmin(req, env))) return message(403, 'Administrator only.')
             const stored = await readUserDirectory(env)
             const users = stored.users.length ? stored.users : DEFAULT_REGISTERED_USERS.map(user => ({ handle: user.handle, displayName: '', discordId: user.discordId, active: true, createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }))
-            return json({ users })
+            return json({ users, requireDiscordUid: stored.requireDiscordUid })
         }
 
         if (path === '/api/admin/users' && req.method === 'PUT') {
@@ -1284,11 +1284,11 @@ export default {
             let body: any
             try { body = await req.json() } catch { return message(400, 'Invalid user directory data.') }
             if (!Array.isArray(body?.users)) return message(400, 'A users array is required.')
-            const directory = normalizeUserDirectory({ users: body.users })
+            const directory = normalizeUserDirectory({ users: body.users, requireDiscordUid: body.requireDiscordUid !== false })
             if (directory.users.length !== body.users.length) return message(400, 'Some users have invalid or duplicate handles or Discord IDs.')
             try {
                 const saved = await writeUserDirectory(env, directory)
-                const registered = saved.users.filter(isDirectoryRankedUser).map(user => ({ handle: user.handle, discordId: user.discordId }))
+                const registered = saved.users.filter(user => user.active && (!saved.requireDiscordUid || isDirectoryRankedUser(user))).map(user => ({ handle: user.handle, discordId: user.discordId }))
                 const bucket = communityBucket(env)
                 if (bucket) await bucket.put(REGISTERED_USERS_KEY, JSON.stringify(registered), { httpMetadata: { contentType: 'application/json' } })
                 return json({ ok: true, users: saved.users, registeredUsers: registered })
