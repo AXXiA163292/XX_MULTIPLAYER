@@ -11,6 +11,7 @@ export type DirectoryUser = {
 
 export type UserDirectoryStore = {
     version: 1
+    requireDiscordUid: boolean
     updatedAt: string
     users: DirectoryUser[]
 }
@@ -63,6 +64,7 @@ export function normalizeUserDirectory(value: unknown): UserDirectoryStore {
 
     return {
         version: 1,
+        requireDiscordUid: raw.requireDiscordUid !== false,
         updatedAt: cleanText(raw.updatedAt, 40) || new Date(0).toISOString(),
         users: users.slice(0, 5000),
     }
