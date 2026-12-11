@@ -1442,7 +1442,7 @@ if(groupA.length||groupB.length)championshipPhaseSection(card,'Group Phase',grou
 var standard=fs.standard||[],legacyLower=fs.lower||[],finalA=standard.length||legacyLower.length?Array.from({length:4},function(_,i){var configured=standard[i],legacy=legacyLower[i];return configured&&String(configured.url||'').trim()?configured:legacy||configured||{id:'F'+(i+1),url:'',title:'',jacketUrl:''};}):[],finalB=fs.upper||[],finalSets=[];
 if(finalA.length)finalSets.push({title:finalB.length?'Set A · Lower Bracket':'Set A',charts:finalA});
 if(finalB.length)finalSets.push({title:finalA.length?'Set B · Upper Bracket':'Set B',charts:finalB});
-if(state.admin){groups.forEach(function(group){var g=make('div','championship-group');g.appendChild(make('strong','',group.name+(group.set==='B'?' · Set B':'')));participants.filter(u=>u.groupId===group.id).forEach(function(u){var person=make('div','championship-participant');person.append(make('span','',u.displayName||u.handle));g.appendChild(person);(u.results||[]).forEach(function(result){g.appendChild(make('div','championship-meta',(result.label||result.phase)+': '+(result.value||'')+(result.note?' · '+result.note:'')));});});card.appendChild(g);});}var finalsEnded=Date.parse(periods.finals&&periods.finals.endsAt||'');if(finalSets.length)championshipPhaseSection(card,'Finals',finalSets,'finals',state.admin||(Number.isFinite(finalsEnded)&&Date.now()>=finalsEnded),periods.finals);
+var finalsEnded=Date.parse(periods.finals&&periods.finals.endsAt||'');if(finalSets.length)championshipPhaseSection(card,'Finals',finalSets,'finals',state.admin||(Number.isFinite(finalsEnded)&&Date.now()>=finalsEnded),periods.finals);
 root.appendChild(card);
 });updateChampionshipCountdowns();
 }
