@@ -111,7 +111,16 @@ const cleanChart = (value: unknown, index: number): ChampionshipChart | null => 
     return { id: cleanText(raw.id, 48) || `chart-${index + 1}`, url, title: cleanText(raw.title, 120), jacketUrl: cleanText(raw.jacketUrl, 1000) }
 }
 const cleanCharts = (value: unknown, max = 12): ChampionshipChart[] =>
-    Array.isArray(value) ? value.map(cleanChart).filter((chart): chart is ChampionshipChart => chart !== null).slice(0, max) : []
+    Array.isArray(value)
+        ? Array.from({ length: Math.min(value.length, max) }, (_, index) =>
+            cleanChart(value[index], index) ?? {
+                id: `chart-${index + 1}`,
+                url: '',
+                title: '',
+                jacketUrl: '',
+            },
+        )
+        : []
 const cleanSets = (value: unknown, maxCharts = 6): ChampionshipChartSets => {
     const raw = value && typeof value === 'object'
         ? value as Record<string, unknown>
