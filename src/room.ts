@@ -2297,6 +2297,9 @@ export class Room extends DurableObject<Env> {
             state.status = 'selecting'
             waitAll()
 
+            // Clients must leave the playing state before the level is cleared or replaced.
+            this.sendAll({ type: 'updateStatus', status: 'selecting' })
+
             if (state.settings.type === 'rankedRoom') {
                 state.level = null
                 state.levelInfo = null
@@ -2333,7 +2336,6 @@ export class Room extends DurableObject<Env> {
             if (rankMatch) state.rankingPending.push(rankMatch)
             // Persist before the cross-object call; the ranking DO deduplicates the round UUID.
             await this.save()
-            this.sendAll({ type: 'updateStatus', status: 'selecting' })
             await this.flushRanking()
             this.pushScoreboard()
             await this.applyRandomLevel(true)
