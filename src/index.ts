@@ -1305,6 +1305,8 @@ export default {
             const directory = await readUserDirectory(env)
             const names = new Map(directory.users.map(user => [user.handle, user.displayName]))
             const isSpoilerAdmin = await isWebsiteAdmin(req, env)
+            const currentSession = await sessionOf(req, env, url)
+            const currentHandle = currentSession?.user?.handle ?? ''
             const now = Date.now()
             const editions = await Promise.all(store.editions.filter(edition => edition.active).map(async edition => {
                 const periods = edition.periods || {} as any
@@ -1320,18 +1322,30 @@ export default {
                         ? Math.max(...groupEnds) + 30 * 60 * 1000
                         : Infinity
                 const groupPhaseEnded = now >= groupPhaseEnd
+                const qualificationStart = Date.parse(periods.qualification?.startsAt || '')
+                const qualificationEnd = Date.parse(periods.qualification?.endsAt || '')
+                const qualificationStarted = Number.isFinite(qualificationStart) && now >= qualificationStart
+                const qualificationEnded = Number.isFinite(qualificationEnd) && now >= qualificationEnd
                 const finalsMoment = Date.parse(periods.finals?.endsAt || '')
                 const finalsEnded = Number.isFinite(finalsMoment) && now >= finalsMoment
                 const publicEdition: any = {
                     ...edition,
                     chartVisibility: {
-                        qualification: isSpoilerAdmin || groupPhaseEnded,
+                        qualification: isSpoilerAdmin || qualificationStarted,
                         groupStage: isSpoilerAdmin || groupPhaseEnded,
                         finals: isSpoilerAdmin || finalsEnded,
                     },
                     participants: edition.participants.map(participant => ({
                         ...participant,
                         displayName: names.get(participant.handle) || participant.handle,
+                        skill: isSpoilerAdmin || qualificationEnded ? participant.skill : null,
+                        qualificationScores: isSpoilerAdmin ? participant.qualificationScores : qualificationEnded ? [] : participant.handle === currentHandle ? participant.qualificationScores : [],
+                        results: isSpoilerAdmin ? participant.results : participant.results.filter(result => {
+                            if (result.phase === 'qualification') return qualificationEnded
+                            if (result.phase === 'group') return groupPhaseEnded
+                            if (result.phase === 'finals') return finalsEnded
+                            return false
+                        }),
                     })),
                 }
                 const hideSet = (set: any[]) => (set || []).map((_, index) => ({
@@ -1341,12 +1355,14 @@ export default {
                     jacketUrl: '',
                 }))
                 if (!isSpoilerAdmin) {
-                    if (!groupPhaseEnded) {
+                    if (!qualificationStarted) {
                         publicEdition.qualification = {
                             ...edition.qualification,
                             A: hideSet(edition.qualification?.A),
                             B: hideSet(edition.qualification?.B),
                         }
+                    }
+                    if (!groupPhaseEnded) {
                         publicEdition.groupStage = {
                             ...edition.groupStage,
                             A: hideSet(edition.groupStage?.A),
