@@ -376,11 +376,12 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 /* Championship card alignment and label placement */
 .championship-chart{height:104px;min-height:104px;max-height:104px;align-items:stretch;}
 .championship-jacket{width:104px;height:104px;flex:0 0 104px;}
-.championship-song-details{height:104px;min-height:0;padding:24px 9px 7px;}
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&display=swap');
+.championship-song-details{height:104px;min-height:0;justify-content:flex-start;padding:7px 9px;}
 .championship-chart-source{position:absolute;top:6px;right:7px;z-index:3;align-self:auto;}
-.championship-song-title{font-family:'FOT-Rodin Pro','FOT-Rodin','Rodin',sans-serif;font-weight:500;}
-@media(max-width:760px){.championship-chart{height:88px;min-height:88px;max-height:88px}.championship-jacket{width:88px;height:88px;flex-basis:88px}.championship-song-details{height:88px;padding:23px 7px 5px}}
-@media(max-width:420px){.championship-chart{height:76px;min-height:76px;max-height:76px}.championship-jacket{width:76px;height:76px;flex-basis:76px}.championship-song-details{height:76px;padding:22px 6px 4px}.championship-chart-source{top:4px;right:5px;font-size:8px}}
+.championship-song-title{font-family:'Montserrat',sans-serif;font-weight:800;}
+@media(max-width:760px){.championship-chart{height:88px;min-height:88px;max-height:88px}.championship-jacket{width:88px;height:88px;flex-basis:88px}.championship-song-details{height:88px;padding:7px 7px}}
+@media(max-width:420px){.championship-chart{height:76px;min-height:76px;max-height:76px}.championship-jacket{width:76px;height:76px;flex-basis:76px}.championship-song-details{height:76px;padding:6px}.championship-chart-source{top:4px;right:5px;font-size:8px}}
 </style>
 </head>
 <body>
@@ -1390,6 +1391,7 @@ var preview=chart.previewUrl||'';if(preview){var audio=new Audio(preview);audio.
 dialog.showModal();
 }
 $('champSongDialog').addEventListener('close',fadeChampionshipPreviews);
+$('champSongDialog').addEventListener('click',function(event){if(event.target===this)this.close();});
 function renderChampionshipChart(chart,phase,index){
 var type=phase==='qualification'?(index<2?'spotlight':index===2?'official':'custom'):'custom';
 var row=make('div','championship-chart championship-type-'+type),img=make('img','championship-jacket'),body=make('div','championship-song-details'),source=make('span','championship-chart-source'),title=make('strong','championship-song-title',chart.title||''),meta=make('div','championship-song-meta');
