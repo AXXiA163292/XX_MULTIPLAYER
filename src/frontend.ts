@@ -1399,7 +1399,7 @@ if(chart.artists)meta.appendChild(make('span','',chart.artists));if(chart.author
 }
 function renderChampionshipGrid(charts,phase,startIndex){var grid=make('div','championship-song-grid');charts.forEach((chart,index)=>grid.appendChild(renderChampionshipChart(chart,phase,(startIndex||0)+index)));return grid;}
 function formatChampionshipDate(value){if(!value)return 'Date to be announced';var d=new Date(value);if(!Number.isFinite(d.getTime()))return 'Date to be announced';return d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
-$('champSongDialogClose').addEventListener('click',function(){$('champSongDialog').close();$('champSongDialogAudio').pause();});
+$('champSongDialogClose').addEventListener('click',function(){$('champSongDialog').close();});
 $('champSongDialog').addEventListener('close',fadeChampionshipPreviews);
 function renderChampionship(){
 var root=$('championshipContent');root.textContent='';
