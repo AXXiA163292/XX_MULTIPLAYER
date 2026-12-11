@@ -389,6 +389,7 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .championship-song-meta{font-size:11.5px;font-weight:600;line-height:1.18;gap:2px}
 .championship-chart-source{font-size:10px;font-weight:900;padding:3px 7px}
 .championship-song-difficulty{font-size:14px;font-weight:900}
+.championship-song-title{-webkit-text-stroke:.45px currentColor;font-size:clamp(17px,2.7vw,24px);letter-spacing:-.04em}.champ-song-modal-info h2{-webkit-text-stroke:.55px currentColor;font-size:clamp(26px,6.4vw,40px);letter-spacing:-.04em}.championship-song-meta{font-size:12px;font-weight:700;line-height:1.2}.championship-chart-source{font-size:10px;font-weight:900;letter-spacing:.055em}.champ-song-modal-info div{font-size:13px;font-weight:700}.champ-song-difficulty-buttons{gap:8px}.champ-song-difficulty-button{font-size:13px;font-weight:900}
 .champ-song-modal-info div{font-size:13px;font-weight:700;line-height:1.3}
 .champ-song-difficulty-button{font-size:13px;font-weight:900}
 </style>
