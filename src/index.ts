@@ -1320,7 +1320,7 @@ export default {
                         ? Math.max(...groupEnds) + 30 * 60 * 1000
                         : Infinity
                 const groupPhaseEnded = now >= groupPhaseEnd
-                const finalsMoment = Date.parse(periods.finals?.endsAt || periods.finals?.startsAt || '')
+                const finalsMoment = Date.parse(periods.finals?.endsAt || '')
                 const finalsEnded = Number.isFinite(finalsMoment) && now >= finalsMoment
                 const publicEdition: any = {
                     ...edition,
