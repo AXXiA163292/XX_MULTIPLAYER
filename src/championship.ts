@@ -44,6 +44,7 @@ export type ChampionshipParticipant = {
     skill: number | null
     results: ChampionshipResult[]
     qualificationScores: { chartId: string; great: number; good: number; miss: number; combo: number }[]
+    finalsBracket: 'upper' | 'lower' | ''
 }
 
 export type ChampionshipEdition = {
@@ -172,6 +173,7 @@ const cleanParticipant = (value: unknown): ChampionshipParticipant | null => {
         handle,
         displayName: cleanText(raw.displayName, 48),
         groupId: cleanText(raw.groupId, 32),
+        finalsBracket: raw.finalsBracket === 'upper' || raw.finalsBracket === 'lower' ? raw.finalsBracket : '',
         skill: skill !== null && Number.isFinite(skill) && skill >= 0
             ? Math.min(skill, 100000)
             : null,
