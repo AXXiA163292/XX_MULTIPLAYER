@@ -393,7 +393,9 @@ border-top:1px solid #a34e79;background:#a34e79;box-shadow:0 -5px 20px #0000000a
 .championship-song-title{font-family:'Montserrat',sans-serif;font-size:clamp(16px,2.55vw,23px);font-weight:900;line-height:1.04;letter-spacing:-.025em}.champ-song-modal-info h2{font-family:'Montserrat',sans-serif;font-size:clamp(25px,6.2vw,38px);font-weight:900;line-height:1.02;letter-spacing:-.025em}.championship-song-meta{font-size:12px;font-weight:700;line-height:1.2}.championship-chart-source{font-size:10px;font-weight:900;letter-spacing:.055em}.champ-song-modal-info div{font-size:13px;font-weight:700}.champ-song-difficulty-buttons{gap:8px}.champ-song-difficulty-button{font-size:13px;font-weight:900}
 .champ-song-modal-info div{font-size:13px;font-weight:700;line-height:1.3}
 .champ-song-difficulty-button{font-size:13px;font-weight:900}
-\n#champEditionWorkspace>.admin-editor-block.always-open>.admin-editor-grid{display:grid!important}#champEditionWorkspace>.admin-editor-block.always-open>.form-actions{display:flex!important}.championship-song-difficulty{text-transform:none!important}\n</style>
+
+#champEditionWorkspace>.admin-editor-block.always-open>.admin-editor-grid{display:grid!important}#champEditionWorkspace>.admin-editor-block.always-open>.form-actions{display:flex!important}.championship-song-difficulty{text-transform:none!important}
+</style>
 </head>
 <body>
 <header class="topbar" id="topbar" data-user-watermark="">
