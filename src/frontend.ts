@@ -1123,7 +1123,7 @@ if(showUser&&state.handle&&pHandle===state.handle)tr.classList.add('is-me');
 var id=String(p.id||p.rank||i);
 tr.appendChild(make('td','pp-stat',numberText(p.pp,1)));
 var constCell=make('td');
-var isAppend=String(p.difficulty||'').toUpperCase()==='APPEND';var constantDigits=isAppend&&String(p.constantSource||'').toLowerCase()!=='39s'?2:1;var constantValue=p.baseConstant!==null&&p.baseConstant!==undefined?p.baseConstant:p.rating;constCell.appendChild(make('span','constant-badge '+difficultyClass(p.difficulty),numberText(constantValue,constantDigits)));
+var isAppend=String(p.difficulty||'').toUpperCase()==='APPEND';var is39s=String(p.constantSource||'').toLowerCase()==='39s';var constantDigits=isAppend&&!is39s?2:1;var constantValue=isAppend&&!is39s?p.rating:(p.baseConstant!==null&&p.baseConstant!==undefined?p.baseConstant:p.rating);constCell.appendChild(make('span','constant-badge '+difficultyClass(p.difficulty),numberText(constantValue,constantDigits)));
 tr.appendChild(constCell);
 if(showUser){
 var uCell=make('td','performance-user-cell');
